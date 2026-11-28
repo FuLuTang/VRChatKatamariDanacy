@@ -183,7 +183,7 @@
 
 ### 所有者决定 2026-11-20（球惯性）
 
-- **惯性采用 WLK A2（owner 2026-11-20）** — 以《We Love Katamari REROLL+ Royal Reverie》v20230608 为基准，采用松杆匀滚阻和杆量限速，保留本作的绝对速度与场景推力；见 [BALL_INERTIA](Design/BallMotor/BALL_INERTIA.md#2-模型现行)。
+- **惯性采用 WLK A2（owner 2026-11-20）** — 以《We Love Katamari REROLL+ Royal Reverie》v20230608 为基准，采用松杆匀滚阻和杆量限速，保留场景推力（绝对速度另见 2026-11-27 球速条）；见 [BALL_INERTIA](Design/BallMotor/BALL_INERTIA.md#2-模型现行)。
 
 ### Owner decisions 2026-11-17（地图 0 沙盒亲测）
 
@@ -241,11 +241,13 @@
 - **大厅天花板保留白灰顶，只加单根木梁，不铺整片木板**（Lead 定，owner 授权「你推荐」，2026-11-26）。
 - **对战交分规则全部照原作实测改**（owner 2026-11-26）— 逐跳结算、每跳 0.5 s、缩径＝开局直径 × 10%、每跳 10 分、同时 1 个交分区每 60 s 换一处、局时 180 s、最后 60 s 隐藏他人分数、被吞保分保径、结算 3 档随机奖励并列都发、开局直径按图配置、大球移速随球径变化（2026-11-27 改为对齐原作速度表）。规则正文在上文「交分与回合规则」(a)–(d)，实现细节见 [VERSUS_MODE](Design/Versus/VERSUS_MODE.md)。依据：对战视频逐帧实测（本地分析，未入库）。
 
-### Owner decisions 2026-11-27（对战每跳分、奖励池、球速）
+### Owner decisions 2026-11-27（对战每跳分、奖励池、球速、大厅面板与美术）
 
 - **每跳固定 10 分**（owner 2026-11-27）— 原作实测每跳只有 10（没带ブラザー）和 15（带着）两种，查清持有状态的 12 人次 0 反例；第一版不做ブラザー，所以是 10，以后做ブラザー时持有者 15。见上文「交分与回合规则」(b)、[VERSUS_MODE §2.4](Design/Versus/VERSUS_MODE.md)。
 - **结算奖励池第一版 4 种**（owner 2026-11-27）— 卷入物件数、卷入塊次数、最大直径（整局峰值）、冲刺次数；每局随机抽 3 种对应三档，结算时才公布。原因：原作 18 局里见过 6 种，其中道具使用次数和ブラザー数依赖宝箱道具系统，暂不做；冲刺次数要等冲刺触发问题修好才有意义。见上文 (d)、[VERSUS_MODE §2.5](Design/Versus/VERSUS_MODE.md)。
-- **球速随球径的变化对齐原作 WLK 速度表，单人和对战一起改**（owner 2026-11-27）— 原作实际速度随球径上升但比球径涨得慢，我们现状是按 D/D0 等比例放大、体感不变。换算方式还在设计。见 [PARITY_AUDIT 的「球速随球径」行](Design/Parity/PARITY_AUDIT.md)、[BALL_INERTIA §8](Design/BallMotor/BALL_INERTIA.md#8-所有者已定--仍开放)。
+- **球速的绝对值和随球径的曲线都按 WLK REROLL+ 原作，单人和对战一起改**（owner 2026-11-27）— 原作的速度表本身就是绝对值，体感要和原作对得上，就得连绝对值一起取。30 cm 球 1.500 m/s；蟹座、V_00 套用 WLK 曲线（跨作统一，不等于初代原本就这么快）；vs_2 接原作 18 号倍率表。已写入代码，待 Unity 验收。见 [speed_unit_verify 报告](../.work/notes/reports/speed_unit_verify.md)、[PARITY_AUDIT 的「球速随球径」行](Design/Parity/PARITY_AUDIT.md)。
+- **南墙大面板定为方向一「两页大书」**（owner 2026-11-27）— 一块大面板分「怎么玩」「设置」两页，比两块小板读得清。默认页：玩过任一关就翻到设置页，否则怎么玩页，会话内记住上次点的页。「还原设置」还原除语言和球样式外的 12 项，3 秒内点两次才执行。动效只做三种短的（按下回弹、翻页淡入、改值后金色底淡出），「低特效」开时跳过。A 键（桌面空格）标 Jump，只写「按住 1.5 秒：下车」，面板不再写「道具」。见 [hub_panel_design F 节](../.work/notes/reports/hub_panel_design.md)、[HUB_ROOM](Design/StoryMode/HUB_ROOM.md)。
+- **大厅美术：毛毡地面 B、墙面 W2、光照烘焙**（owner 2026-11-27）— 毛毡地面用 B 款（深浅格绒面）。墙面用 W2：石灰抹灰，下接 1.0 m 灰棕木护墙板，顶缘胡桃木压条；窗台抬到 1.05 m，护墙板整圈连续。光照在 Blender 烘焙，先烘中庭北墙一段做试验。环境光遮蔽只走烘焙、不做开关：Quest 禁用后处理，VR 实时 AO 未获官方确认。见 [ao_options 调研](../.work/notes/research/ao_options.md)、[HUB_ROOM](Design/StoryMode/HUB_ROOM.md)。
 
 ### Still open
 

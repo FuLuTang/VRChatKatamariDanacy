@@ -72,7 +72,7 @@
 | `planarVelocity` | XZ 速度（y 恒 0） | 第 2 步成功时 |
 | `ballCenterWorld` | 球心 | 每步末尾提交（各步只读） |
 | `coreRadiusWorldM` / `collisionRadiusWorldM` / `semanticDiameterWorldM` | 三个尺寸，分开存 | 第 7 步成功时 |
-| `sizeScale`（`CurrentSizeScale()`，不存字段） | 当前语义直径 / 起始语义直径（D/D0），喂运动层、爬升门与下坡重力 | 第 7 步成功时 |
+| 速度倍数 `s`（`CurrentSpeedScale()`，带缓存） | WLK 前进上限(D) / `maxSpeedMps`（`WlkRunParamMath`，含关卡倍率表），喂运动层、爬升门与下坡重力 | 第 7 步成功时 |
 | `unbankedVolumeUnits` | 账本确认体积（可交分） | 账本提交/交分成功后的**读回值** |
 | `carriedVolumeUnits` | 交分后留下的、已计分的残余体积（只喂尺寸，永不再交分） | 只由交分成功时 |
 | `confirmedVolumeUnits` | 尺寸驱动量 = 未交存 + 残余；只由确认来源相加，不累积 | 只由 `RecomputeConfirmedAndSize()` 写（第 7 步与交分成功时） |
@@ -117,7 +117,7 @@ StepBall:
   6 GrowthLedgerMath.TrySubmitClaim + TryResolveClaims（成功才读回体积）
   6.5 ApplyGrowthPushOut        （长大后嵌入墙里的球推出去，≤2 次 × ≤5 cm，失败整段不应用）
   7 RecomputeConfirmedAndSize   → 体积恒等式（未交存 + 残余）→ SizeModelMath.TryDerive
-                                → 三个尺寸（成功才赋值；运动层的尺度由 `CurrentSizeScale()` 现算）
+                                → 三个尺寸（成功才赋值；运动层的速度倍数由 `CurrentSpeedScale()` 现算）
   8 VisualRollMath.TryAdvanceRotation（实际位移 + 本步 discontinuous）
   9 FollowRigMath.TryUpdate（本步最终位姿，只回表现层）
   提交 ballCenterWorld，清 discontinuous
@@ -269,9 +269,9 @@ eye = ballCenter − forward(yawFiltered) * (eyeBaseBackMeters + radius * eyeBac
 | `fixedStepSeconds` / `maxStepsPerFrame` | 0.02 s / 5 | 临时值；上面“未定项”未决 |
 | `bankResidualFraction` | 0.25 | `Docs/Design/Gameplay/README.md` 的反推暂定值；`OPEN_DECISIONS.md` (a) |
 | `minConversionDiameterWorldM` | 0.55 | `Docs/Design/Gameplay/README.md` 的 t1 档下限；`OPEN_DECISIONS.md` (b) |
-| `maxSpeedMps` / `accelerationMps2` / `brakingMps2`（D0 下，× D/D0） | 4 / 7.5 / 6 | `BALL_INERTIA.md`，PROVISIONAL |
-| `rollingResistanceMps2`（D0 下，× D/D0） / `maxLateralMps`（× D/D0） | 1.3 / 1.2 | 同上 |
-| `frictionPerSecond` / `lateralGripPerSecond` / `turnRateDegreesPerSecond`（时间型，不缩放） | 0.9 / 2.0 / 110 | 同上 |
+| `maxSpeedMps`（参考球上限，只作 `s` 的分母；实际前进上限取 WLK 速度表） / `accelerationMps2` / `brakingMps2`（参考球值，× s） | 4 / 7.5 / 8 | `BALL_INERTIA.md` |
+| `rollingResistanceMps2`（参考球值，× s） | 1.9 | 同上；侧移上限取 WLK `SpeedS`，无单独字段 |
+| `frictionPerSecond` / `lateralGripPerSecond` / `turnRateDegreesPerSecond`（时间型，不缩放） | 0 / 2.9 / 110 | 同上 |
 | `baselineVolumeUnits` / `cubicMetersPerVolumeUnit` / `maxCoreRadiusWorldM` | 3.4390244 / 0.0041 / 1.1 | 与 `round_model.py` 对齐：起始体积 `3.4390244 × 0.0041 = 0.0141 m³`（0.29974 m），满径 2.20 m 需约 1356.4 确认单位；未测量 |
 | `eyeBaseUpMeters` / `eyeUpPerRadius` / `eyeUpMinMeters` / `eyeUpMaxMeters` | 0.55 m / 2.4 / 0.1 m / 8 m | **PROVISIONAL**：眼点 = 球心 +（常量 + 半径×系数），上下限是离球心的护栏；见下「跟随架」 |
 | `eyeBaseBackMeters` / `eyeBackPerRadius` / `eyeMaxBackM` | 0.75 m / 2.2 / 8 m | 同上：球心后方（常量 + 半径×系数），上限是护栏 |

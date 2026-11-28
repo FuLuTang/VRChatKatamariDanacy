@@ -88,7 +88,8 @@ namespace VRCKatamari.BallLayers
         /// The design guard-rail on a ramp's slope (45 degrees, PROVISIONAL). The hard
         /// ceiling derived from the one-step clamps is
         /// <c>atan(min(maxLiftPerStep, maxDropPerStep) / (maxSpeedMps * fixedStepSeconds))</c>
-        /// = 51.3 degrees at 0.1 m / 4 m/s / 20 ms; the rail keeps 30% margin. This
+        /// = 51.3 degrees at 0.1 m / 4 m/s / 20 ms (the reference-ball speed; only its origin, no runtime
+        /// code reads the speed here); the rail keeps 30% margin. This
         /// constant is only the default: the motor serializes the field and passes it
         /// in, so re-tuning one number re-tunes every refusal.
         /// </summary>

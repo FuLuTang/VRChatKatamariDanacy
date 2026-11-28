@@ -2,22 +2,25 @@ import math
 import unittest
 
 from Docs.Design.BallMotion.ball_motion import (
-    BallSimulator, MotionConfig, Plane, drive_speed_fraction, radius_from_growth,
+    BallSimulator, MotionConfig, Plane, drive_speed_fraction, forward_speed_mps,
+    lateral_speed_ratio, radius_from_growth, reverse_speed_ratio,
 )
 
 
 class BallMotionTests(unittest.TestCase):
     def test_fast_sweep_does_not_tunnel_thin_wall(self):
-        sim = BallSimulator(MotionConfig(fixed_dt_s=0.1, base_radius_m=0.1, max_radius_m=0.1,
+        # 100 m diameter: the WLK cap is 146.7 m/s, so -100 m/s is kept and one
+        # 0.1 s step moves 10 m, well past the 50 m radius clearance of x = 60.
+        self.assertGreater(forward_speed_mps(100.0), 100.0)
+        sim = BallSimulator(MotionConfig(fixed_dt_s=0.1, base_radius_m=50.0, max_radius_m=50.0,
                                          friction_per_s=0, braking_mps2=0,
-                                         rolling_resistance_mps2=0, lateral_grip_per_s=0,
-                                         max_speed_mps=200.0))
-        sim.state.x = 2.0
-        sim.state.y = 0.1
+                                         rolling_resistance_mps2=0, lateral_grip_per_s=0))
+        sim.state.x = 60.0
+        sim.state.y = 50.0
         sim.state.vx = -100.0
         wall = Plane(1, 0, 0, offset_m=0)
         sim.advance(0.1, walls=(wall,))
-        self.assertGreaterEqual(sim.state.x, 0.1-1e-9)
+        self.assertGreaterEqual(sim.state.x, 50.0-1e-9)
         self.assertGreaterEqual(sim.state.vx, -1e-9)
 
     def test_slopes_5_to_15_degrees_stay_supported_and_stable(self):
@@ -54,6 +57,19 @@ class BallMotionTests(unittest.TestCase):
         self.assertTrue(sim.state.out_of_bounds)
         self.assertEqual((sim.state.x, sim.state.z), (0.0, 0.0))
 
+    # ---- WLK speed table (mirror of Runtime/Motion/WlkRunParamMath.cs) ----
+
+    def test_forward_speed_table_matches_the_csharp_reference_values(self):
+        # 222 mm: SpeedF = trunc(33 + (97-33)*(22/300)) = 37.
+        for diameter, mps in ((0.3, 1.5), (1.0, 160/36), (3.0, 340/36), (12.0, 957/36),
+                              (0.05, 0.25), (0.222, 37/36)):
+            with self.subTest(diameter=diameter):
+                self.assertAlmostEqual(forward_speed_mps(diameter), mps, places=9)
+        self.assertAlmostEqual(forward_speed_mps(0.0), 9/36)
+        self.assertAlmostEqual(forward_speed_mps(5000.0), 40280/36)
+        self.assertAlmostEqual(reverse_speed_ratio(1.0), 67/160)
+        self.assertAlmostEqual(lateral_speed_ratio(1.0), 67/160)
+
     # ---- Inertia model (WLK A2 defaults; Docs/Design/BallMotor/BALL_INERTIA.md) ----
 
     @staticmethod
@@ -67,9 +83,11 @@ class BallMotionTests(unittest.TestCase):
     def test_forward_terminal_speed_is_the_cap_and_ramp_is_monotone(self):
         sim = BallSimulator()
         speeds = self._run(sim, 8.0, forward=1)
-        self.assertAlmostEqual(speeds[-1], sim.config.max_speed_mps, places=6)
+        cap = forward_speed_mps(2*sim.state.radius_m)
+        self.assertAlmostEqual(cap, 160/36)  # 1 m ball
+        self.assertAlmostEqual(speeds[-1], cap, places=6)
         self.assertTrue(all(b >= a-1e-12 for a, b in zip(speeds, speeds[1:])))
-        self.assertLessEqual(max(speeds), sim.config.max_speed_mps+1e-9)
+        self.assertLessEqual(max(speeds), cap+1e-9)
 
     def test_forward_intent_uses_the_wlk_stick_thresholds(self):
         for power, fraction in ((0.145, 0.2), (0.29, 0.4), (0.5, 0.4),
@@ -78,24 +96,31 @@ class BallMotionTests(unittest.TestCase):
                 self.assertAlmostEqual(drive_speed_fraction(power), fraction)
                 sim = BallSimulator()
                 self._run(sim, 3.0, forward=power)
-                self.assertAlmostEqual(sim.state.vz, (4.0 if power > 0 else -2.0)*fraction)
+                cap = forward_speed_mps(1.0)
+                if power < 0:
+                    cap *= reverse_speed_ratio(1.0)
+                self.assertAlmostEqual(sim.state.vz, math.copysign(cap*fraction, power))
         self.assertEqual(drive_speed_fraction(0.0), 0.0)
 
     def test_reducing_push_rolls_down_to_target_without_a_jump(self):
-        for sign, initial, target in ((1, 4.0, 1.6), (-1, 2.0, 0.8)):
+        cap = forward_speed_mps(1.0)
+        s = cap / MotionConfig().max_speed_mps
+        for sign, initial in ((1, cap), (-1, cap*reverse_speed_ratio(1.0))):
+            target = 0.4 * initial
             sim = BallSimulator(MotionConfig(fixed_dt_s=0.02))
             self._run(sim, 1.2, forward=sign)
             self.assertAlmostEqual(sign * sim.state.vz, initial)
             for i, speed in enumerate(self._run(sim, 1.4, forward=sign*0.5), 1):
-                self.assertAlmostEqual(speed, max(target, initial - i*0.038))
+                self.assertAlmostEqual(speed, max(target, initial - i*0.038*s))
 
     def test_half_reverse_brakes_before_using_the_reverse_target(self):
         sim = BallSimulator(MotionConfig(fixed_dt_s=0.02))
         sim.state.vz = 4.0
-        for i, speed in enumerate(self._run(sim, 1.0, forward=-0.5), 1):
-            self.assertAlmostEqual(speed, 4.0 - i*0.08)
-        self._run(sim, 0.6, forward=-0.5)
-        self.assertAlmostEqual(sim.state.vz, -0.8)
+        s = forward_speed_mps(1.0) / sim.config.max_speed_mps
+        for i, speed in enumerate(self._run(sim, 0.8, forward=-0.5), 1):
+            self.assertAlmostEqual(speed, 4.0 - i*0.08*s)
+        self._run(sim, 1.2, forward=-0.5)
+        self.assertAlmostEqual(sim.state.vz, -0.4*forward_speed_mps(1.0)*reverse_speed_ratio(1.0))
 
     def test_release_coasts_monotonically_to_rest_without_reversing(self):
         sim = BallSimulator()
@@ -107,7 +132,8 @@ class BallMotionTests(unittest.TestCase):
         self.assertTrue(all(b <= a+1e-12 for a, b in zip(speeds, speeds[1:])))
         self.assertGreaterEqual(min(speeds), 0.0)
         self.assertEqual(speeds[-1], 0.0)
-        self.assertAlmostEqual(speeds[0], 4.0 - 1.9*sim.config.fixed_dt_s)
+        s = forward_speed_mps(1.0) / sim.config.max_speed_mps
+        self.assertAlmostEqual(speeds[0], forward_speed_mps(1.0) - 1.9*s*sim.config.fixed_dt_s)
         # A visible glide, not an instant stop: still moving 0.5 s after release.
         self.assertGreater(speeds[int(0.5/sim.config.fixed_dt_s)], 1.0)
 
@@ -119,11 +145,13 @@ class BallMotionTests(unittest.TestCase):
         self._run(brake, 0.5, forward=-1)
         self.assertLess(brake.state.vz, coast.state.vz)
 
-    def test_reverse_speed_is_capped_at_half_the_forward_cap(self):
+    def test_reverse_speed_is_capped_at_speed_b_over_speed_f(self):
         sim = BallSimulator()
         speeds = self._run(sim, 12.0, forward=-1)
-        self.assertAlmostEqual(sim.state.vz, -0.5*sim.config.max_speed_mps, places=6)
-        self.assertLessEqual(max(speeds), 0.5*sim.config.max_speed_mps+1e-9)
+        cap = forward_speed_mps(1.0) * reverse_speed_ratio(1.0)
+        self.assertAlmostEqual(cap, 67/36)
+        self.assertAlmostEqual(sim.state.vz, -cap, places=6)
+        self.assertLessEqual(max(speeds), cap+1e-9)
 
     def test_turn_lags_velocity_direction_behind_heading_and_grip_orders_it(self):
         lags = []
@@ -137,20 +165,20 @@ class BallMotionTests(unittest.TestCase):
         self.assertTrue(all(l > 5.0 for l in lags))
         self.assertTrue(lags[0] > lags[1] > lags[2])
 
-    # Diameter ratios s = D / D0 for D0 = 0.222 m and D = 0.222 / 0.8 / 5 m.
-    SCALES = (1.0, 0.8/0.222, 5.0/0.222)
+    # Diameters (m) of a 30 cm ball, a 1 m ball and a 5 m ball.
+    DIAMETERS = (0.3, 1.0, 5.0)
 
-    def _scaled(self, s, dt=0.02):
-        cfg = MotionConfig(fixed_dt_s=dt, max_radius_m=1000.0)
+    def _sized(self, diameter, dt=0.02):
+        cfg = MotionConfig(fixed_dt_s=dt, base_radius_m=0.15, max_radius_m=1000.0)
         sim = BallSimulator(cfg)
-        sim.state.radius_m = cfg.base_radius_m * s
+        sim.state.radius_m = diameter / 2.0
         return sim
 
-    def test_start_up_in_diameters_per_second_is_scale_invariant(self):
+    def test_start_up_time_is_the_same_at_every_size(self):
         results = []
-        for s in self.SCALES:
-            sim = self._scaled(s)
-            cap = sim.config.max_speed_mps * s
+        for diameter in self.DIAMETERS:
+            sim = self._sized(diameter)
+            cap = forward_speed_mps(diameter)
             times = {}
             t = 0.0
             while 0.95 not in times and t < 10:
@@ -164,30 +192,31 @@ class BallMotionTests(unittest.TestCase):
         for r in results:
             self.assertAlmostEqual(r[0], results[0][0], places=6)
             self.assertAlmostEqual(r[1], results[0][1], places=6)
-        # 地图 0：7.5 m/s²，0.02 s 步进。
+        # 地图 0：7.5 m/s² × s，0.02 s 步进，起步时间与参考球相同。
         self.assertAlmostEqual(results[0][1], 0.52, delta=0.05)
 
-    def test_release_glide_in_diameters_is_scale_invariant(self):
+    def test_release_glide_in_metres_scales_with_the_speed_multiplier(self):
         glides = []
-        for s in self.SCALES:
-            sim = self._scaled(s)
-            d = 2.0 * sim.state.radius_m
+        for diameter in self.DIAMETERS:
+            sim = self._sized(diameter)
+            s = forward_speed_mps(diameter) / sim.config.max_speed_mps
             self._run(sim, 6.0, forward=1)
             z0 = sim.state.z
             while math.hypot(sim.state.vx, sim.state.vz) > 0.1*s:
                 sim.advance(0.02)
-            glides.append((sim.state.z - z0) / d)
+            glides.append((sim.state.z - z0) / s)
         for g in glides:
             self.assertAlmostEqual(g, glides[0], places=6)
-        # 参考配置 D0 = 1 m；滑行 4.17 m = 4.17 个球径。
+        # 参考球（s = 1，4 m/s）滑行 4.17 m；其它球径 × s。
         self.assertAlmostEqual(glides[0], 4.17, delta=0.01)
 
-    def test_terminal_speed_scales_with_diameter_and_turn_rate_does_not(self):
-        small, big = self._scaled(1.0), self._scaled(5.0)
+    def test_terminal_speed_follows_the_table_and_turn_rate_does_not_scale(self):
+        small, big = self._sized(0.3), self._sized(5.0)
         for sim in (small, big):
-            self._run(sim, 8.0, forward=1)
-        self.assertAlmostEqual(big.state.vz, 5.0*small.state.vz, places=6)
-        a, b = self._scaled(1.0), self._scaled(5.0)
+            self._run(sim, 20.0, forward=1)
+        self.assertAlmostEqual(small.state.vz, 1.5, places=6)
+        self.assertAlmostEqual(big.state.vz, 463/36, places=6)
+        a, b = self._sized(0.3), self._sized(5.0)
         a.advance(0.02, turn=1)
         b.advance(0.02, turn=1)
         self.assertAlmostEqual(a.state.heading_deg, b.state.heading_deg, places=9)

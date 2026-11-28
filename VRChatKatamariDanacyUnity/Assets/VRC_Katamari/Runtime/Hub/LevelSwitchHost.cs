@@ -3,6 +3,7 @@ using UnityEngine;
 using VRCKatamari.BallLayers;
 using VRCKatamari.BallMotor;
 using VRCKatamari.Core;
+using VRCKatamari.Motion;
 using VRCKatamari.Pickup;
 using VRCKatamari.Story;
 
@@ -386,6 +387,7 @@ namespace VRCKatamari.Hub
             switchCounter = switchCounter + 1;
             string levelId = levelIds[levelIndex];
             if (levelId == null) levelId = "level" + levelIndex;
+            motor.SetAccWeightTable(WlkRunParamMath.AccWeightTableForLevel(levelId));
             int resetReason = -1;
             bool reset = motor.TryResetForNewRound(levelId + ":hub:" + switchCounter,
                 center, heading, out resetReason);

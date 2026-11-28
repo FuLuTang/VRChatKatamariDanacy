@@ -1,5 +1,6 @@
 using UnityEngine;
 using VRCKatamari.Core;
+using VRCKatamari.Motion;
 
 namespace VRCKatamari.BallMotor
 {
@@ -59,8 +60,7 @@ namespace VRCKatamari.BallMotor
             return (SpinGachasFor(diameterM) + FullChargeAfterSpin - 1) * InputIntervalSeconds;
         }
 
-        /// <summary>在本项目支持的 0–400 m 范围内，先分列插值 WLK RunParam，再取比值。
-        /// 1,000 m 是 340–400 m 查询需要的上端点；不搬 WLK 的绝对速度刻度。</summary>
+        /// <summary>冲刺中的速度、加速度倍数：SpeedD/SpeedF 与 AccD/AccF，数值来自 WlkRunParamMath。</summary>
         public static void DriveScales(float[] state, float diameterM, out float speed, out float acceleration)
         {
             speed = 1f;
@@ -71,45 +71,7 @@ namespace VRCKatamari.BallMotor
 
         public static void FullDriveScales(float diameterM, out float speed, out float acceleration)
         {
-            // gsCoreRunParam: 每段按 m、SpeedF/D、AccF/D 分别插值。
-            if (!KatamariMath.IsFiniteFloat(diameterM) || diameterM <= 0.05f)
-            {
-                speed = 27f / 9f;
-                acceleration = 5f / 0.4f;
-                return;
-            }
-            if (diameterM <= 0.2f)
-                InterpolateDriveScales(diameterM, 0.05f, 0.2f, 9f, 33f, 27f, 82f, 0.4f, 0.7f, 5f, 4f, out speed, out acceleration);
-            else if (diameterM <= 0.5f)
-                InterpolateDriveScales(diameterM, 0.2f, 0.5f, 33f, 97f, 82f, 242f, 0.7f, 1.9f, 4f, 5f, out speed, out acceleration);
-            else if (diameterM <= 1f)
-                InterpolateDriveScales(diameterM, 0.5f, 1f, 97f, 160f, 242f, 400f, 1.9f, 2.6f, 5f, 5f, out speed, out acceleration);
-            else if (diameterM <= 3f)
-                InterpolateDriveScales(diameterM, 1f, 3f, 160f, 340f, 400f, 850f, 2.6f, 6f, 5f, 30f, out speed, out acceleration);
-            else if (diameterM <= 5f)
-                InterpolateDriveScales(diameterM, 3f, 5f, 340f, 463f, 850f, 1157f, 6f, 6f, 30f, 50f, out speed, out acceleration);
-            else if (diameterM <= 12f)
-                InterpolateDriveScales(diameterM, 5f, 12f, 463f, 957f, 1157f, 2966f, 6f, 18f, 50f, 120f, out speed, out acceleration);
-            else if (diameterM <= 30f)
-                InterpolateDriveScales(diameterM, 12f, 30f, 957f, 1909f, 2966f, 5918f, 18f, 43f, 120f, 300f, out speed, out acceleration);
-            else if (diameterM <= 60f)
-                InterpolateDriveScales(diameterM, 30f, 60f, 1909f, 2799f, 5918f, 8677f, 43f, 60f, 300f, 500f, out speed, out acceleration);
-            else if (diameterM <= 90f)
-                InterpolateDriveScales(diameterM, 60f, 90f, 2799f, 4669f, 8677f, 14474f, 60f, 85f, 500f, 500f, out speed, out acceleration);
-            else if (diameterM <= 340f)
-                InterpolateDriveScales(diameterM, 90f, 340f, 4669f, 20000f, 14474f, 62000f, 85f, 172f, 500f, 500f, out speed, out acceleration);
-            else
-                InterpolateDriveScales(diameterM, 340f, 1000f, 20000f, 40280f, 62000f, 100000f, 172f, 302f, 500f, 500f, out speed, out acceleration);
-        }
-
-        private static void InterpolateDriveScales(float diameterM, float lowM, float highM,
-            float speedFLow, float speedFHigh, float speedDLow, float speedDHigh,
-            float accFLow, float accFHigh, float accDLow, float accDHigh,
-            out float speed, out float acceleration)
-        {
-            float t = Mathf.Clamp01((diameterM - lowM) / (highM - lowM));
-            speed = Mathf.Lerp(speedDLow, speedDHigh, t) / Mathf.Lerp(speedFLow, speedFHigh, t);
-            acceleration = Mathf.Lerp(accDLow, accDHigh, t) / Mathf.Lerp(accFLow, accFHigh, t);
+            WlkRunParamMath.DashRatios(diameterM, out speed, out acceleration);
         }
 
         public static bool TryReset(float[] state)

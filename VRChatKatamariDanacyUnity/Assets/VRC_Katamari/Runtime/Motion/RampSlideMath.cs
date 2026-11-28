@@ -14,8 +14,8 @@ namespace VRCKatamari.Motion
     /// (restSeconds, sliding) and hands them back each step. The slope test
     /// (walkable support slope, not a wall, not flat) and the gravity itself stay
     /// with the caller and SupportSurfaceMath.TryApplyRampTangentialGravity; the
-    /// acceleration it applies is g * sin(slope) * sizeScale, so in diameters per
-    /// second squared it is the same at any ball size.
+    /// acceleration it applies is g * sin(slope) * sizeScale (the motion layer's speed scale), so the
+    /// time to reach the speed cap is the same at any ball size.
     ///
     /// Rule: rest accumulates while the planar speed is below restSpeedMps and the
     /// drive intent is at most NoDriveIntent, and resets otherwise. The latch sets

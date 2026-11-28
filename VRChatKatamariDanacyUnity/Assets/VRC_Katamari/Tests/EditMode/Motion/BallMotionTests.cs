@@ -17,8 +17,8 @@ namespace VRCKatamari.Tests
     /// Expected values are hand calculations from the model's rules
     /// (forward damping exp(-friction*dt), lateral damping
     /// exp(-(friction+grip)*dt), rolling resistance per step, every length-type
-    /// value times sizeScale) or invariants, never re-runs of the implementation.
-    /// The harness defaults are the inertia values at D0 (BALL_INERTIA.md,
+    /// value times sizeScale = forward cap / maxSpeedMps) or invariants, never re-runs of the implementation.
+    /// The harness defaults are the inertia values for the reference ball (BALL_INERTIA.md,
     /// owner 2026-11-20, all PROVISIONAL), sizeScale 1 and are passed explicitly; none of them is a project
     /// constant. LegacyHarness() holds the pre-inertia comparison values.
     /// </summary>
@@ -37,6 +37,7 @@ namespace VRCKatamari.Tests
             public Vector3 Displacement;
             public float SizeScale = 1f;
             public float MaxSpeedMps = 4f;
+            public float ReverseSpeedFraction = 0.5f;
             public float AccelerationMps2 = 7.5f;
             public float BrakingMps2 = 8f;
             public float FrictionPerSecond = 0f;
@@ -52,7 +53,7 @@ namespace VRCKatamari.Tests
                 Vector3 displacement;
                 bool accepted = BallMotionMath.TryStep(
                     forward, turn, lateral, HeadingDegrees, Velocity, deltaTime, SizeScale,
-                    MaxSpeedMps, AccelerationMps2, BrakingMps2, FrictionPerSecond,
+                    MaxSpeedMps, ReverseSpeedFraction, AccelerationMps2, BrakingMps2, FrictionPerSecond,
                     RollingResistanceMps2, LateralGripPerSecond, TurnRateDegreesPerSecond, MaxLateralMps,
                     out heading, out velocity, out displacement);
                 if (!accepted) return false;
@@ -457,7 +458,7 @@ namespace VRCKatamari.Tests
             Vector3 displacement;
             Assert.IsFalse(BallMotionMath.TryStep(
                 float.NaN, 0f, 0f, 0f, Vector3.zero, FixedStepSeconds, 1f,
-                4f, 7.5f, 6f, 0.9f, 1.3f, 2f, 110f, 1.2f,
+                4f, 0.5f, 7.5f, 6f, 0.9f, 1.3f, 2f, 110f, 1.2f,
                 out heading, out velocity, out displacement));
             Assert.AreEqual(0f, heading, 0f);
             Assert.AreEqual(0f, velocity.x, 0f);
@@ -713,7 +714,7 @@ namespace VRCKatamari.Tests
             Vector3 displacement;
             Assert.IsTrue(BallMotionMath.TryStep(
                 1f, 0f, 0f, 0f, new Vector3(0f, 9f, 0f), FixedStepSeconds, 1f,
-                4f, 7.5f, 6f, 0.9f, 1.3f, 2f, 110f, 1.2f,
+                4f, 0.5f, 7.5f, 6f, 0.9f, 1.3f, 2f, 110f, 1.2f,
                 out heading, out velocity, out displacement));
             Assert.AreEqual(0f, velocity.y, 0f);
             Assert.AreEqual(0f, displacement.y, 0f);

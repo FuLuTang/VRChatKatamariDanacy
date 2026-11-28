@@ -559,7 +559,8 @@ namespace VRCKatamari.Tests
                 Invoke("TeleportTo", new Vector3(-4f, radius, 3f - radius - 0.05f));
                 SetField("headingDegrees", headings[i]);
                 Invoke("SetMoveAxes", 0.5f, 0f, 0f);
-                Step(150);
+                // 半推目标 = 0.4 × 前进上限（WLK 速度表，30 cm 球 1.5 m/s），沿墙约 0.4 m/s：6 s。
+                Step(300);
                 Vector3 center = GetCenter();
                 Assert.GreaterOrEqual(center.x, -2f,
                     "the ball must have slid at least 2 m along the wall, heading=" + headings[i]);
@@ -1067,7 +1068,8 @@ namespace VRCKatamari.Tests
             Invoke("SetMoveAxes", 1f, 0f, 0f);
             float maxLift = -1f;
             bool crossed = false;
-            for (int i = 0; i < 150; i++)
+            // 前进上限 1.5 m/s（WLK 速度表）：约 2.5 s 才越过板，再留足滚下板的时间。
+            for (int i = 0; i < 250; i++)
             {
                 Invoke("StepBall", 0.02f);
                 Vector3 center = GetCenter();

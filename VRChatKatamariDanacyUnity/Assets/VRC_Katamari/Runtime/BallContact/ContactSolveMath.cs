@@ -502,7 +502,7 @@ namespace VRCKatamari.BallContact
         /// direction the motion layer pushes in; <paramref name="driveSpeed"/> is its TARGET
         /// speed, not what the contacts left over - that is what makes "push hard to climb"
         /// work while the ball is standing still against a wall.
-        /// <paramref name="gateSizeScale"/> is D / D0: the climb gate reads its speed divided by it (ClimbMath.GateSpeed), so full and half pushes behave the same at every ball size.
+        /// <paramref name="gateSizeScale"/> is the motion layer's speed scale (actual forward cap / reference cap): the climb gate reads its speed divided by it (ClimbMath.GateSpeed), so full and half pushes behave the same at every ball size.
         /// <paramref name="driveAccel"/> exists only for the reference scenarios (it stands
         /// in for the motion layer); 0 leaves the planar velocity untouched.
         /// </remarks>

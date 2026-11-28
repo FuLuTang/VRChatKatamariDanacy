@@ -77,18 +77,19 @@ namespace VRCKatamari.BallMotor
         [SerializeField] private float stuckTimeoutSeconds = 1.5f;
 
         // ---- BallMotionMath inputs (DRAFT placeholders from Docs/Design/BallMotion/README.md) ----
+        // The speed of the REFERENCE ball the m/s and m/s^2 values below are given for. The
+        // real forward cap is the WLK RunParam speed of the current diameter (WlkRunParamMath);
+        // s = cap / maxSpeedMps (CurrentSpeedScale) multiplies every length-type value, so
+        // start-up and stop times do not depend on the ball size.
         [SerializeField] private float maxSpeedMps = 4f;
         // Inertia, owner 2026-11-17, all PROVISIONAL (Docs/Design/BallMotor/BALL_INERTIA.md).
-        // The m/s and m/s^2 values are given AT THE START DIAMETER D0 and are multiplied by
-        // s = D / D0 (CurrentSizeScale); friction, grip and turn rate are time constants
-        // and are not scaled.
+        // Friction, grip and turn rate are time constants and are not scaled.
         [SerializeField] private float accelerationMps2 = 7.5f;
         [SerializeField] private float brakingMps2 = 8f;             // 只用于反推
         [SerializeField] private float frictionPerSecond = 0f;
         [SerializeField] private float rollingResistanceMps2 = 1.9f; // 松手时的匀减速
         [SerializeField] private float lateralGripPerSecond = 2.9f;   // 横向速度衰减
         [SerializeField] private float turnRateDegreesPerSecond = 110f;
-        [SerializeField] private float maxLateralMps = 1.2f;
 
         // ---- Ground plane: the always-present contact source where no terrain answers ----
         [SerializeField] private Vector3 groundPlaneNormal = new Vector3(0f, 1f, 0f);
@@ -124,7 +125,7 @@ namespace VRCKatamari.BallMotor
         // rampRestSpeedMps * s for rampRestSeconds with no push, and never applies to a moving
         // ball. The slope must be steeper than rampSlideMinSlopeDegrees (flat ground never
         // slides) and within maxSupportSlopeDegrees (a steeper face is a wall or a climb).
-        // The acceleration is g * sin(slope) * rampTangentialGravityScale * s (s = D / D0), the
+        // The acceleration is g * sin(slope) * rampTangentialGravityScale * s (s = CurrentSpeedScale), the
         // same in diameters per second squared at every size.
         [SerializeField] private float rampTangentialGravityScale = 1f;
         [SerializeField] private float rampRestSpeedMps = 0.05f;
@@ -257,6 +258,11 @@ namespace VRCKatamari.BallMotor
         // "motor not ready, draw nothing yet". Neither a round reset nor a bank changes it:
         // startVolumeMm3 is the level's, not the round's.
         private float startSemanticDiameterWorldM;
+        private int accWeightTable;
+        private float speedScaleDiameter;
+        private int speedScaleTable;
+        private float speedScaleReference;
+        private float cachedSpeedScale = 1f;
         private float fixedStepAccumulator;
         private float localClockSeconds;
         private float stuckSeconds;
@@ -1453,7 +1459,7 @@ namespace VRCKatamari.BallMotor
             if (profile) phaseStart = BallPerformanceMath.Split(performanceDiagnostics, BallPerformanceMath.Input, phaseStart);
 
             // 2. 首步注入真实出射速度；冲刺中仍走普通推进、转向和阻力。
-            float sizeScale = CurrentSizeScale();
+            float sizeScale = CurrentSpeedScale();
             float diameterM = semanticDiameterWorldM;
             float baseSpeedMps = maxSpeedMps * sizeScale;
             if (DashMath.TryBrake(dashState, inputForward)) Debug.Log("[input] dash ended: brake");
@@ -1473,8 +1479,9 @@ namespace VRCKatamari.BallMotor
             else if (BallMotionMath.TryStep(charging ? 0f : inputForward,
                 charging ? 0f : inputTurn, charging ? 0f : inputLateral,
                 headingDegrees, planarVelocity, dt, sizeScale, maxSpeedMps * speedScale,
-                accelerationMps2 * accelerationScale, brakingMps2, frictionPerSecond, rollingResistanceMps2,
-                lateralGripPerSecond, turnRateDegreesPerSecond, maxLateralMps,
+                WlkRunParamMath.ReverseSpeedRatio(diameterM), accelerationMps2 * accelerationScale, brakingMps2, frictionPerSecond, rollingResistanceMps2,
+                lateralGripPerSecond, turnRateDegreesPerSecond,
+                maxSpeedMps * WlkRunParamMath.LateralSpeedRatio(diameterM),
                 out nextHeading, out nextVelocity, out stepDisplacement))
             {
                 headingDegrees = nextHeading;
@@ -1944,7 +1951,7 @@ namespace VRCKatamari.BallMotor
                 terrainContacts ? terrainChunkTriangleCounts : null,
                 terrainContacts ? terrainChunkZoneIds : null,
                 terrainContacts ? terrainChunkCount : 0,
-                CurrentSizeScale(), rampRestSeconds, rampRestSpeedMps * CurrentSizeScale());
+                CurrentSpeedScale(), rampRestSeconds, rampRestSpeedMps * CurrentSpeedScale());
             if (!solved)
             {
                 // Fail closed (design §2.8): keep the previous position, drop the velocity
@@ -2085,7 +2092,7 @@ namespace VRCKatamari.BallMotor
         /// </remarks>
         private void UpdateRampSlide(float dt)
         {
-            float scale = CurrentSizeScale();
+            float scale = CurrentSpeedScale();
             bool onSlope = false;
             bool supported = !isFalling && !climbActive && !supportFromClimb &&
                 !supportFromNeedle && supportSurfaceId != SupportSurfaceMath.NoSurfaceId;
@@ -2250,17 +2257,33 @@ namespace VRCKatamari.BallMotor
         }
 
         /// <summary>
-        /// s = D / D0: the current semantic diameter over the START diameter. Every
-        /// length-type motion value, the climb gate and the slope slide acceleration scale
-        /// with it. 1 until the start size is known.
+        /// s = WLK forward cap of the current diameter / maxSpeedMps (WlkRunParamMath, with the
+        /// level's AccWeight table). Every length-type motion value, the climb gate and the
+        /// slope slide acceleration scale with it. 1 while the size is unknown.
         /// </summary>
-        private float CurrentSizeScale()
+        private float CurrentSpeedScale()
         {
-            if (!KatamariMath.IsFiniteFloat(startSemanticDiameterWorldM) ||
-                startSemanticDiameterWorldM <= 0f) return 1f;
             if (!KatamariMath.IsFiniteFloat(semanticDiameterWorldM) ||
-                semanticDiameterWorldM <= 0f) return 1f;
-            return semanticDiameterWorldM / startSemanticDiameterWorldM;
+                semanticDiameterWorldM <= 0f || maxSpeedMps <= 0f) return 1f;
+            if (semanticDiameterWorldM != speedScaleDiameter || accWeightTable != speedScaleTable ||
+                maxSpeedMps != speedScaleReference)
+            {
+                speedScaleDiameter = semanticDiameterWorldM;
+                speedScaleTable = accWeightTable;
+                speedScaleReference = maxSpeedMps;
+                cachedSpeedScale = WlkRunParamMath.ForwardSpeedMps(semanticDiameterWorldM, accWeightTable)
+                    / maxSpeedMps;
+            }
+            return cachedSpeedScale;
+        }
+
+        /// <summary>
+        /// Selects the WLK AccWeight table of the level being played (WlkRunParamMath
+        /// .AccWeightTableForLevel); 0 = no table, multiplier 1.
+        /// </summary>
+        public void SetAccWeightTable(int table)
+        {
+            accWeightTable = table;
         }
 
         /// <summary>
@@ -2309,7 +2332,7 @@ namespace VRCKatamari.BallMotor
                 intentDirection = Vector3.zero;
             }
 
-            float speedCap = maxSpeedMps * CurrentSizeScale() * dashSpeedScale;
+            float speedCap = maxSpeedMps * CurrentSpeedScale() * dashSpeedScale;
             speed = speedCap * BallMotionMath.DriveSpeedFraction(forwardIntent);
             if (!KatamariMath.IsFiniteFloat(speed) || speed < 0f) speed = 0f;
 
@@ -2836,7 +2859,7 @@ namespace VRCKatamari.BallMotor
                 + contactDriveDirection.z * normalZ * inverse));
             float planarSpeed = Mathf.Sqrt(planarVelocity.x * planarVelocity.x
                 + planarVelocity.z * planarVelocity.z);
-            float vGate = ClimbMath.GateSpeed(planarSpeed, driveSpeed, CurrentSizeScale());
+            float vGate = ClimbMath.GateSpeed(planarSpeed, driveSpeed, CurrentSpeedScale());
             if (pushIn >= ContactTuning.PMin &&
                 vGate >= ClimbMath.RequiredSpeed(
                     ObbContactMath.ContactAngleDeg(climbSurfaceNormalWorld))) return;

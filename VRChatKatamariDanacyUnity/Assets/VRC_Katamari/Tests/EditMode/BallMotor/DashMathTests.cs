@@ -44,10 +44,10 @@ namespace VRCKatamari.Tests
 
         [TestCase(0.035f, 27f / 9f)]
         [TestCase(0.2f, 82f / 33f)]
-        [TestCase(0.3f, (82f + 160f / 3f) / (33f + 64f / 3f))]
+        [TestCase(0.3f, 135f / 54f)]
         [TestCase(12f, 2966f / 957f)]
-        [TestCase(400f, (62000f + 38000f / 11f) / (20000f + 20280f / 11f))]
-        public void DashSpeedUsesRatioOfIndependentlyInterpolatedColumns(float diameterM, float scale)
+        [TestCase(400f, 65454f / 21843f)]
+        public void DashSpeedUsesRatioOfTruncatedInterpolatedColumns(float diameterM, float scale)
         {
             DashMath.FullDriveScales(diameterM, out float speed, out _);
             Assert.AreEqual(scale, speed, 1e-6f);
@@ -63,7 +63,7 @@ namespace VRCKatamari.Tests
             {
                 Assert.IsTrue(DashMath.IsCharging(state));
                 Assert.IsTrue(BallMotionMath.TryStep(0f, 0f, 0f, 0f, velocity, Step, 1f,
-                    BaseSpeed, 5f, 8f, 0f, 1.9f, 2.9f, 110f, 1.2f,
+                    BaseSpeed, 0.5f, 5f, 8f, 0f, 1.9f, 2.9f, 110f, 1.2f,
                     out _, out Vector3 next, out _));
                 // 0.4 s 的起转点早于 A2 的完全滑停（2.12 s）。
                 Assert.AreEqual(4f - i * 1.9f * Step, next.z, 1e-5f);
@@ -93,7 +93,7 @@ namespace VRCKatamari.Tests
             Assert.IsFalse(Advance(state, 20));
             Assert.AreEqual(DashMath.ReleaseHelpDash, DashMath.ReleaseCharge(state, SmallDiameterM));
             Assert.IsTrue(TakeLaunch(state, 90f, out Vector3 launch));
-            Assert.AreEqual(6.675337f, launch.x, 1e-5f);
+            Assert.AreEqual(6.7f, launch.x, 1e-5f);
             Assert.AreEqual(0f, launch.y, 1e-5f);
             Assert.AreEqual(0f, launch.z, 1e-5f);
             Assert.IsFalse(TakeLaunch(state, 90f, out _));
@@ -113,7 +113,7 @@ namespace VRCKatamari.Tests
             Assert.AreEqual(3f, DashMath.EnergySeconds(state), 1e-6f);
             Assert.AreEqual(DashMath.ReleaseNone, DashMath.ReleaseCharge(state, SmallDiameterM));
             Assert.IsTrue(TakeLaunch(state, 0f, out Vector3 launch));
-            Assert.AreEqual(9.96319f, launch.z, 1e-5f);
+            Assert.AreEqual(10f, launch.z, 1e-5f);
             Assert.IsFalse(TakeLaunch(state, 0f, out _));
         }
 
@@ -128,7 +128,7 @@ namespace VRCKatamari.Tests
             for (int i = 0; i < 99; i++)
             {
                 Assert.IsTrue(BallMotionMath.TryStep(0f, 0f, 0f, 0f, velocity, Step, 1f,
-                    BaseSpeed * speed, 5f * acceleration, 8f, 0f, 1.9f, 2.9f, 110f, 1.2f,
+                    BaseSpeed * speed, 0.5f, 5f * acceleration, 8f, 0f, 1.9f, 2.9f, 110f, 1.2f,
                     out _, out Vector3 next, out _));
                 Advance(state, 1);
                 velocity = next;
@@ -151,11 +151,11 @@ namespace VRCKatamari.Tests
             Advance(state, 20);
             Assert.AreEqual(DashMath.ReleaseHelpDash, DashMath.ReleaseCharge(state, SmallDiameterM));
             DashMath.DriveScales(state, SmallDiameterM, out speed, out acceleration);
-            Assert.AreEqual(2.4907975f, speed, 1e-6f);
+            Assert.AreEqual(2.5f, speed, 1e-6f);
             Assert.AreEqual(4.333333f / 1.1f, acceleration, 1e-6f);
             Assert.AreEqual(speed * 0.67f, DashMath.LaunchSpeedScale(state, speed), 1e-6f);
             Assert.IsTrue(BallMotionMath.TryStep(1f, 0f, 0f, 0f, Vector3.zero, Step, 1f,
-                BaseSpeed * speed, 5f * acceleration, 8f, 0f, 1.9f, 2.9f, 110f, 1.2f,
+                BaseSpeed * speed, 0.5f, 5f * acceleration, 8f, 0f, 1.9f, 2.9f, 110f, 1.2f,
                 out _, out Vector3 next, out _));
             Assert.AreEqual(5f * acceleration * Step, next.z, 1e-6f);
         }

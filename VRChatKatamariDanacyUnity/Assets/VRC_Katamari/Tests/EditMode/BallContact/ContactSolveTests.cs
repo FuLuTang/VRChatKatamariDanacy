@@ -366,7 +366,7 @@ namespace VRCKatamari.Tests
             Vector3 velocity;
             Vector3 displacement;
             Assert.IsTrue(BallMotionMath.TryStep(forward, 0f, 0f, 90f,
-                ball.PlanarVelocity, 0.02f, 1f, 5.015f, 7.5f, 6f, 0.9f, 1.3f,
+                ball.PlanarVelocity, 0.02f, 1f, 5.015f, 0.5f, 7.5f, 6f, 0.9f, 1.3f,
                 2f, 110f, 1.2f, out heading, out velocity, out displacement));
             ball.PlanarVelocity = velocity;
             Vector3 direction = velocity.magnitude > 1e-6f ? velocity.normalized

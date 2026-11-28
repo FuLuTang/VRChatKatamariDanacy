@@ -6,7 +6,7 @@ namespace VRCKatamari.Motion
     /// <summary>
     /// One fixed-step planar motion solve for the ball: heading turn, forward
     /// acceleration or brake push, forward/lateral drag with lateral grip, rolling
-    /// resistance, strafe assist, the size-scaled speed cap, and the
+    /// resistance, strafe assist, the speed caps, and the
     /// planar displacement that step produces.
     /// </summary>
     /// <remarks>
@@ -41,9 +41,10 @@ namespace VRCKatamari.Motion
     /// <para>
     /// Per step, in the model's order: every length-type tune value (max speed,
     /// acceleration, braking, rolling resistance, strafe cap) is multiplied by
-    /// sizeScale = D / D0, the current semantic diameter over the START diameter
-    /// (the caller owns it; this layer never maps volume or radius), so the
-    /// feel in diameters per second is the same at every size; the time-type
+    /// sizeScale = actual forward cap / maxSpeedMps (the caller owns it: the WLK
+    /// RunParam speed of the current diameter over the reference speed the tune
+    /// values are given at, see WlkRunParamMath), so the forward cap is the table
+    /// speed and every start/stop time is the same at every size; the time-type
     /// values (friction, lateral grip, turn rate) are not scaled and there is no
     /// growth derating; the heading advances by clamp(turn) * turnRate *
     /// deltaTime and is wrapped into [0, 360); the velocity is split along the
@@ -63,7 +64,7 @@ namespace VRCKatamari.Motion
     /// </para>
     /// <para>
     /// Inertia (BALL_INERTIA.md): all tune values are PROVISIONAL. The values are
-    /// given at D0; the KatamariBallMotor defaults are acceleration 7.5, friction 0, rolling
+    /// given for the reference ball whose forward cap is maxSpeedMps; the KatamariBallMotor defaults are acceleration 7.5, friction 0, rolling
     /// resistance 1.9, lateral grip 2.9, braking 8, max speed 4. The old behaviour is
     /// approximated by sizeScale 1, acceleration 5, braking 8, friction 1.2, rolling
     /// resistance 8, lateral grip 1000 (comparison only; not bit-identical,
@@ -93,10 +94,6 @@ namespace VRCKatamari.Motion
         // Below this a clamped forward input is "no forward intent": no thrust,
         // and rolling resistance applies instead.
         private const float NoForwardIntent = 1e-9f;
-
-        // Reverse speed cap as a fraction of the size-scaled forward cap
-        // (PROVISIONAL, BALL_INERTIA.md section 3).
-        private const float ReverseSpeedFraction = 0.5f;
 
         // WLK REROLL+ Royal Reverie v20230608 反汇编：sGetMaxSpeedRate
         // 0x9835b7–0x98365b，BasicParam.f32SpeedTilt1/2、f32HalfSpeedRate。
@@ -141,9 +138,10 @@ namespace VRCKatamari.Motion
         /// are clamped to [-1, 1]; headingDegrees is the stored heading and is
         /// wrapped, not clamped; velocity is the current planar velocity in
         /// metres per second (its y is ignored); deltaTime is this fixed step in
-        /// seconds and must be positive; sizeScale = D / D0 must be finite and
-        /// positive. The remaining nine arguments are the caller's tuning inputs
-        /// at D0 in metres, seconds, degrees and their per-second forms, and
+        /// seconds and must be positive; sizeScale (actual forward cap over
+        /// maxSpeedMps) must be finite and positive; reverseSpeedFraction is the
+        /// reverse cap over the forward cap (SpeedB / SpeedF). The remaining
+        /// arguments are the caller's tuning inputs for the reference ball in metres, seconds, degrees and their per-second forms, and
         /// must be finite and non-negative.
         ///
         /// On success nextHeadingDegrees is in [0, 360), nextVelocity is the
@@ -160,6 +158,7 @@ namespace VRCKatamari.Motion
             float deltaTime,
             float sizeScale,
             float maxSpeedMps,
+            float reverseSpeedFraction,
             float accelerationMps2,
             float brakingMps2,
             float frictionPerSecond,
@@ -183,6 +182,7 @@ namespace VRCKatamari.Motion
             if (!KatamariMath.IsFiniteFloat(deltaTime) || deltaTime <= 0f) return false;
             if (!KatamariMath.IsFiniteFloat(sizeScale) || sizeScale <= 0f) return false;
             if (!IsNonNegativeFinite(maxSpeedMps)) return false;
+            if (!IsNonNegativeFinite(reverseSpeedFraction)) return false;
             if (!IsNonNegativeFinite(accelerationMps2)) return false;
             if (!IsNonNegativeFinite(brakingMps2)) return false;
             if (!IsNonNegativeFinite(frictionPerSecond)) return false;
@@ -191,10 +191,10 @@ namespace VRCKatamari.Motion
             if (!IsNonNegativeFinite(turnRateDegreesPerSecond)) return false;
             if (!IsNonNegativeFinite(maxLateralMps)) return false;
 
-            // Every length-type tune value is given at the START diameter D0 and
-            // scales with sizeScale = D / D0, so speed in diameters per second,
-            // glide in diameters and every start/stop time are the same at any
-            // size. Time constants (friction, grip, turn rate) do not scale.
+            // Every length-type tune value is given for the reference ball and scales
+            // with sizeScale, so the forward cap is the table speed and every
+            // start/stop time is the same at any size. Time constants (friction,
+            // grip, turn rate) do not scale.
             float speedCap = maxSpeedMps * sizeScale;
             float scaledAcceleration = accelerationMps2 * sizeScale;
             float scaledBraking = brakingMps2 * sizeScale;
@@ -231,7 +231,7 @@ namespace VRCKatamari.Motion
             bool hasForwardIntent = driveSpeedFraction > 0f;
             float driveSign = forwardIntent < 0f ? -1f : 1f;
             float targetSpeed = speedCap * driveSpeedFraction;
-            if (driveSign < 0f) targetSpeed *= ReverseSpeedFraction;
+            if (driveSign < 0f) targetSpeed *= reverseSpeedFraction;
             float speedInDriveDirection = forwardSpeed * driveSign;
             bool aboveTarget = hasForwardIntent && speedInDriveDirection > targetSpeed;
             if (hasForwardIntent && !aboveTarget)
@@ -282,7 +282,7 @@ namespace VRCKatamari.Motion
                 forwardSpeed = driveSign * targetSpeed;
             }
 
-            forwardSpeed = Mathf.Clamp(forwardSpeed, -ReverseSpeedFraction * speedCap, speedCap);
+            forwardSpeed = Mathf.Clamp(forwardSpeed, -reverseSpeedFraction * speedCap, speedCap);
 
             float planarSpeed;
             if (!TryPlanarSpeed(forwardSpeed, lateralSpeed, out planarSpeed)) return false;

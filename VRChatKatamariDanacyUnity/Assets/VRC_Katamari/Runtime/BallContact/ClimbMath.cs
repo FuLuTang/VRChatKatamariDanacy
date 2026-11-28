@@ -60,13 +60,13 @@ namespace VRCKatamari.BallContact
         }
 
         /// <summary>
-        /// The gate speed the climb predicate and the climb rate read, in D0 units: the
-        /// larger of the actual planar speed and k_intent times the target speed, divided
-        /// by <paramref name="sizeScale"/> = D / D0.
+        /// The gate speed the climb predicate and the climb rate read, in reference-ball
+        /// units: the larger of the actual planar speed and k_intent times the target speed,
+        /// divided by <paramref name="sizeScale"/> = actual forward cap / reference cap.
         /// </summary>
         /// <remarks>
-        /// The motion layer's speeds scale with D / D0 (BALL_INERTIA.md), so the thresholds
-        /// (v_min, the 2 m/s rate reference) keep their D0 values and the measured speed is
+        /// The motion layer's speeds scale with the WLK speed table (BALL_INERTIA.md), so the thresholds
+        /// (v_min, the 2 m/s rate reference) keep their reference-ball values and the measured speed is
         /// divided instead: a full push climbs and a half push does not, at any ball size.
         /// A non-finite or non-positive scale is read as 1.
         /// </remarks>

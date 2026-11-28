@@ -7,20 +7,19 @@ using VRCKatamari.Motion;
 namespace VRCKatamari.Tests
 {
     /// <summary>
-    /// Scale invariance of the ball's feel (BALL_INERTIA.md, owner 2026-11-17): with
-    /// s = D / D0 multiplying every length-type value, start-up times, glide in
-    /// diameters and the climb gate read the same at any ball size, and the downhill
-    /// slide starts only after the ball has been still. Expected values are the
-    /// invariants themselves (equal across sizes) plus hand-solved ODE numbers.
-    /// D0 = 0.222 m (the Cancer start ball); D = 0.222 / 0.8 / 5 m.
+    /// Time invariance of the ball's feel (BALL_INERTIA.md, owner 2026-11-27): the forward
+    /// cap is the WLK RunParam speed of the diameter and s = cap / 4 m/s multiplies every
+    /// other length-type value, so start-up times, glide time and the climb gate read the
+    /// same at any ball size (glide metres grow with s), and the downhill slide starts
+    /// only after the ball has been still. Expected values are the invariants themselves
+    /// (equal across sizes) plus hand-solved ODE numbers. D = 0.222 / 0.8 / 5 m.
     /// </summary>
     public class SizeScaleTests
     {
         private const float Dt = 0.02f;
-        private const float D0 = 0.222f;
         private static readonly float[] Diameters = { 0.222f, 0.8f, 5f };
 
-        // Inertia values at D0 (the motor defaults).
+        // Inertia values of the reference ball (the motor defaults).
         private const float MaxSpeed = 4f;
         private const float Acceleration = 7.5f;
         private const float Braking = 8f;
@@ -30,13 +29,18 @@ namespace VRCKatamari.Tests
         private const float TurnRate = 110f;
         private const float MaxLateral = 1.2f;
 
+        private static float ScaleOf(float diameterM)
+        {
+            return WlkRunParamMath.ForwardSpeedMps(diameterM, WlkRunParamMath.NoAccWeightTable) / MaxSpeed;
+        }
+
         private static bool Step(float forward, float scale, ref Vector3 velocity, ref float heading,
             out Vector3 displacement)
         {
             float nextHeading;
             Vector3 nextVelocity;
             bool ok = BallMotionMath.TryStep(forward, 0f, 0f, heading, velocity, Dt, scale,
-                MaxSpeed, Acceleration, Braking, Friction, Rolling, Grip, TurnRate, MaxLateral,
+                MaxSpeed, 0.5f, Acceleration, Braking, Friction, Rolling, Grip, TurnRate, MaxLateral,
                 out nextHeading, out nextVelocity, out displacement);
             if (ok)
             {
@@ -47,13 +51,13 @@ namespace VRCKatamari.Tests
         }
 
         [Test]
-        public void StartUpTimesInDiametersPerSecondAreTheSameAtEverySize()
+        public void StartUpTimesAreTheSameAtEverySize()
         {
             float first50 = 0f;
             float first95 = 0f;
             for (int k = 0; k < Diameters.Length; k++)
             {
-                float scale = Diameters[k] / D0;
+                float scale = ScaleOf(Diameters[k]);
                 float cap = MaxSpeed * scale;
                 Vector3 velocity = Vector3.zero;
                 float heading = 0f;
@@ -79,13 +83,13 @@ namespace VRCKatamari.Tests
         }
 
         [Test]
-        public void ReleaseGlideInDiametersIsTheSameAtEverySize()
+        public void ReleaseGlideTimeIsTheSameAndGlideMetresScaleWithSpeed()
         {
             float firstGlide = 0f;
             float firstTime = 0f;
             for (int k = 0; k < Diameters.Length; k++)
             {
-                float scale = Diameters[k] / D0;
+                float scale = ScaleOf(Diameters[k]);
                 Vector3 velocity = new Vector3(0f, 0f, MaxSpeed * scale);
                 float heading = 0f;
                 float distance = 0f;
@@ -97,13 +101,13 @@ namespace VRCKatamari.Tests
                     distance += displacement.z;
                     time += Dt;
                 }
-                float glideInDiameters = distance / Diameters[k];
-                if (k == 0) { firstGlide = glideInDiameters; firstTime = time; }
-                Assert.AreEqual(firstGlide, glideInDiameters, 1e-3f, "D=" + Diameters[k]);
+                float glideInScales = distance / scale;
+                if (k == 0) { firstGlide = glideInScales; firstTime = time; }
+                Assert.AreEqual(firstGlide, glideInScales, 1e-3f, "D=" + Diameters[k]);
                 Assert.AreEqual(firstTime, time, 1e-4f, "D=" + Diameters[k]);
             }
-            // 4.17 m / 0.222 m ≈ 18.8 个球径。
-            Assert.AreEqual(18.8f, firstGlide, 0.5f);
+            // 4.17 m of glide for the reference ball, times s.
+            Assert.AreEqual(4.17f, firstGlide, 0.1f);
             Assert.AreEqual(2.06f, firstTime, 0.2f);
         }
 
@@ -112,7 +116,7 @@ namespace VRCKatamari.Tests
         {
             for (int k = 0; k < Diameters.Length; k++)
             {
-                float scale = Diameters[k] / D0;
+                float scale = ScaleOf(Diameters[k]);
                 float required = ClimbMath.RequiredSpeed(90f);
                 float full = ClimbMath.GateSpeed(0f, MaxSpeed * scale, scale);
                 float half = ClimbMath.GateSpeed(0f, BallMotionMath.DriveSpeedFraction(0.5f) * MaxSpeed * scale, scale);
@@ -226,7 +230,7 @@ namespace VRCKatamari.Tests
             Vector3 normal = new Vector3(Mathf.Sin(radians), Mathf.Cos(radians), 0f);
             foreach (float diameter in Diameters)
             {
-                float scale = diameter / D0;
+                float scale = ScaleOf(diameter);
                 Vector3 raw;
                 Assert.IsTrue(SupportSurfaceMath.TryApplyRampTangentialGravity(Vector3.zero,
                     normal, 9.81f * scale, 1f, Dt, MaxSpeed * scale, out raw));
@@ -242,7 +246,7 @@ namespace VRCKatamari.Tests
         {
             for (int k = 0; k < Diameters.Length; k++)
             {
-                float scale = Diameters[k] / D0;
+                float scale = ScaleOf(Diameters[k]);
                 float start;
                 float distanceX;
                 float movingDownhill;
@@ -252,43 +256,43 @@ namespace VRCKatamari.Tests
 
                 RunSlope(scale, 10f, 0f, 3f, out start, out distanceX, out movingDownhill);
                 Assert.AreEqual(0.30f, start, 0.021f, "D=" + Diameters[k]);
-                Assert.Greater(distanceX / Diameters[k], 0.5f,
+                Assert.Greater(distanceX / scale, 0.5f,
                     "slid downhill, D=" + Diameters[k]);
             }
         }
 
         [Test]
-        public void DownhillSlideDistanceInDiametersIsTheSameAtEverySize()
+        public void DownhillSlideDistanceScalesWithTheSpeedScale()
         {
             float first = 0f;
             for (int k = 0; k < Diameters.Length; k++)
             {
-                float scale = Diameters[k] / D0;
+                float scale = ScaleOf(Diameters[k]);
                 float start;
                 float distanceX;
                 float movingDownhill;
                 RunSlope(scale, 10f, 0f, 3f, out start, out distanceX, out movingDownhill);
-                float inDiameters = distanceX / Diameters[k];
-                if (k == 0) first = inDiameters;
-                Assert.AreEqual(first, inDiameters, 1e-3f * Mathf.Max(1f, first), "D=" + Diameters[k]);
+                float perScale = distanceX / scale;
+                if (k == 0) first = perScale;
+                Assert.AreEqual(first, perScale, 1e-3f * Mathf.Max(1f, first), "D=" + Diameters[k]);
             }
         }
 
         [Test]
         public void AMovingBallGetsNoExtraDownhillAcceleration()
         {
-            // Rolling along the contour (+Z) at 1 m/s per D0 on a 10 deg slope: while it
+            // Rolling along the contour (+Z) at 1 m/s per unit of s on a 10 deg slope: while it
             // moves, nothing pushes it downhill (velocity.x stays exactly 0). It only
             // starts to drift after it has come to rest and held still for 0.3 s.
             for (int k = 0; k < Diameters.Length; k++)
             {
-                float scale = Diameters[k] / D0;
+                float scale = ScaleOf(Diameters[k]);
                 float start;
                 float distanceX;
                 float movingDownhill;
                 RunSlope(scale, 10f, 1f, 4f, out start, out distanceX, out movingDownhill);
                 Assert.AreEqual(0f, movingDownhill, 0f, "D=" + Diameters[k]);
-                // It needs >= 0.3 s after the speed fell under 0.05 m/s per D0, and
+                // It needs >= 0.3 s after the speed fell under 0.05 m/s per unit of s, and
                 // that takes longer than the 0.3 s hold alone.
                 Assert.Greater(start, 0.3f, "D=" + Diameters[k]);
             }
@@ -299,7 +303,7 @@ namespace VRCKatamari.Tests
         {
             for (int k = 0; k < Diameters.Length; k++)
             {
-                float scale = Diameters[k] / D0;
+                float scale = ScaleOf(Diameters[k]);
                 float start;
                 float distanceX;
                 float movingDownhill;

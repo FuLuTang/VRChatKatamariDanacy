@@ -8,8 +8,51 @@ from dataclasses import dataclass
 import math
 
 
-# Reverse speed cap as a fraction of the (size-scaled) forward cap (PROVISIONAL).
-REVERSE_SPEED_FRACTION = 0.5
+# WLK REROLL+ v20230608 RunParam 速度列（gYm_CoreMoveGetCrtRunParam 0x95ca10）。
+# 数值与 Runtime/Motion/WlkRunParamMath.cs 一字不差；改一处必须改另一处。
+# 球径取整毫米，在相邻两档间线性插值，整型列插值后截断；SpeedF ÷ 36 = m/s。
+# SpeedS 与 SpeedB 在这 12 档里逐档相同。
+SPEED_UNITS_PER_MPS = 36.0
+RUN_PARAM_MM = (50, 200, 500, 1000, 3000, 5000, 12000, 30000, 60000, 90000, 340000, 1000000)
+SPEED_F = (9, 33, 97, 160, 340, 463, 957, 1909, 2799, 4669, 20000, 40280)
+SPEED_B = (4, 14, 40, 67, 143, 208, 430, 859, 1259, 2101, 10000, 20140)
+SPEED_S = SPEED_B
+
+
+def _millimetres(diameter_m):
+    if not math.isfinite(diameter_m) or diameter_m <= 0.0:
+        return 0
+    return int(min(round(diameter_m * 1000.0), RUN_PARAM_MM[-1]))
+
+
+def _table_units(column, diameter_m):
+    mm = _millimetres(diameter_m)
+    if mm <= RUN_PARAM_MM[0]:
+        low, t = 0, 0.0
+    elif mm >= RUN_PARAM_MM[-1]:
+        low, t = len(RUN_PARAM_MM) - 2, 1.0
+    else:
+        low = 0
+        while mm > RUN_PARAM_MM[low + 1]:
+            low += 1
+        t = (mm - RUN_PARAM_MM[low]) / (RUN_PARAM_MM[low + 1] - RUN_PARAM_MM[low])
+    a, b = column[low], column[low + 1]
+    return float(int(a + (b - a) * t))
+
+
+def forward_speed_mps(diameter_m):
+    """Full-stick forward cap: SpeedF(D) / 36 (30 cm -> 1.500 m/s, 1 m -> 4.444 m/s)."""
+    return _table_units(SPEED_F, diameter_m) / SPEED_UNITS_PER_MPS
+
+
+def reverse_speed_ratio(diameter_m):
+    """SpeedB / SpeedF."""
+    return _table_units(SPEED_B, diameter_m) / _table_units(SPEED_F, diameter_m)
+
+
+def lateral_speed_ratio(diameter_m):
+    """SpeedS / SpeedF."""
+    return _table_units(SPEED_S, diameter_m) / _table_units(SPEED_F, diameter_m)
 
 
 # WLK REROLL+ v20230608，sGetMaxSpeedRate 0x9835b7–0x98365b。
@@ -55,9 +98,10 @@ class MotionConfig:
     fixed_dt_s: float = 1.0 / 120.0
     base_radius_m: float = 0.5
     max_radius_m: float = 2.0
-    # Length-type values below are at the START diameter D0 and scale with
-    # s = D / D0 (= radius / base_radius_m); time constants do not scale.
-    # Owner 2026-11-20, Docs/Design/BallMotor/BALL_INERTIA.md; all PROVISIONAL.
+    # The forward cap is the WLK table speed of the current diameter. The values
+    # below are for the reference ball (cap = max_speed_mps) and scale with
+    # s = forward_speed_mps(D) / max_speed_mps; time constants do not scale.
+    # Owner 2026-11-27, Docs/Design/BallMotor/BALL_INERTIA.md.
     max_speed_mps: float = 4.0
     acceleration_mps2: float = 7.5
     braking_mps2: float = 8.0  # thrust opposing the forward velocity only
@@ -65,7 +109,6 @@ class MotionConfig:
     rolling_resistance_mps2: float = 1.9  # linear coast-down, only with no forward input
     lateral_grip_per_s: float = 2.9  # extra exponential decay of sideways velocity
     turn_rate_degps: float = 110.0
-    max_lateral_mps: float = 1.2
     stuck_timeout_s: float = 2.0
     bounds_half_extent_m: float = 1000.0
 
@@ -140,8 +183,10 @@ class BallSimulator:
         dt = c.fixed_dt_s
         r = clamp(s.radius_m, c.base_radius_m, c.max_radius_m)
         s.radius_m = r
-        k = r / c.base_radius_m  # s = D / D0
-        speed_cap = c.max_speed_mps * k
+        speed_cap = forward_speed_mps(2.0 * r)
+        k = speed_cap / c.max_speed_mps  # s
+        reverse_fraction = reverse_speed_ratio(2.0 * r)
+        lateral_cap = speed_cap * lateral_speed_ratio(2.0 * r)
         s.heading_deg = (s.heading_deg + clamp(turn, -1, 1)*c.turn_rate_degps*dt) % 360.0
         rad = math.radians(s.heading_deg)
         fx, fz = math.sin(rad), math.cos(rad)
@@ -156,7 +201,7 @@ class BallSimulator:
         drive_sign = -1.0 if fwd < 0 else 1.0
         target_speed = speed_cap * drive_fraction
         if drive_sign < 0:
-            target_speed *= REVERSE_SPEED_FRACTION
+            target_speed *= reverse_fraction
         along_drive = vf * drive_sign
         above_target = has_input and along_drive > target_speed
         if has_input and not above_target:
@@ -164,19 +209,19 @@ class BallSimulator:
             vf += fwd*rate*dt
         vf *= math.exp(-c.friction_per_s*dt)
         vl *= math.exp(-(c.friction_per_s + c.lateral_grip_per_s)*dt)
-        # Strafe input adds sideways speed but never pushes it past max_lateral.
+        # Strafe input adds sideways speed but never pushes it past the SpeedS cap.
         side_in = clamp(lateral, -1, 1)
         if side_in > 0:
-            vl = max(vl, min(vl + side_in*c.max_lateral_mps*k*dt, c.max_lateral_mps*k))
+            vl = max(vl, min(vl + side_in*lateral_cap*dt, lateral_cap))
         elif side_in < 0:
-            vl = min(vl, max(vl + side_in*c.max_lateral_mps*k*dt, -c.max_lateral_mps*k))
+            vl = min(vl, max(vl + side_in*lateral_cap*dt, -lateral_cap))
         if not has_input or above_target:
             floor = target_speed if above_target else 0.0
             if abs(vf) > floor:
                 vf = math.copysign(max(floor, abs(vf)-c.rolling_resistance_mps2*k*dt), vf)
         elif vf * drive_sign > target_speed:
             vf = drive_sign * target_speed
-        vf = clamp(vf, -REVERSE_SPEED_FRACTION*speed_cap, speed_cap)
+        vf = clamp(vf, -reverse_fraction*speed_cap, speed_cap)
         planar_speed = math.hypot(vf, vl)
         if planar_speed > speed_cap:
             scale = speed_cap / planar_speed

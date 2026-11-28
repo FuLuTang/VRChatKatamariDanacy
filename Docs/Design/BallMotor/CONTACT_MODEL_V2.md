@@ -408,7 +408,7 @@ C05：坡 45°、台面顶 0.6、台面南面 z=8.2、球 r=0.1499。
 |---|---|---|---|
 | 面朝墙、双摇杆前推 ⇒ 向上翻越 | `[官方]` | We Love Katamari 英文手册 “CLIMB OVER OBSTACLES!!” | **输入语义**：不需要按钮，推入即爬（§8 拍板项） |
 | 可翻越的墙约与块魂同大 | `[官方]` A、定性近似 | We Love Katamari USA 手册印刷p.23 / PDF第25页，“Climb Over Obstacles!!”（ORIGINAL_CLIMB_OBSERVATIONS S18） | 约1D量级锚，**非初代精确球心升程**；`k_h=1.5`仍是owner PROVISIONAL |
-| 上坡需要“predetermined velocity”；Vmax 随体积增大 | `[专利]` | US7402104B2 | **速度门** `v_req(θ)`；本工程速度随 D/D0 缩放，爬升门读 `vGate/s`（`BALL_INERTIA.md` §3，大小球一致），所以“大球能上更陡的坡”**不由速度复现**，坡上由体力消耗的尺寸因子复现，墙/棱由 `H_cap ∝ D` 与 `h<r` 复现 |
+| 上坡需要“predetermined velocity”；Vmax 随体积增大 | `[专利]` | US7402104B2 | **速度门** `v_req(θ)`；本工程前进上限取 WLK 速度表（随球径上升，比球径涨得慢），爬升门读 `vGate/s`（`BALL_INERTIA.md` §3，大小球一致），所以“大球能上更陡的坡”**不由速度复现**，坡上由体力消耗的尺寸因子复现，墙/棱由 `H_cap ∝ D` 与 `h<r` 复现 |
 | 70°/90° 的具体角度、爬升速度、时间上限 | **无任何公开数值** | — | 全部标 **OUR design**，见 §3.5 的试玩清单 |
 | 原作碰撞是**单个等效体积盒**，凸出物只改接地点 | `[专利]` | US7402104B2 | 碰撞仍是**一个球**；凸出物只进 `H_cap` 的 `λL` 项（§3.7），不做逐物件碰撞 |
 
@@ -615,7 +615,7 @@ capProxy = min(maxProxyProtrusionPerCoreRadius·r, maxProxyProtrusionWorldM)   #
 | 空转／满蓄 | 球径 <60 / 60–<300 / ≥300 m，分别在第 3 / 4 / 5 次输入起空转（0.4 / 0.6 / 0.8 s），再 4 次自动冲出（1.2 / 1.4 / 1.6 s） | `s32DashWheelSpinData`、`sDashSetInput`；原作 14 帧只是等下一次反向输入的最长窗口，时长是长按换算 |
 | 滑行 | 蓄力停止接收摇杆推力及转向，普通 `BallMotionMath` 零轴滑行，仍有原速度；只让球壳空转，不改驾驶朝向 | `sResistance` 无专用蓄力刹车；项目不换全局阻力公式，视觉仍为工程值 180°/s，非 `sWheelSpin` 的 `f32AccD` / `mExtraRoll` |
 | 松手 | 空转前松开不冲，空转后提前松手弱冲；自动出射后的松手不会再冲 | `sDash1P`、`f32DashHelpSpeedCoef=0.67` |
-| 出射 | 下一个运动步沿驾驶朝向一次注入普通满速 × WLK 比值，弱冲初速度再乘 0.67；冲刺期间普通推进和转向照常，速度上限与前推加速度分别乘 `SpeedD/SpeedF` 和 `AccD/AccF`（各列分别插值） | `gYm_CoreDashStart`、`gYm_CoreMoveGetCrtRunParam`；原作用相机前向，VR 不让自由转头改变路线；绝对速度不搬。0.05 / 0.30 / 12 m 对应倍率约 3.0 / 2.491 / 3.099 |
+| 出射 | 下一个运动步沿驾驶朝向一次注入普通满速 × WLK 比值，弱冲初速度再乘 0.67；冲刺期间普通推进和转向照常，速度上限与前推加速度分别乘 `SpeedD/SpeedF` 和 `AccD/AccF`（各列分别插值） | `gYm_CoreDashStart`、`gYm_CoreMoveGetCrtRunParam`；原作用相机前向，VR 不让自由转头改变路线；速度上限与出射速度取 `SpeedD(D)` × 关卡倍率 ÷ 36（30 cm 3.75 m/s，见 [BALL_INERTIA](BALL_INERTIA.md#1-速度表与尺度规则)）。0.05 / 0.30 / 12 m 对应倍率（整数之比）3.0 / 2.5 / 3.099 |
 | 寿命／喘气 | 每冲刺 1 帧扣 1，90 帧（3 s）耗尽立即进入 240 帧（8 s）喘气；喘气结束回满；非冲刺、非喘气每 10 帧回 1 | `s16DashLife=90`、`s16DashForbidTime=240`、`s16DashRecoverTime=10`，按 30 Hz 离散结算；无附加冷却 |
 | 冲刺终止 | 后拉、撞墙、寿命耗尽或关门时结束；不按低速或静止终止、不重复注入速度 | `sBrake`、`sReaction` 的 `HitWall`、`gYm_CoreInputDashForbid`；精确墙角阈值未知。项目撞墙判定 `DashMath.IsDashWallHit`：本步求解器的 CLIMB 类接触、法线与竖直夹角 ≥80°、障碍顶面高出球底 >半径（低台阶会滚越）、求解前水平速度的法向分量 ≥0.5 m/s 且 ≥35%、接触去掉其中 ≥60%；**不看记录深度**（求解后深度已推回 0）；爬墙状态取求解**前**的（本步爬墙通道刚接管的面就是被撞的面，只排除本步开始前已在爬的面）。结束冲刺同时关掉爬墙通道并进入冷却，不顺势爬墙 |
 | 爬升 | 仍走 `ComputeDrive` → `ClimbMath.GateSpeed` → 坡墙接触；不改变 `H_cap` 或恢复耗尽的坡体力 | 坡耗系数下限独立为 0.625；有效爬升不因速度降低退出冲刺 |

@@ -112,9 +112,9 @@ STAR_SOURCE = "repricing_proposal.md §1（1.25/1.45/1.60 m）"
 OURS: Dict[str, Constant] = {
     "fixed_step_s": Constant(0.02, "Docs/Design/BallMotor/README.md:295"),
     "max_steps_per_frame": Constant(5, "Docs/Design/BallMotor/README.md:295"),
-    "max_speed_mps": Constant(4.0, "Docs/Design/BallMotor/README.md:298"),
-    "accel_mps2": Constant(5.0, "Docs/Design/BallMotor/README.md:298"),
-    "brake_mps2": Constant(8.0, "Docs/Design/BallMotor/README.md:298"),
+    "max_speed_mps": Constant(4.0, "KatamariBallMotor.maxSpeedMps（参考球 s=1 的缩放基准，不是实际上限）"),
+    "accel_mps2": Constant(5.0, "KatamariBallMotor.accelerationMps2（StoryMode 预设，参考球值）"),
+    "brake_mps2": Constant(8.0, "KatamariBallMotor.brakingMps2（参考球值）"),
     "growth_speed_factor": Constant(0.25, "Docs/Design/BallMotor/README.md:300"),
     "baseline_units": Constant(3.4390244, "KatamariBallMotor.cs:193-197"),
     "c_per_unit": Constant(0.0041, "KatamariBallMotor.cs:193-197"),
@@ -553,13 +553,15 @@ def build_rows(corpus: Corpus, ours: OursLevel) -> List[Row]:
 
     # ------------------------------------------------------------------ M --
     add("M01", "最大平面速度", "m/s", None, _v("max_speed_mps"), UNKNOWN,
-        "reroll_numbers.md §6.2：公开源码无任何速度数值",
-        "Docs/Design/BallMotor/README.md:298 (maxSpeedMps 4)",
-        "无法校准：我们能证明的是‘我们的上限’，不是‘原作的’")
+        "初代公开源码无速度数值（reroll_numbers.md §6.2）；WLK `gsCoreRunParam` SpeedF 列不在本 corpus，original 留空",
+        "WlkRunParamMath.ForwardSpeedMps = SpeedF(D)×倍率÷36（30 cm 1.500 m/s）；此行取 maxSpeedMps=4，是 s=1 的参考球缩放基准",
+        "本行 ours 不是实际上限：实际上限随球径按 WLK 表走，见 PARITY_AUDIT M01 行；"
+        "T03、M06 也以这个 4.0 作参考球速度")
 
     add("M02", "加速度 / 刹车", "m/s²", None, _v("accel_mps2"), UNKNOWN,
-        "同上（无公开数值）", "Docs/Design/BallMotor/README.md:298 (5 / 8)",
-        "同上；原作的‘速度门’只说明存在加速度，不说明大小")
+        "初代无公开数值；WLK sAcc/sResistance 的曲线形状见 PARITY_AUDIT M02 行",
+        "KatamariBallMotor accelerationMps2 / brakingMps2（参考球值，运行时 × s = 表速 / maxSpeedMps）",
+        "ours 为参考球值，实际加速度、刹车随速度倍数 s 缩放；原作的‘速度门’只说明存在加速度，不说明大小")
 
     add("M03", "坡面切向重力（打滑）", "—", "有打滑/失控（[社区实测]）",
         _v("ramp_tangential_scale"), UNKNOWN,

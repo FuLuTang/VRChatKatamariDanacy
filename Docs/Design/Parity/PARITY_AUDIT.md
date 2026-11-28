@@ -33,7 +33,7 @@
 | 每关分段回收曲线 | 按尺寸分段线性，按关给：MAS1 5 cm .8 → 15 cm .4 → 20 cm .16（`raw_growth_mechanism.txt` §3 的关卡曲线表） | 全局缺省 0.8 + 逐件覆盖；**没有按球径的分段函数** | `none -> restore`：缺每关曲线数值，owner 未给（`FIXED_POINT_STEP_CD.md` §8 明确列为后续） | restore（部分：缺省 0.8 已落，分段待数据） | owner 2026-11-15（D2） |
 | 群组物件体积 | 拾取父件时**连带子件体积一起入账**（解释高侧离群点）（`meta/raw_growth_mechanism.txt` §4、`meta/DATAMODEL_NOTES.md`；`parentProp` 单父指针实测 **1,970 条子件 / 1,082 个父件**，口径见 `PROP_BEHAVIOURS.md` §10.4，不是旧写的「38 件群组」） | `group` / `groupId` 只存不读，没有价值聚合（`PickupFieldHost`、`placement_core` 的 `PROP_KEYS`） | `none -> restore`（§10 R9：「移动件/行为字段」行讲的是 `parentProp` 行为字段，不是体积规则） | restore（**延后到 v2**：owner 2026-11-16 拍板 v1 子件坠落、不带，见下「支撑图（`rests_on`）」行与 `OPEN_DECISIONS` (s)） | owner 2026-11-16 |
 | 交分缩径 | 增长侧数据只见增不减（`meta/raw_growth_mechanism.txt` §3）；兑换区的缩径在原作研究里只确认「球会变小」、比例与最小兑换体积未公开（C2/C4/C20） | `post = max(start, start + (pre − start) × residual)`，`residual = 0.25`；交分后残量 `carried` 记入且不再计分（`BankShrinkMath`、`round_model.post_bank_diameter`） | §10 R10 判「缺行 + 缺理由」；这里的理由是 owner 2026-11-14 的刻意设计（**not** a parity restore），`0.25` 与 carried 语义都是 PROVISIONAL | keep（PROVISIONAL，待 T21/T39 复核） | owner 2026-11-14（(a)/(b)） |
-| 球速随球径 | WLK RR+ `gsCoreRunParam` 的 `SpeedF` 列（`~/KatamariRef/wlkrr/tables/core_runparam`）：实际速度随球径上升，但比球径涨得慢；以 30 cm 球为 1，每秒滚过自身直径的个数在 1 m 时 0.88、3 m 时 0.63、6 m 时 0.49、12 m 时 0.44、30 m 时 0.35 | 速度按 D/D0 等比例放大，每秒滚过自身直径的个数不随球径变，体感不变（`M01`） | none -> restore | restore（换算方式设计中，本表不写公式与数值） | owner 2026-11-27（单人与对战一起改，见 [OPEN_DECISIONS](../../OPEN_DECISIONS.md)「Owner decisions 2026-11-27」） |
+| 球速随球径 | WLK RR+ `gsCoreRunParam` 的 `SpeedF` 列（`~/KatamariRef/wlkrr/tables/core_runparam`）：实际速度随球径上升，但比球径涨得慢；以 30 cm 球为 1，每秒滚过自身直径的个数在 1 m 时 0.88、3 m 时 0.63、6 m 时 0.49、12 m 时 0.44、30 m 时 0.35；30 cm 球 1.500 m/s（`.work/notes/reports/speed_unit_verify.md` §3–§4）；vs_2 另乘 18 号倍率表 | 前进上限取同一张表：`SpeedF(D)` 整毫米插值后截断 × 关卡倍率 ÷ 36（`WlkRunParamMath`）；加速、刹车、滚阻只随速度倍数缩放，起停时间保持工程值（`M01`） | none -> restore | restore：绝对值和随球径的曲线都按 WLK；蟹座、V_00 套用 WLK 曲线（跨作统一，不是初代实速）；vs_2 接 18 号倍率表；已写入代码，待 Unity 验收 | owner 2026-11-27（单人与对战一起改，见 [OPEN_DECISIONS](../../OPEN_DECISIONS.md)「Owner decisions 2026-11-27」） |
 | 每玩家账本 | 原作**单机**，没有 per-player 账本（§10 R13） | 每玩家 `confirmed` / `banked` + `(spawnId, generation)` 幂等键（`GrowthLedgerMath`、[Ledger README](../Ledger/README.md)） | 多人是本项目范围（VRChat 世界必须多端可重建账本）；原作单机没有这个需求，属**范围差异**而非行为偏离（§10 R13 的「需补行」） | keep | —（既有技术契约：02_TECHNICAL_CONTRACTS / Ledger README） |
 | 每关起始/目标球径 | 逐关不同：MAS1 5 → 10 cm、Cancer 22.2 → 80 cm、第三星 10 cm（`missions` 表、本机 REROLL Dump 导出表 `dump.csv`（含原作数据，不入库）、`DATAMODEL_NOTES.md` §1） | 一套 0.30 → 1.25 m（`placement.json` / `story_01_bench_size.json`），运行时尚未从关卡 JSON 读（§5.3.2 步骤 1） | `none -> restore` | restore | owner 2026-11-15（D6） |
 | Charge’n’Roll | WLK RR+ v20230608：`s16DashInputDuration=14` 帧是等待下一次反向输入的最长窗口（`sDash1P`、`sDashSetInput`）；`s32DashWheelSpinData` 分 3/4/5 次空转（球径 <60 m / 60–<300 m / ≥300 m）、+4 次出射；空转后松手弱冲 ×0.67；`sResistance` 普通滚阻；`gYm_CoreDashStart` 取相机前向 | VR 左扳机／桌面 Shift 长按映射输入，按每秒 5 次交替（间隔 0.2 s）换算：第 N 次输入在 (N−1) × 0.2 s，小球空转 0.4 s、满冲 1.2 s，中档 0.6／1.4 s，大档 0.8／1.6 s；蓄力有手柄震动和声音提示；滑行复用普通运动、保留原作寿命/恢复/喘气及反推刹车；速度和加速度倍率按本项目球径在 WLK RunParam 插值，方向取驾驶朝向 | 头部可自由观察，不让转头改变既定冲刺路线；用项目 Tuning 和世界速度刻度；球壳空转角速度仍为表现值。按反推、撞墙、寿命或关门终止；墙面判定用现有接触代理 | 恢复原作阶段和参数；保留输入／视角适配，不做双摇杆交替（摇杆不能直接进 VRChat 世界读、摇杆漂移、与桌面路径分叉）；撞墙结束冲刺的判定要修；代码未改完，待真机验收（[接触模型 §3.8](../BallMotor/CONTACT_MODEL_V2.md#38-冲刺wlk-规则与长按适配)） | owner 2026-11-19，时长换算 2026-11-27 |
@@ -133,7 +133,7 @@
 |---|---|---|---|
 | **A. 位置 + 尺寸 + 区域 + 类别**（MAS1、Cancer、Cygnus…19 关的 area 0） | `object dump` 有非零 `position` 与 `f32Volume`，类型表有 `Req Pickup Size`/`Volume`/`penalty` | **近 1:1 布局**：可把 652 件按真实坐标摆进灰盒；旋转需自定（`DATAMODEL_NOTES.md` §5.1） | 内容密度、成长曲线、门槛、台阶/爬墙在**真实布局**上的可玩性；"我们的校验器拒绝哪些件" |
 | **B. 只有参数 + 内容 + 区域描述**（多 area 关的 area≥1，13/32 个 area 全零） | 同上但无坐标 | **参数/内容/规则对齐，布局手摆** | 关卡节奏、目标/上限比例、星级、时限；不能量"通道宽度/可达性" |
-| **C. 物理常数** | 初代资料缺项；WLK 反汇编已有部分证据（F9） | **可对齐惯性曲线形状** | 不等于转向、爬升、绝对速度或实际手感一致 |
+| **C. 物理常数** | 初代资料缺项；WLK 反汇编已有部分证据（F9） | **可对齐惯性曲线形状** | 不等于转向、爬升或实际手感一致；绝对速度已决定按 WLK（2026-11-27） |
 
 **结论**：MAS1 属 A 档（99.7% 有坐标），所以种子语料用 MAS1；`Make Cancer` 也属 A 档（523/523）但**没有增长曲线来源**，作为第二语料只验内容与尺度，不验成长（§6.2）。
 
@@ -158,8 +158,8 @@
 
 | 指标 | 定义 | 原作侧（证据） | 我方侧 | 单位 | gap 意味着什么 |
 |---|---|---|---|---|---|
-| `M01` 最大平面速度 | 满推稳态速度 | **无公开数值**（F9） | `maxSpeedMps=4`（`README.md:298`） | m/s | 无法校准；原作的 Vmax 随体积增大（专利），我们现在随 D/D0 等比例增大（2026-11-17 起按球径缩放，`growthSpeedFactor` 已删除，见 `BALL_INERTIA.md`）；owner 2026-11-27 决定改为对齐 WLK 速度表，见 Divergences 表「球速随球径」行 |
-| `M02` 加速度/刹车 | 到速与停车的快慢 | WLK `sAcc`、`sResistance`、`sGetMaxSpeedRate`（v20230608 反汇编）：杆量 0.29/0.99、平台 40%，松杆近匀减速，原作推进时也扣滚阻 | WLK A2：加速 7.5（地图 0）/ 5（StoryMode），刹车 8、松杆滚阻 1.9（长度量 ×D/D0），纵向黏滞 0；见 [BALL_INERTIA](../BallMotor/BALL_INERTIA.md#2-模型现行) | m/s²、1/s、倍率 | owner 2026-11-20：对齐滑行曲线与杆量限速；保留工程起步推力、绝对速度及推进时不扣滚阻 |
+| `M01` 最大平面速度 | 满推稳态速度 | WLK `gsCoreRunParam` `SpeedF` 列与 `sGetMaxSpeedRate`（v20230608 反汇编，单位复核见 `.work/notes/reports/speed_unit_verify.md`） | `WlkRunParamMath` 速度表：`SpeedF(D)` ÷ 36（30 cm 1.500 m/s，1 m 4.444，12 m 26.583；`maxSpeedMps=4` 只是参考球上限） | m/s | owner 2026-11-27 决定绝对值和曲线都按 WLK 速度表，见 Divergences 表「球速随球径」行与 [BALL_INERTIA](../BallMotor/BALL_INERTIA.md#1-速度表与尺度规则) |
+| `M02` 加速度/刹车 | 到速与停车的快慢 | WLK `sAcc`、`sResistance`、`sGetMaxSpeedRate`（v20230608 反汇编）：杆量 0.29/0.99、平台 40%，松杆近匀减速，原作推进时也扣滚阻 | WLK A2：加速 7.5（地图 0）/ 5（StoryMode），刹车 8、松杆滚阻 1.9（参考球值，× 速度倍数 s），纵向黏滞 0；见 [BALL_INERTIA](../BallMotor/BALL_INERTIA.md#2-模型现行) | m/s²、1/s、倍率 | owner 2026-11-20：对齐滑行曲线与杆量限速；保留工程起步推力及推进时不扣滚阻；绝对速度见「球速随球径」行 |
 | `M03` 坡面切向重力 | 坡上是否下滑 | 有打滑/失控的**定性**证据（`Docs/Evidence/OriginalPhysicsNotes/report.md` §3.1） | `rampTangentialGravityScale=1`，静止 0.3 s 后且坡角 >2° 才施加下坡重力，仍受滚动阻力限制（[BALL_INERTIA §4](../BallMotor/BALL_INERTIA.md#4-静止后下坡)） | — | owner 2026-11-17 认可 C26/C27 顺坡不滑；A2 下 C28 10° 顺坡也不滑，横向诊断仍保留 |
 | `M04` 滚/坡/墙分界角 | 接触角分类 | 无原作分界角；66.6°只是逆向坡体力消耗饱和（C） | RIDE45°（+既有0.5°容差）、坡/墙60°试验分界 | deg | owner2026-11-17决定；60°不是原作测值 |
 | `M05` 爬墙高度上限 / 坡体力 | 墙能升高多少、坡何时回滑 | WLK手册约1D（印刷p.23/PDF25，A定性）；Jones画面0.73D可上/1.31D未上（C）；REROLL坡独立体力（C） | 墙H_cap=1.5·(2r+λL)保持；45–60°坡无高度cap、耗尽滑回 | ×D / stamina | owner2026-11-17：坡体力制、墙1.5D保留，工程PROVISIONAL，见TERRAIN_CLIMB §0.1 |
@@ -240,7 +240,7 @@
 | H9 | 5 cm 球在我们引擎里会被米制常数淹没 | **SUSPECTED**（算得出，未实跑） | 本文 `S03`：7 个常数里 5 个 >10% 球径；`CONTACT_MODEL_V2.md` §3.5 的 `cap_margin=0.02` 在 5 cm 球上是 40% | `S03`/`S04` |
 | H10 | 30 Hz vs 50 Hz 会改变贴墙/接缝手感 | **SUSPECTED** | 步长比 1.67×；`M09` 的 0.25D 钳位与子步数（`T03`）都按时长算 | `T01`/`T03` |
 | H11 | 相机 37° vs 60° 会让"看见前方多少"差很远 | **SUSPECTED** | `L03`；`README.md:248` 讨论过 60° 下球占画面下缘 | `L03` |
-| H12 | 原作速度/加速度/坡度常数可以对齐 | **部分** | WLK 有惯性反汇编证据（F9）；绝对速度随球径的变化已决定对齐 WLK 速度表（设计中），坡/墙爬升常数未对齐 | `M01`/`M02`/`M06` |
+| H12 | 原作速度/加速度/坡度常数可以对齐 | **部分** | WLK 有惯性反汇编证据（F9）；绝对速度与随球径的曲线已决定按 WLK 速度表（已写入代码，待 Unity 验收），坡/墙爬升常数未对齐 | `M01`/`M02`/`M06` |
 | H13 | 原作是否按尺寸阈值换区 | **UNKNOWN** | `swirls` 是"播特效的尺寸点"，真正换区机制未在公开源码出现（`reroll_datamodel.md` §4） | `L01` |
 | H14 | 时限单位 | **UNKNOWN** | F10 | `L02` |
 | H15 | 原作堆叠的规则 | **UNKNOWN**（数据侧只有父指针，逻辑未公开） | `PROP_BEHAVIOURS.md` §5.1、§10.4（P18：拿得到数据、拿不到逻辑） | `C05` |
@@ -434,7 +434,7 @@
 
 1. **旋转与缩放**：dump 没有（F7）。→ 重建必须自定朝向；`ref-level-builder` 的 placement 里应写"朝向由我们选"。
 2. **area≥1 的坐标**：13/32 个 area 全零。→ 多 area 关只能做 B 档审计。
-3. **物理常数**：WLK 反汇编支持 `M02` 的曲线形状对照；`M01` 的绝对速度与 `M06` 的爬升速度不在本次对齐范围。
+3. **物理常数**：WLK 反汇编支持 `M02` 的曲线形状对照；`M01` 的绝对速度已决定按 WLK（2026-11-27）；`M06` 的爬升速度不在本次对齐范围。
 4. **`pathSpeedIndex` / vault 点的语义**：字段存在、取值存在（`pathSpeedIndex` 11 个取值，`2` 占 80.2%，含 1 个坏值 `t`；vault 点 0/2/3/8 个），但"index 2 是什么意思"未知——只能判它是**速度档**（`[推断]`，原版没给单位）。→ `C04` 只报"有这些字段"，不报"有 574 个移动件"。
 5. **随机位置组**：`position=0` 的行属于 `randomLocGroup + spawn chance(x/256)` 表（202 行），本语料未展开。→ 多 area 关的实例数会低估。
 6. **`Req Pickup Size` 的 mm 取整**：原作门槛取整，我们的 `D_req` 不取整；语料里存原值（mm），比较时用浮点。差 <1 mm。

@@ -1,6 +1,6 @@
 # 大厅墙面板 Prefab 施工图
 
-现行决定：大厅三块墙面板（选关、怎么玩、设置）和骑手面前的回合结算卡各是一个 Prefab，按 VRChat 官方的「可交互世界空间 Canvas」做法搭（owner 2026-11-18：「用『面板』啊」）。Prefab 由 Unity 操作员按本页用 MCP 搭建并保存；装配器只实例化、接场景引用、回读，不生成面板结构。行为与设置项见 [HUB_ROOM](<HUB_ROOM.md>)。
+现行决定：选关板和骑手面前的回合结算卡各是一个 Prefab，按 VRChat 官方的「可交互世界空间 Canvas」做法搭（owner 2026-11-18：「用『面板』啊」）。Prefab 由 Unity 操作员按本页用 MCP 搭建并保存；装配器只实例化、接场景引用、回读。中庭南墙的「怎么玩 + 设置」是一块 5200 × 2600 mm 的大面板（方向一「两页大书」，owner 2026-11-27 定稿），没有 Prefab，由装配器代码在场景里生成（见「南墙大面板」）。行为与设置项见 [HUB_ROOM](<HUB_ROOM.md>)。
 
 ## 依据
 
@@ -26,7 +26,7 @@
 
 ## 方向一外观（配色、精灵、两种面板）
 
-owner 2026-11-21 定方向一「暖木纸屋」：低饱和、有主次；面板分两种。**能点的板**（选关、设置）用浅纸面，按钮有厚度和落影；**只看的屏**（怎么玩、以后的对战屏）用深板岩色平面，没有厚度和落影，上面不放可点的东西。设计稿：`.work/hub_design_v3/board_levels.png`、`board_states.png`、`screen_view.png`（不进仓库）。
+owner 2026-11-21 定方向一「暖木纸屋」：低饱和、有主次；面板分两种。**纸面板**（选关、设置、怎么玩）用浅纸面，能点的按钮有厚度和落影；**只看的屏**（以后的对战状态屏）用深板岩色平面，没有厚度和落影，上面不放可点的东西。「怎么玩」和设置共用中庭南墙一个外框，所以板面和标题牌与设置板一致（owner 2026-11-27）。设计稿：`.work/hub_design_v3/board_levels.png`、`board_states.png`、`screen_view.png`（不进仓库）。
 
 颜色（sRGB）：
 
@@ -42,8 +42,8 @@ owner 2026-11-21 定方向一「暖木纸屋」：低饱和、有主次；面板
 | 砖红 Brick | #B4614A | 对战卡左侧条与「对战」章 |
 | 番茄 Tomato | #D9503C | 主按钮（开始） |
 | 金黄 Gold | #E8C14C | 悬停外圈、「上次玩的」签 |
-| 板岩 Slate | #34362F | 只看的屏的底；行底 #2A2C26 |
-| 粉笔白 Chalk | #E9E4D6 | 只看的屏上的字；次要 #A9A496 |
+| 板岩 Slate | #34362F | 只看的屏（对战状态屏）的底；行底 #2A2C26 |
+| 粉笔白 Chalk | #E9E4D6 | 只看的屏（对战状态屏）上的字；次要 #A9A496 |
 
 精灵（`Tools/hubart/build_hub_sprites.py` 生成到 `Art/Hub/Sprites/`，同时把每张的尺寸和 9-slice 边框写进 hub_layout.json `sprites`；导入设置由 `HubTexturePostprocessor` 自动设：Sprite、Full Rect、Clamp、无 mipmap。颜色画在精灵里，Image 颜色保持白色）：
 
@@ -55,11 +55,11 @@ owner 2026-11-21 定方向一「暖木纸屋」：低饱和、有主次；面板
 | `HubStrip_Story` / `HubStrip_Versus` | 卡片左侧条：鼠尾草实色 / 砖红斜纹（不靠颜色也能区分） | 0 |
 | `HubBadge_Versus` | 对战卡的盾形章，上面叠 TMP「对战」 | 0 |
 
-文字颜色：能点的板上「白」改用纸米，其余用墨灰；只看的屏上用粉笔白。
+文字颜色：纸面板上「白」改用纸米，其余用墨灰；只看的屏上用粉笔白。
 
-## 根物体（三块板相同）
+## 根物体（选关板与南墙大面板相同）
 
-根物体名 = Prefab 名（`HubBoard_Levels` / `HubBoard_Help` / `HubBoard_Settings`），组件：
+根物体名 = Prefab 名（`HubBoard_Levels`；南墙面板 `HubBoard_Panel` 同样的组件，由代码生成），组件：
 
 | 组件 | 字段 |
 |---|---|
@@ -69,19 +69,20 @@ owner 2026-11-21 定方向一「暖木纸屋」：低饱和、有主次；面板
 | GraphicRaycaster | Ignore Reversed Graphics 开，Blocking Objects None |
 | VRC Ui Shape（`VRC.SDK3.Components.VRCUiShape`） | Allow Focus View 开（手机/平板可放大） |
 | BoxCollider | Is Trigger 开，Center (0,0,0)，Size = (板宽, 板高, 20)（画布单位，20 = 2 cm 厚） |
-| Image（板面） | 圆角块，颜色：Levels / Settings 灰泥白 #E4DED0，Help 板岩 #34362F；圆角 24 mm → multiplier 2，Raycast Target 关 |
+| Image（板面） | 圆角块，颜色：选关板与南墙面板都是灰泥白 #E4DED0；圆角 24 mm → multiplier 2，Raycast Target 关 |
 
-板尺寸与房间位置（装配器按 hub_layout.json 放置；HubCenter = 世界 (1200, 0, 0)；Canvas 平面在模型板框平面前 0.06 m，紧贴彩色边框前面）：
+板尺寸与房间位置（装配器按 [hub_layout.json](<../../../Tools/hubart/hub_layout.json>) 的 `boards` 放置；下表的位置和朝向以该文件为准，HubCenter = 世界 (1200, 0, 0)；Canvas 平面在模型板框平面前 0.06 m，紧贴木框前面）：
 
-| 板 | 尺寸（画布单位） | 实例世界位置 | Y 旋转 | 板框（模型） |
+| 板 | 尺寸（画布单位） | 板位中心（大厅局部） | Y 旋转 | 板框（模型） |
 |---|---|---|---|---|
-| Levels | 6400 × 2700 | (1200, 1.55, 3.76) | 0° | 蜂蜜木 `Hub_FrameWood` |
-| Help | 3200 × 2300 | (1195.146, 1.55, 2.411) | -50° | 板岩细框 `Hub_Slate`（只看的屏） |
-| Settings | 3200 × 2590 | (1204.854, 1.55, 2.411) | +50° | 蜂蜜木 `Hub_FrameWood` |
+| Levels | 6400 × 2700 | (7.8, 1.6, −0.5)，单人区东墙 | 90° | 蜂蜜木 `Hub_FrameWood` |
+| Panel（南墙大面板，代码生成） | 5200 × 2600 | (0, 1.7, −3.82)，中庭南墙 | 180° | 蜂蜜木 `Hub_FrameWood` 外框 |
 
-缩放 0.001。读者站在 Canvas 的 -Z 一侧（出生点 HubSpawn (1200, 0.1, 0.8) 面向 +Z），看到的是正面、文字不镜像。
+南墙大面板外框约 5.34 × 2.84 m，下沿离地 0.28 m，上沿 3.12 m（吊灯底 3.278 m，木梁底 3.912 m），两侧避开 ±2.84 m 的盆栽。
 
-每块板第一个子物体是标题牌 `TitleBand`：圆角块，pos (0, 板高/2 − 200)，size (板宽 × 0.62, 360)，圆角 60 → multiplier 0.8，颜色 = 胡桃木 #6A4E36（Help 板用板岩行底 #2A2C26）；标题字用纸米（Help 用粉笔白）。Levels（高 2700）：pos (0, 1150) size (3968, 360)；Help（高 2300）：pos (0, 950) size (1984, 360)；Settings（高 2590）：pos (0, 1125) size (1984, 300)。标题字与标题牌同一个 y（Levels 1150、Help 950、Settings 1125）。
+缩放 0.001。读者站在 Canvas 的 -Z 一侧看到的是正面、文字不镜像：选关板从单人区里朝东看；南墙大面板从出生点 HubSpawn 转身朝南看。
+
+选关板第一个子物体是标题牌 `TitleBand`：圆角块，圆角 60 → multiplier 0.8，颜色 = 胡桃木 #6A4E36；标题字用纸米 #ECE3CF。Levels（高 2700）：pos (0, 1150) size (3968, 360)。标题字与标题牌同一个 y。
 
 ## HubBoard_Levels
 
@@ -153,68 +154,46 @@ HubBoard_Levels            (根，见上)
 
 装配器按关卡 `mode` 开关 `StoryStrip`、`VersusStrip`、`NumberDisc`、`Number`、`VersusBadge`、`StartPill`、`VersusPill`（缺任何一个记 PROBLEM）。字宽核算：「怀旧关：蟹座小院」8 字 × 105 ≈ 840 < 1000；记录行最长约 18 字 × 56 ≈ 1010，略超时 TMP 换行（Wrapping 开，高 200 放得下两行）。
 
-## HubBoard_Help
+## 南墙大面板 HubBoard_Panel（装配器代码生成）
+
+设计稿与定稿图：`.work/notes/reports/hub_panel_design.md`、`.work/hub_panel_design/dir1_*.png`（不进仓库）。代码：`Editor/Hub/HubAssembler.Panel.cs`（`AssembleSouthPanel` 生成并接线，`VerifySouthPanel` 回读），每次装配先删旧的 `HubBoard_Panel` 再重建，所以改版式就改代码，不改场景里的物体。
+
+**位置**：5200 × 2600 mm，中心 (0, 1.7, −3.82)（大厅局部），Y 旋转 180°，缩放 0.001；位置取 hub_layout.json `boards` 里 id 为 `Panel` 的一项，没有时用代码内置值并在装配记录里写一条 note。根组件同「根物体」表（Canvas World Space、CanvasScaler、GraphicRaycaster、VRCUiShape、BoxCollider 5200 × 2600 × 20、板面 Image 灰泥白）。
+
+**坐标**：版式坐标是画布毫米、原点左上（和定稿图一致）；代码里 `Node(...)` 换成居中锚点。页面容器 `PageHow`、`PageSettings` 是铺满画布的子物体并带 CanvasGroup，**切页用 SetActive**（不关根上的 VRCUiShape，隐藏页不会挡射线）。
 
 ```
-HubBoard_Help
-├─ TitleBand
-├─ Text_HelpTitle
-├─ Text_HowTo
-├─ Text_ControlsTitle
-├─ Text_ControlsVr
-└─ Text_ControlsDesktop
+HubBoard_Panel
+├─ Sheet                     纸面（圆角块，纸米）
+├─ TabHow / TabSettings      书签 1150 × 200：Button + HubPanelPageButton，Sprite Swap HubTab_*；子物体 Selected（HubTab_Selected）= 选中态
+├─ Globe、Lang0..2           地球图标；语言三段 463 × 160：HubSettingButton（settingId 10，setValue 0/1/2），子物体 Selected = 选中态
+├─ PageHow                   规则四格（图 600 × 400）、操作区（平台两段 480 × 150）、冲刺三步（右栏）、Respawn 说明
+│   ├─ ControlsVr            Quest 3 手柄图（500 × 700）+ 引线 + 标注；MoveTank / MoveSimple 两个「移动」框（按设置二选一）
+│   └─ ControlsDesktop       键帽（WASD、Shift、空格）+ 鼠标图 + 五行图例
+└─ PageSettings              三栏：VR 手感 5 项 / 声音 3 项 + 球 1 项 / 显示 5 项；底栏提示 + 还原设置
 ```
 
-| 物体 | pos | size | 字号 | 对齐 | 色 |
-|---|---|---|---|---|---|
-| Text_HelpTitle | (0, 950) | 1900 × 260 | 170 | 居中 | 粉笔白 |
-| Text_HowTo | (0, 470) | 3000 × 780 | 78 | 左 | 粉笔白 |
-| Text_ControlsTitle | (0, 0) | 2800 × 180 | 110 | 居中 | 粉笔白 |
-| Text_ControlsVr | (-770, -500) | 1480 × 800 | 66 | 左 | 粉笔白 |
-| Text_ControlsDesktop | (770, -500) | 1480 × 800 | 66 | 左 | 粉笔白 |
+**控件**（`HubPanelMath.Kind` 决定）：
 
-无按钮（但根上仍要 VRC Ui Shape：手机端 Focus View 与一致的检查）。
+| 类型 | 设置 | 外观 | 脚本 |
+|---|---|---|---|
+| 分段 | 0 操作方式、7 振动、10 语言 | 每段一颗 `HubButtonPlain_*` 按钮 + 子物体 `Selected`（`HubButtonSelected_Normal`，胡桃木下沉，字用纸米） | `HubSettingButton`：`setValue` = 档位，点已选中的段不变 |
+| 开关 | 1、8、9、11、12、13 | 整行是一颗 `HubCard_*` 按钮；右端轨道 + 圆钮 + 开/关字，Off / On 两组物体二选一（不靠颜色区分） | `HubSettingButton`：`delta` = 1，每点翻转 |
+| 步进 | 2、3、4、5、6、14 | ◀ ▶ 各 200 × 170 + 值字 + 刻度条（Fill 宽度随值）+ 默认档小三角 `HubNotch`；球样式只有值字 | `HubSettingButton`：`delta` = ∓1 |
+| 页签、平台 | — | 书签 Sprite Swap `HubTab_*`；平台按钮带手柄 / 键鼠图标 | `HubPanelPageButton`（kind 0 页、1 平台） |
+| 还原 | — | `HubButtonPlain_*` + 子物体 `Armed`（`HubButtonWarn_Normal`、「再点一次还原」） | `HubSettingsResetButton`：点一次进入确认，3 秒内再点才还原除语言、球样式以外的 13 项 |
 
-## HubBoard_Settings
+最小可点目标 200 × 170 mm，相邻间隙 40 mm（定稿实测）；所有字 ≥ 66 mm；字体资产同「字体」。每个按钮都是 Image（射线目标）+ Button（Navigation None）+ 一个 U# 行为，onClick 恰好一条 `SendCustomEvent("Press")` 指向本物体的 UdonBehaviour。
 
-```
-HubBoard_Settings
-├─ TitleBand
-├─ Text_SettingsTitle
-├─ Text_SettingsHint
-├─ SettingRow_00           空 RectTransform
-│  ├─ Stripe               Image（每行都有，奇偶两种颜色）
-│  ├─ Label                TMP
-│  ├─ Value                TMP
-│  ├─ Less                 Image + Button + HubSettingButton（+ UdonBehaviour）
-│  │  └─ Arrow             TMP「◀」
-│  └─ More                 Image + Button + HubSettingButton（+ UdonBehaviour）
-│     └─ Arrow             TMP「▶」
-├─ SettingRow_01 … SettingRow_14
-```
+**显示与行为**（全部在 Runtime/Story/Hub）：
+- `HubPanelDisplay`：固定字是一张表 `staticTexts` + `staticTextKeys`（只在语言变化时重写）；每个设置按 `HubPanelMath` 画选中段、开关位置、刻度条宽度、值字；字只在内容变了才赋值，且只在设置/记录变化时重画，没有逐帧更新的文字。
+- `HubPanelPager`：当前页、当前操作图。默认页：玩过任一关（`HubRecordBook.GetPlays` > 0）开设置页，否则开怎么玩页；操作图按 `IsUserInVR`。玩家点过书签后，本次进世界内不再被自动翻页（记录晚到也不翻）。
+- `HubPanelFx`：三种短动效，VRCTween：按下回弹（0.96，约 0.15 s）、翻页淡入 0.2 s、改值后值字背后金底淡出 0.4 s；「低特效」开时全跳过。去掉 Fx 引用面板照常工作，只是没有动效。
+- `HubSettingsHost`：`SetSetting(id, value)`、`ResetAll()`（跳过语言、球样式）。
 
-| 物体 | pos | size | 字号 | 对齐 | 色 |
-|---|---|---|---|---|---|
-| Text_SettingsTitle | (0, 1125) | 1900 × 260 | 150 | 居中 | 纸米 |
-| Text_SettingsHint | (0, 900) | 2800 × 80 | 56 | 居中 | 次要字 #6A645A |
+**精灵**：`Tools/hubart/build_hub_panel_art.py` 生成到 `Art/Hub/Panel/`（线稿图 `HubPic_*` 由 `Tools/hubart/panel_svg/` 的 SVG 经 chrome-headless-shell 转出，其余用 pycairo），并写清单 `Tools/hubart/hub_panel_sprites.json`；导入设置由 Editor 的 `HubPanelSpritePostprocessor` 按清单设。圆角块、分隔线、刻度条、圆章用 `HubRounded` 染色，不另出精灵。
 
-行：`SettingRow_NN` 是空 RectTransform，pos (0, y)，size 3000 × 130；NN = 设置 id（00–14，顺序见 HUB_ROOM「设置项」）。`y = 760 − 135 × NN`（第一行 760，最后一行 −1130）。竖向占位（板高 2590，上下沿 ±1295）：标题牌 975…1275，提示行 860…940，第一行 695…825，最后一行 −1195…−1065；相邻两块之间至少留 35 mm。
-
-每一行都有 `Stripe`，从行首一直铺到箭头后面，读的人横着扫过去不会串行：偶数行燕麦 #E2D8C2，奇数行浅一档 #EEE9DE。斜着看板时，左边的标签和右边的值离得远（标签从 x −1480 起，值在 x 860），没有底条的行容易看错行。
-
-行内子物体（pos 相对行中心）：
-
-| 物体 | 类型 | pos | size | 内容 |
-|---|---|---|---|---|
-| Stripe | Image | (0, 0) | 2950 × 130 | 圆角块（HubRounded，Sliced，multiplier 0.96），颜色：偶数行 #E2D8C2、奇数行 #EEE9DE；Raycast Target 关；行的第一个子物体 |
-| Label | TMP | (-680, 0) | 1600 × 130 | 字号 66，左对齐 |
-| Value | TMP | (860, 0) | 620 × 130 | 字号 70，居中 |
-| Less | Image + Button | (400, 0) | 220 × 130 | `HubButtonPlain_*` 四态（Sprite Swap），Sliced，multiplier 1.0，Raycast Target **开**；HubSettingButton：`settingId` = NN，`delta` = −1 |
-| Less/Arrow | TMP | (0, 0) | 220 × 130 | 「◀」，字号 80，居中，墨灰 |
-| More | Image + Button | (1300, 0) | 220 × 130 | 同上；`delta` = +1 |
-| More/Arrow | TMP | (0, 0) | 220 × 130 | 「▶」，字号 80，居中，墨灰 |
-
-`HubSettingButton.settings` 留空（场景引用，装配器写）。
+**回读**：`VerifySouthPanel`：画布规则（`BoardCanvasProblem`）、精灵都属于 `Hub*` 族、`HubSettingButton` 26 个（语言 3 + 分段 5 + 开关 6 + 步进 12）、`HubPanelPageButton` 4 个、还原按钮 1 个，每个按钮符合 `PanelButtonProblem`，每个设置的每个值/箭头都有按钮覆盖。
 
 ## 结算卡 RideResultCard
 
@@ -258,9 +237,9 @@ RideResultCard              (根：RectTransform、Canvas、CanvasScaler、Graph
 
 ## 字体
 
-只用一个 TMP 字体资产，三块板全部文字共用：
+只用一个 TMP 字体资产，选关板、南墙面板和结算卡的文字共用：
 
-1. 字体文件：`Assets/VRC_Katamari/Art/Hub/Fonts/HubPanelSans-Bold.otf`，由 [build_hub_font.py](<../../../Tools/hubart/build_hub_font.py>) 从 Noto Sans CJK SC Bold 按字符集取子集并改名（SIL OFL 1.1 的修改版要求改名；许可证全文在同目录 `OFL.txt`）。字符集文件 [hub_panel_charset.txt](<../../../Tools/hubart/hub_panel_charset.txt>)：可打印 ASCII + HubPanelTextMath 全部字面量 + 结算卡与回大厅提示 + hub_levels.json 关名 + ◀▶ + 指定保留字（`REQUIRED_EXTRA`，含方向一面板设计里还没写进代码的对战/观战用字与「–」），共 508 个字（非 ASCII 414）。改了面板文字就重跑 `python3 Tools/hubart/build_hub_font.py`（需要 fontTools），NUnit `HubPanelCharsetTests` 会在漏字时失败。
+1. 字体文件：`Assets/VRC_Katamari/Art/Hub/Fonts/HubPanelSans-Bold.otf`，由 [build_hub_font.py](<../../../Tools/hubart/build_hub_font.py>) 从 Noto Sans CJK SC Bold 按字符集取子集并改名（SIL OFL 1.1 的修改版要求改名；许可证全文在同目录 `OFL.txt`）。字符集文件 [hub_panel_charset.txt](<../../../Tools/hubart/hub_panel_charset.txt>)：可打印 ASCII + HubPanelTextMath 全部字面量 + 结算卡与回大厅提示 + hub_levels.json 关名 + ◀▶ + 指定保留字（`REQUIRED_EXTRA`，含方向一面板设计里还没写进代码的对战/观战用字与「–」），共 518 个字（非 ASCII 424）。改了面板文字就重跑 `python3 Tools/hubart/build_hub_font.py`（需要 fontTools），NUnit `HubPanelCharsetTests` 会在漏字时失败。
 2. Unity：`Window > TextMeshPro > Font Asset Creator`：Source Font File = `HubPanelSans-Bold`；Sampling Point Size = Auto Sizing（或 64）；Padding = 6；Packing Method = Optimum；Atlas Resolution = 2048 × 2048；Character Set = **Characters from File**，Character File = `Tools/hubart/hub_panel_charset.txt`（先把它拖进 Project 作为 TextAsset，或临时复制到 `Assets/VRC_Katamari/Art/Hub/Fonts/hub_panel_charset.txt`）；Render Mode = SDFAA。Generate 后读数应为 Characters missing **0**（空格以外），保存为 `Assets/VRC_Katamari/Art/Hub/Fonts/HubPanelSans SDF.asset`。
 3. 字体资产 Inspector：Atlas Population Mode = **Static**；Fallback Font Assets 列表留空。项目 TMP Settings 的 Fallback Font Assets 不改（官方建议移除 fallback 让 VRChat 内置字体兜底，这属于 ProjectSettings 以外的资产，但本面板字符已全部在静态图集里，不依赖兜底）。
 4. 若 Generate 报缺字：说明字符集与字体不一致，重跑 build_hub_font.py 再生成；不要手改图集。
@@ -270,12 +249,12 @@ RideResultCard              (根：RectTransform、Canvas、CanvasScaler、Graph
 - EventSystem：场景里正好一个（StoryMode 底板已有一个 `EventSystem` 根物体）；没有时装配器加 `EventSystem` + `StandaloneInputModule`。
 - 实例：根物体名 `HubBoard_<id>`，场景根，位置/旋转/缩放见上表。同名但不是该 Prefab 实例的旧物体会被删掉换成实例。
 - 写入的场景引用：卡片 `HubStartButton.launcher`、`levelIndex`；每个箭头 `HubSettingButton.settings`；`Number` 文字；`HubPanelDisplay` 的全部文字引用（按本页物体名查找）；`HubRoomHost.levelButtons`（卡片根）与 `promptText`（Text_Prompt）。这些是实例覆盖（override），不要 Apply 回 Prefab。
-- 回读（`problems` 计数）：根上 Canvas World Space、VRCUiShape、GraphicRaycaster、BoxCollider、非 UI/UiMenu 层、缩放 0.001–0.01；所有 TMP Raycast Target 关且有字体；没有旧 `Text`；所有 Selectable 的 Navigation = None；每个按钮：Button + 射线 Image、自身没有 Collider、onClick 恰好一条 `SendCustomEvent("Press")` 指向本物体的 backing UdonBehaviour；`HubSettingButton` 24 个，(id, 方向) 覆盖 12 × 2。
+- 回读（`problems` 计数）：根上 Canvas World Space、VRCUiShape、GraphicRaycaster、BoxCollider、非 UI/UiMenu 层、缩放 0.001–0.01；所有 TMP Raycast Target 关且有字体；没有旧 `Text`；所有 Selectable 的 Navigation = None；每个按钮：Button + 射线 Image、自身没有 Collider、onClick 恰好一条 `SendCustomEvent("Press")` 指向本物体的 backing UdonBehaviour；南墙面板的按钮计数见该节「回读」。
 
 ## 搭建步骤（Unity 操作员，MCP）
 
 1. 同步源码后让 Unity 导入 `HubPanelSans-Bold.otf`、重编译 C#/UdonSharp（HubStartButton、HubSettingButton、StoryRetryButton、HubReturnButton 的 program asset 已存在，不需要新建）。
 2. 按「字体」生成 `HubPanelSans SDF.asset`，记下 missing 数（应为 0）。
-3. 建 `Assets/VRC_Katamari/Prefabs/Hub/`。在一个空场景或当前场景的空处按上面三棵树搭三块板：U# 组件用 UdonSharp 的方式加（`gameObject.AddUdonSharpComponent<T>()` 或 Inspector Add Component 后由 UdonSharp 自动配 backing UdonBehaviour）；按钮 onClick 目标选 **UdonBehaviour** 组件（不是 HubStartButton 代理组件）的 `SendCustomEvent(string)`，参数 `Press`。存为 Prefab 后删掉场景里的临时物体。
-4. 每个 Prefab 打开后回读：根组件 7 个（RectTransform、Canvas、CanvasScaler、GraphicRaycaster、VRCUiShape、BoxCollider、Image）；Levels 6 个按钮（卡片）、Settings 每行 2 个按钮，每个按钮 onClick 一条、参数 `Press`；全部 TMP 的 Font Asset = HubPanelSans SDF。
+3. 建 `Assets/VRC_Katamari/Prefabs/Hub/`。在一个空场景或当前场景的空处按上面的选关板树搭 HubBoard_Levels（南墙面板不搭，装配器生成）：U# 组件用 UdonSharp 的方式加（`gameObject.AddUdonSharpComponent<T>()` 或 Inspector Add Component 后由 UdonSharp 自动配 backing UdonBehaviour）；按钮 onClick 目标选 **UdonBehaviour** 组件（不是 HubStartButton 代理组件）的 `SendCustomEvent(string)`，参数 `Press`。存为 Prefab 后删掉场景里的临时物体。
+4. 每个 Prefab 打开后回读：根组件 7 个（RectTransform、Canvas、CanvasScaler、GraphicRaycaster、VRCUiShape、BoxCollider、Image）；Levels 6 个按钮（卡片），每个按钮 onClick 一条、参数 `Press`；全部 TMP 的 Font Asset = HubPanelSans SDF。
 5. 打开 AllMapsHub 场景，执行 `VRC Katamari/Hub/Assemble All-Maps Hub`，再执行 `VRC Katamari/Hub/Check Room Wiring`，预期读数见 [HUB_ROOM](<HUB_ROOM.md>)「Unity 操作员」。

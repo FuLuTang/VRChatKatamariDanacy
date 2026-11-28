@@ -487,6 +487,8 @@ namespace VRCKatamari.Editor.Hub
         {
             try
             {
+                UdonVariableAccess.RefreshStorageTypeCache(proxy);
+                UdonVariableAccess.EnsureProgramVariables(proxy);
                 UdonSharpEditorUtility.CopyProxyToUdon(proxy);
                 return true;
             }
@@ -508,14 +510,7 @@ namespace VRCKatamari.Editor.Hub
 
         private static bool FeedbackArrayMatches(UdonSharpBehaviour owner, string symbol, Array expected)
         {
-            if (!UdonVariableAccess.TryRead(owner, symbol, out object read)) return false;
-            // An empty serialized array may surface as a null variable value; either way it
-            // means "no entries", which is the state a scene without local clips must reach.
-            if (expected.Length == 0) return read == null || (read is Array none && none.Length == 0);
-            if (!(read is Array actual) || actual.Length != expected.Length) return false;
-            for (int i = 0; i < actual.Length; i++)
-                if (!Equals(actual.GetValue(i), expected.GetValue(i))) return false;
-            return true;
+            return UdonVariableAccess.ArrayFieldMatches(owner, symbol, expected);
         }
 
         // ------------------------------------------------------------ GPU instancing ---

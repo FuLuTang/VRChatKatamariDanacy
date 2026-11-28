@@ -102,7 +102,7 @@ namespace VRCKatamari.Editor.LevelBuild
 
         private static bool ReadBackMatches(PickupFieldHost host, string field, string[] expected)
         {
-            return UdonVariableAccess.TryRead(host, field, out object read) && ArrayMatches(expected, read);
+            return UdonVariableAccess.ArrayFieldMatches(host, field, expected);
         }
     }
 }

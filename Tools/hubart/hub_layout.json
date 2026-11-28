@@ -1,6 +1,6 @@
 {
  "schema": "katamari.hub-layout/3",
- "notes": "Hub-local Unity metres: origin HubCenter, +Y up, +Z north (left-handed). A board's readable side faces its local -Z; yawDeg turns it about +Y. Tools/hubart/build_hub_room.py builds the room model from this file: floor, walls, decor, each board's frame (size + frame margin), legs and bolts, and one Anchor_Board_<id> empty at the board's canvas plane (canvasDepthM in front of the board plane). The board panels themselves are the prefabs Assets/VRC_Katamari/Prefabs/Hub/HubBoard_<id>.prefab (Docs/Design/StoryMode/HUB_PANEL_PREFAB.md); Editor/Hub/HubAssembler.Room.cs instantiates them at the anchor pose (scale canvasMetresPerUnit) and wires them. Surfaces: the room's materials (one Art/Hub/Materials/<name>.mat each, built by the assembler with the shader below): colour (sRGB, multiplied over the texture), smoothness, and optionally a texture from 'textures' with the metres one copy of it covers (the model's UVs are in metres, so the material tiling is 1 / metresPerTile). Textures and sprites: import settings the assembler applies to each file under Art/Hub (sprite border = left, bottom, right, top in pixels).",
+ "notes": "Hub-local Unity metres: origin HubCenter, +Y up, +Z north (left-handed). A board's readable side faces its local -Z; yawDeg turns it about +Y. Tools/hubart/build_hub_room.py builds the room model from this file: floor, walls, decor, each board's frame (size + frame margin), legs and bolts, and one Anchor_Board_<id> empty at the board's canvas plane (canvasDepthM in front of the board plane). The board panels themselves are the prefabs Assets/VRC_Katamari/Prefabs/Hub/HubBoard_<id>.prefab (Docs/Design/StoryMode/HUB_PANEL_PREFAB.md); Editor/Hub/HubAssembler.Room.cs instantiates them at the anchor pose (scale canvasMetresPerUnit) and wires them. Surfaces: the room's materials (one Art/Hub/Materials/<name>.mat each, built by the assembler with the shader below): colour (sRGB, multiplied over the texture), smoothness, and optionally a texture from 'textures' with the metres one copy of it covers (the model's UVs are in metres, so the material tiling is 1 / metresPerTile). Textures and sprites: import settings the assembler applies to each file under Art/Hub (sprite border = left, bottom, right, top in pixels). Boards: each has an optional 'mount' (legs / wall / easel, Blender only) and 'face' (preview colour). VersusMaps and VersusStatus have a frame and an Anchor_Board_<id> in the model but no panel prefab yet (versus batch 2); the assembler places prefabs for Levels, Help and Settings only. Boards with the same 'frameGroup' share one outer frame in the model (Help and Settings on the atrium's south wall, owner 2026-11-27); each keeps its own anchor.",
  "canvasMetresPerUnit": 0.001,
  "canvasDepthM": 0.06,
  "model": {
@@ -18,7 +18,9 @@
    ],
    "smoothness": 0.25,
    "texture": "HubFloor_HoneyWood",
-   "metresPerTile": 1.6
+   "metresPerTile": 1.0,
+   "normal": "HubFloor_HoneyWood_N",
+   "normalScale": 1.0
   },
   {
    "name": "Hub_RugFelt",
@@ -29,7 +31,9 @@
    ],
    "smoothness": 0.05,
    "texture": "HubFloor_SageFelt",
-   "metresPerTile": 1.0
+   "metresPerTile": 1.2,
+   "normal": "HubFloor_SageFelt_N",
+   "normalScale": 1.0
   },
   {
    "name": "Hub_Terrazzo",
@@ -40,7 +44,9 @@
    ],
    "smoothness": 0.3,
    "texture": "HubFloor_Terrazzo",
-   "metresPerTile": 1.2
+   "metresPerTile": 1.2,
+   "normal": "HubFloor_Terrazzo_N",
+   "normalScale": 0.6
   },
   {
    "name": "Hub_WallPlaster",
@@ -50,8 +56,36 @@
     1
    ],
    "smoothness": 0.1,
+   "texture": "HubWall_Limewash",
+   "metresPerTile": 1.5,
+   "normal": "HubWall_Limewash_N",
+   "normalScale": 0.8
+  },
+  {
+   "name": "Hub_CeilingPlaster",
+   "rgb": [
+    0.9804,
+    0.9529,
+    0.902
+   ],
+   "smoothness": 0.1,
    "texture": "HubWall_Plaster",
-   "metresPerTile": 1.0
+   "metresPerTile": 1.0,
+   "normal": "HubWall_Plaster_N",
+   "normalScale": 0.8
+  },
+  {
+   "name": "Hub_Wainscot",
+   "rgb": [
+    1,
+    1,
+    1
+   ],
+   "smoothness": 0.2,
+   "texture": "HubWall_Wainscot",
+   "metresPerTile": 1.0,
+   "normal": "HubWall_Wainscot_N",
+   "normalScale": 1.0
   },
   {
    "name": "Hub_FrameWood",
@@ -137,6 +171,56 @@
     0.298
    ],
    "smoothness": 0.25
+  },
+  {
+   "name": "Hub_Backdrop_Far",
+   "rgb": [
+    1,
+    1,
+    1
+   ],
+   "smoothness": 0.0,
+   "texture": "HubBackdrop_Far",
+   "picture": true,
+   "shader": "Unlit/Texture"
+  },
+  {
+   "name": "Hub_Backdrop_Village",
+   "rgb": [
+    1,
+    1,
+    1
+   ],
+   "smoothness": 0.0,
+   "texture": "HubBackdrop_Village",
+   "picture": true,
+   "shader": "Unlit/Transparent",
+   "renderQueue": 2501
+  },
+  {
+   "name": "Hub_Backdrop_Orchard",
+   "rgb": [
+    1,
+    1,
+    1
+   ],
+   "smoothness": 0.0,
+   "texture": "HubBackdrop_Orchard",
+   "picture": true,
+   "shader": "Unlit/Transparent",
+   "renderQueue": 2502
+  },
+  {
+   "name": "Hub_Backdrop_NearWall",
+   "rgb": [
+    1,
+    1,
+    1
+   ],
+   "smoothness": 0.0,
+   "texture": "HubBackdrop_NearWall",
+   "picture": true,
+   "shader": "Unlit/Transparent Cutout"
   }
  ],
  "textures": [
@@ -149,7 +233,7 @@
   {
    "name": "HubFloor_SageFelt",
    "file": "Assets/VRC_Katamari/Art/Hub/Textures/HubFloor_SageFelt.png",
-   "maxSize": 512,
+   "maxSize": 1024,
    "anisoLevel": 2
   },
   {
@@ -163,6 +247,85 @@
    "file": "Assets/VRC_Katamari/Art/Hub/Textures/HubWall_Plaster.png",
    "maxSize": 512,
    "anisoLevel": 1
+  },
+  {
+   "name": "HubFloor_HoneyWood_N",
+   "file": "Assets/VRC_Katamari/Art/Hub/Textures/HubFloor_HoneyWood_N.png",
+   "maxSize": 1024,
+   "anisoLevel": 2
+  },
+  {
+   "name": "HubFloor_Terrazzo_N",
+   "file": "Assets/VRC_Katamari/Art/Hub/Textures/HubFloor_Terrazzo_N.png",
+   "maxSize": 1024,
+   "anisoLevel": 2
+  },
+  {
+   "name": "HubWall_Plaster_N",
+   "file": "Assets/VRC_Katamari/Art/Hub/Textures/HubWall_Plaster_N.png",
+   "maxSize": 512,
+   "anisoLevel": 1
+  },
+  {
+   "name": "HubFloor_SageFelt_N",
+   "file": "Assets/VRC_Katamari/Art/Hub/Textures/HubFloor_SageFelt_N.png",
+   "maxSize": 1024,
+   "anisoLevel": 2
+  },
+  {
+   "name": "HubWall_Limewash",
+   "file": "Assets/VRC_Katamari/Art/Hub/Textures/HubWall_Limewash.png",
+   "maxSize": 1024,
+   "anisoLevel": 2
+  },
+  {
+   "name": "HubWall_Limewash_N",
+   "file": "Assets/VRC_Katamari/Art/Hub/Textures/HubWall_Limewash_N.png",
+   "maxSize": 1024,
+   "anisoLevel": 2
+  },
+  {
+   "name": "HubWall_Wainscot",
+   "file": "Assets/VRC_Katamari/Art/Hub/Textures/HubWall_Wainscot.png",
+   "maxSize": 1024,
+   "anisoLevel": 2
+  },
+  {
+   "name": "HubWall_Wainscot_N",
+   "file": "Assets/VRC_Katamari/Art/Hub/Textures/HubWall_Wainscot_N.png",
+   "maxSize": 1024,
+   "anisoLevel": 2
+  },
+  {
+   "name": "HubBackdrop_Far",
+   "file": "Assets/VRC_Katamari/Art/Hub/Textures/Backdrop/HubBackdrop_Far.png",
+   "maxSize": 2048,
+   "anisoLevel": 1,
+   "clamp": true
+  },
+  {
+   "name": "HubBackdrop_Village",
+   "file": "Assets/VRC_Katamari/Art/Hub/Textures/Backdrop/HubBackdrop_Village.png",
+   "maxSize": 2048,
+   "anisoLevel": 1,
+   "clamp": true,
+   "alpha": true
+  },
+  {
+   "name": "HubBackdrop_Orchard",
+   "file": "Assets/VRC_Katamari/Art/Hub/Textures/Backdrop/HubBackdrop_Orchard.png",
+   "maxSize": 2048,
+   "anisoLevel": 1,
+   "clamp": true,
+   "alpha": true
+  },
+  {
+   "name": "HubBackdrop_NearWall",
+   "file": "Assets/VRC_Katamari/Art/Hub/Textures/Backdrop/HubBackdrop_NearWall.png",
+   "maxSize": 2048,
+   "anisoLevel": 1,
+   "clamp": true,
+   "alpha": true
   }
  ],
  "sprites": [
@@ -436,47 +599,66 @@
   {
    "id": "Levels",
    "center": [
-    0,
-    1.55,
-    3.82
+    7.8,
+    1.6,
+    -0.5
    ],
-   "yawDeg": 0,
+   "yawDeg": 90,
    "size": [
     6.4,
     2.7
    ],
    "face": "Hub_Paper",
-   "frame": "Hub_FrameWood"
+   "frame": "Hub_FrameWood",
+   "mount": "wall"
   },
   {
-   "id": "Help",
+   "id": "Panel",
    "center": [
-    -4.9,
-    1.55,
-    2.45
+    0.0,
+    1.7,
+    -3.82
    ],
-   "yawDeg": -50,
+   "yawDeg": 180,
    "size": [
-    3.2,
-    2.3
-   ],
-   "face": "Hub_Slate",
-   "frame": "Hub_Slate"
-  },
-  {
-   "id": "Settings",
-   "center": [
-    4.9,
-    1.55,
-    2.45
-   ],
-   "yawDeg": 50,
-   "size": [
-    3.2,
-    2.3
+    5.2,
+    2.6
    ],
    "face": "Hub_Paper",
-   "frame": "Hub_FrameWood"
+   "frame": "Hub_FrameWood",
+   "mount": "wall"
+  },
+  {
+   "id": "VersusMaps",
+   "center": [
+    -7.8,
+    1.6,
+    -0.25
+   ],
+   "yawDeg": -90,
+   "size": [
+    4.4,
+    2.5
+   ],
+   "face": "Hub_Paper",
+   "frame": "Hub_FrameWood",
+   "mount": "wall"
+  },
+  {
+   "id": "VersusStatus",
+   "center": [
+    -5.6,
+    2.3,
+    3.82
+   ],
+   "yawDeg": 0,
+   "size": [
+    4.0,
+    2.25
+   ],
+   "face": "Hub_Slate",
+   "frame": "Hub_Slate",
+   "mount": "wall"
   }
  ],
  "spawnLocal": [
@@ -500,5 +682,824 @@
    2.6,
    0.4
   ]
- ]
+ ],
+ "unityLightScale": {
+  "value": 0.62,
+  "notes": "Scales the hall's baked lights in Unity only (Unity's placeholder bake, which places the lightmap and bakes the light probes and reflection probes). Blender's bake uses hall.lighting as it is. Unity's lightmapper and Cycles do not agree on light units: with 1.0 Unity's placeholder lightmap came out 1/0.62 times Blender's over the same texels (2026-11-27 full bake), so probe-lit props and players were too bright next to the Blender-lit walls. Kept outside hall so changing it does not change the bake's input hash: only the placeholder bake is redone (VRC Katamari/Hub/Lighting/Update Unity Light Intensities, Generate Lighting, Apply Blender Lightmap)."
+ },
+ "backdrop": {
+  "notes": "Window backdrop (owner 2026-11-28: the layered set B, corrected for the room's viewpoints; .work/notes/research/depth_backdrop.md R3-R7). Outside hall on purpose: the baked lighting's input hash covers hall, hub_props.json and HubRoomArt.fbx only, and the backdrop does not light the room. HubBackdrop.fbx (Tools/hubart/build_hub_hall.py --backdrop-fbx, geometry in Tools/hubart/hub_backdrop.py) holds one mesh per view and layer, named Backdrop_<view>_<layer>; the assembler puts them under rootName with the layer's surface. A view is a projection centre (eye height, 2 m inside a wall with windows) looking out through that wall (facing); its layers are seen from the centre exactly as drawn. arc: a vertical cylinder arc about the centre, radius radiusM, the picture spanning +-pictureHalfDeg along the arc and as tall as that arc length / pictureAspect (never stretched), its row anchorRow (from the top) at height anchorY; the board spans +-halfDeg of the view (at most the picture's) and from bottomDeg to topDeg elevation seen from the centre (default: the picture's own edges; beyond them the clamped texture repeats its edge rows). depthMesh: the near picture projected from the centre onto its depth: the lawn below footRow lies on the ground (exact geometry), the wall from wallTopRow to footRow stands at radiusM, the texels above the wall take the depth map (a Marigold v1-1 estimate, fitted to the lawn's exact distances by a straight line and clamped to behindWallM); gridDeg columns and gridRows rows of the depth map's pixels (above the wall, on the wall, on the lawn); a triangle across a depth step over jumpRatio is flattened to its nearest depth. Every view spans +-80 deg (the village picture reaches +-78): measured where the room's rays through the windows meet each layer (not at the window), the solo window is seen up to +-72.6 deg on the village arc, +-69.2 on the orchard, +-63.9 on the near layer and +-74.9 on the south far arc (.work/depth_backdrop/layers/fix/south/solo_cover.py, owner 2026-11-28). The solo window has its own centre (x 5.6, R6); the versus area's two high windows only see sky, so the south wall's far layer about the wall's middle serves both. Island clearance (> 1050 m from every island's play area and spawn) is checked by verify_hub_fbx.py --backdrop. The solo window's near layer is NearPlain: the near picture's plain wall and lawn only (columns), continued sideways, because the versus area's high windows look over it: its tree groups would stand right outside them, seen from the side. The far layer reaches 75 deg up (its top sky row clamped above the picture): standing close under a window and looking up still meets it.",
+  "model": "Assets/VRC_Katamari/Art/Hub/HubBackdrop.fbx",
+  "rootName": "HubBackdrop",
+  "layers": {
+   "Far": {
+    "kind": "arc",
+    "surface": "Hub_Backdrop_Far",
+    "radiusM": 40,
+    "pictureHalfDeg": 80,
+    "pictureAspect": 1.142857,
+    "anchorRow": 0.724,
+    "anchorY": 1.6,
+    "bottomDeg": -42,
+    "topDeg": 75
+   },
+   "Village": {
+    "kind": "arc",
+    "surface": "Hub_Backdrop_Village",
+    "radiusM": 36,
+    "pictureHalfDeg": 78.0,
+    "pictureAspect": 2.267578,
+    "anchorRow": 0.572,
+    "anchorY": 0.0
+   },
+   "Orchard": {
+    "kind": "arc",
+    "surface": "Hub_Backdrop_Orchard",
+    "radiusM": 18,
+    "pictureHalfDeg": 80,
+    "pictureAspect": 3.0,
+    "anchorRow": 0.67,
+    "anchorY": 0.0,
+    "bottomDeg": -30
+   },
+   "Near": {
+    "kind": "depthMesh",
+    "surface": "Hub_Backdrop_NearWall",
+    "radiusM": 10,
+    "pictureHalfDeg": 80,
+    "pictureAspect": 1.674033,
+    "footRow": 0.711,
+    "wallTopRow": 0.643646,
+    "depthMap": "Tools/hubart/textures/HubBackdrop_NearWall_depth.png",
+    "behindWallM": [
+     10.5,
+     16.0
+    ],
+    "jumpRatio": 1.25,
+    "gridDeg": 1.0,
+    "gridRows": [
+     8,
+     6,
+     7
+    ]
+   },
+   "NearPlain": {
+    "kind": "depthMesh",
+    "surface": "Hub_Backdrop_NearWall",
+    "radiusM": 10,
+    "pictureHalfDeg": 80,
+    "pictureAspect": 1.674033,
+    "footRow": 0.711,
+    "wallTopRow": 0.643646,
+    "depthMap": "Tools/hubart/textures/HubBackdrop_NearWall_depth.png",
+    "behindWallM": [
+     10.5,
+     16.0
+    ],
+    "jumpRatio": 1.25,
+    "gridDeg": 1.0,
+    "gridRows": [
+     8,
+     6,
+     7
+    ],
+    "columns": [
+     0.345,
+     0.655
+    ]
+   }
+  },
+  "views": [
+   {
+    "name": "North",
+    "centre": [
+     0.0,
+     1.6,
+     1.93
+    ],
+    "facing": "north",
+    "layers": [
+     {
+      "layer": "Far",
+      "halfDeg": 80
+     },
+     {
+      "layer": "Village",
+      "halfDeg": 80
+     },
+     {
+      "layer": "Orchard",
+      "halfDeg": 80
+     },
+     {
+      "layer": "Near",
+      "halfDeg": 80
+     }
+    ]
+   },
+   {
+    "name": "South",
+    "centre": [
+     0.0,
+     1.6,
+     -1.93
+    ],
+    "facing": "south",
+    "layers": [
+     {
+      "layer": "Far",
+      "halfDeg": 80
+     }
+    ]
+   },
+   {
+    "name": "SouthSolo",
+    "centre": [
+     5.6,
+     1.6,
+     -1.93
+    ],
+    "facing": "south",
+    "layers": [
+     {
+      "layer": "Village",
+      "halfDeg": 80
+     },
+     {
+      "layer": "Orchard",
+      "halfDeg": 80
+     },
+     {
+      "layer": "NearPlain",
+      "halfDeg": 80
+     }
+    ]
+   }
+  ]
+ },
+ "hall": {
+  "notes": "The hall model (build_hub_hall.py), hub-local Unity metres; read by the Blender script only. Layout B v2 (owner 2026-11-23): left x<-3.2 = versus area (join zone for up to 8 players, podium, spectator benches, VersusMaps and VersusStatus boards), atrium (three north windows, the chalkboard poster on an A-frame, Help and Settings side by side in one frame on the south wall behind the spawn, owner 2026-11-27), right x>3.2 = solo area (Levels board on the east wall,  felt floor, bookcase, sofa). White plaster ceiling with single timber beams (owner 2026-11-26). zones = floor surface per side. Openings: wall 'north'/'south' (u = x) or 'west'/'east' (u = z); centre u, width, sill (0 = a door), spring = top of the straight sides (the arch adds width/2); a window with 'prop' takes its opening from that prop's bounds (width = prop width x scale). props: placed prop models from Assets/VRC_Katamari/Art/Hub/Props/<slug>/<slug>.fbx (SOURCES.md), pos = bottom centre, yawDeg about +Y, scale = number or [x, y, z]; they keep their own materials and are not part of HubRoomArt.fbx.",
+  "wallHeightM": 4.2,
+  "wallThicknessM": 0.3,
+  "innerHalf": [
+   7.93,
+   3.93
+  ],
+  "partitions": {
+   "x": [
+    -3.2,
+    3.2
+   ],
+   "thicknessM": 0.3,
+   "arch": {
+    "centre": -0.8,
+    "width": 5.4,
+    "spring": 0.9
+   },
+   "railZ": [
+    -3.45,
+    -1.0
+   ],
+   "railHeightM": 1.0
+  },
+  "beams": {
+   "prop": "fab-wooden-beam",
+   "notes": "single beams across the 8 m span (along z) under the white ceiling: the 3 m Fab beam, its cross-section scaled by crossSectionScale [x, y], stretched along z to the inner depth, bottom at bottomY (4.2 m ceiling - 0.144 m x 2.0)",
+   "x": [
+    -7.2,
+    -5.6,
+    -4.0,
+    -2.4,
+    -0.8,
+    0.8,
+    2.4,
+    4.0,
+    5.6,
+    7.2
+   ],
+   "crossSectionScale": [
+    1.3,
+    2.0
+   ],
+   "bottomY": 3.912
+  },
+  "windows": [
+   {
+    "wall": "north",
+    "centre": -2.1,
+    "width": 1.2,
+    "sill": 1.05,
+    "prop": "fab-urban-arched-window"
+   },
+   {
+    "wall": "north",
+    "centre": 0.0,
+    "width": 1.2,
+    "sill": 1.05,
+    "prop": "fab-urban-arched-window"
+   },
+   {
+    "wall": "north",
+    "centre": 2.1,
+    "width": 1.2,
+    "sill": 1.05,
+    "prop": "fab-urban-arched-window"
+   },
+   {
+    "wall": "south",
+    "centre": 5.6,
+    "width": 1.2,
+    "sill": 1.05,
+    "prop": "fab-urban-arched-window"
+   },
+   {
+    "wall": "south",
+    "centre": -6.7,
+    "width": 0.8,
+    "sill": 2.6,
+    "prop": "fab-urban-arched-window"
+   },
+   {
+    "wall": "south",
+    "centre": -4.5,
+    "width": 0.8,
+    "sill": 2.6,
+    "prop": "fab-urban-arched-window"
+   }
+  ],
+  "zones": {
+   "left": "Hub_Terrazzo",
+   "atrium": "Hub_FloorWood",
+   "right": "Hub_RugFelt"
+  },
+  "pendants": [
+   [
+    5.6,
+    3.42,
+    -0.5
+   ],
+   [
+    5.6,
+    3.42,
+    2.0
+   ],
+   [
+    0.0,
+    3.42,
+    0.4
+   ],
+   [
+    -5.6,
+    3.42,
+    -0.6
+   ]
+  ],
+  "joinZone": {
+   "notes": "versus join zone (owner 2026-11-26): a square floor area; standing in it joins the round, detected by VRChat's player trigger (OnPlayerTriggerEnter/Exit), not our own maths. 3.2 m square holds 8 players at ~1 m spacing (3 x 3 grid of 1.07 m cells). Drawn as an oat inlay with a brick border.",
+   "centre": [
+    -5.6,
+    -0.6
+   ],
+   "size": [
+    3.2,
+    3.2
+   ],
+   "borderM": 0.1
+  },
+  "props": [
+   {
+    "slug": "round-jute-rug",
+    "pos": [
+     5.4,
+     0.034,
+     -0.6
+    ],
+    "yawDeg": 0,
+    "scale": 2.0325,
+    "notes": "flat disc on the solo room felt (floor top 0.031), 3.0 m across (owner 2026-11-27), centred under the pendant on the level board axis and on a felt grid crossing (x 5.4, z -0.6 are multiples of the 0.6 m squares); clear of the sofa, stools, bookcase, the arch walkway and the 0.5 m in front of the board; not in the bake (hall.lighting.notOccluders)"
+   },
+   {
+    "slug": "oak-plank-bench",
+    "pos": [
+     0.0,
+     0.0,
+     3.6
+    ],
+    "yawDeg": 0,
+    "scale": [
+     0.6,
+     1,
+     1
+    ]
+   },
+   {
+    "slug": "a-frame-chalkboard-sign",
+    "pos": [
+     2.55,
+     0.0,
+     3.0
+    ],
+    "yawDeg": -131,
+    "scale": 1.26,
+    "notes": "the atrium chalkboard poster: 1.25 m tall, right-behind the rug, facing the spawn; clear of the north windows and the arches from the spawn"
+   },
+   {
+    "slug": "potted-houseplant",
+    "pos": [
+     -1.8,
+     0.0,
+     3.2
+    ],
+    "yawDeg": 25,
+    "scale": 0.7,
+    "notes": "north wall, the big one (below the window sill, clear of the bench)"
+   },
+   {
+    "slug": "potted-aspidistra",
+    "pos": [
+     1.35,
+     0.0,
+     3.5
+    ],
+    "yawDeg": -60,
+    "scale": 0.7,
+    "notes": "north wall, the small one"
+   },
+   {
+    "slug": "empty-mall-bench",
+    "pos": [
+     -6.7,
+     0.0,
+     -2.85
+    ],
+    "yawDeg": 0,
+    "scale": [
+     1.1111111111111112,
+     1,
+     1
+    ]
+   },
+   {
+    "slug": "empty-mall-bench",
+    "pos": [
+     -6.7,
+     0.0,
+     -3.55
+    ],
+    "yawDeg": 0,
+    "scale": [
+     1.1111111111111112,
+     1,
+     1
+    ]
+   },
+   {
+    "slug": "empty-mall-bench",
+    "pos": [
+     -4.55,
+     0.0,
+     -2.85
+    ],
+    "yawDeg": 0,
+    "scale": [
+     1.1111111111111112,
+     1,
+     1
+    ]
+   },
+   {
+    "slug": "empty-mall-bench",
+    "pos": [
+     -4.55,
+     0.0,
+     -3.55
+    ],
+    "yawDeg": 0,
+    "scale": [
+     1.1111111111111112,
+     1,
+     1
+    ]
+   },
+   {
+    "slug": "library-oak-bookcase",
+    "pos": [
+     4.0,
+     0.0,
+     3.66
+    ],
+    "yawDeg": 180,
+    "scale": [
+     0.75,
+     0.8,
+     1
+    ]
+   },
+   {
+    "slug": "sofa",
+    "pos": [
+     5.7,
+     0.0,
+     3.5
+    ],
+    "yawDeg": 180,
+    "scale": 1
+   },
+   {
+    "slug": "sage-linen-cushion",
+    "pos": [
+     6.15,
+     0.42,
+     3.57
+    ],
+    "yawDeg": 190,
+    "scale": 1
+   },
+   {
+    "slug": "striped-lumbar-cushion",
+    "pos": [
+     5.25,
+     0.42,
+     3.62
+    ],
+    "yawDeg": 172,
+    "scale": 1
+   },
+   {
+    "slug": "fab-stylized-stools",
+    "pos": [
+     5.7,
+     0.0,
+     2.7
+    ],
+    "yawDeg": 0,
+    "scale": 1
+   },
+   {
+    "slug": "lying-book-stack",
+    "pos": [
+     5.7,
+     0.4,
+     2.7
+    ],
+    "yawDeg": 20,
+    "scale": 1
+   },
+   {
+    "slug": "upright-book-row",
+    "pos": [
+     3.75,
+     2.4,
+     3.62
+    ],
+    "yawDeg": 180,
+    "scale": 1,
+    "notes": "on top of the bookcase"
+   },
+   {
+    "slug": "book-row-with-leaning-book",
+    "pos": [
+     4.3,
+     2.4,
+     3.62
+    ],
+    "yawDeg": 180,
+    "scale": 1
+   },
+   {
+    "slug": "winter-village-oil-painting",
+    "pos": [
+     7.0,
+     1.55,
+     -3.9
+    ],
+    "yawDeg": 0,
+    "scale": 1,
+    "notes": "solo south wall, east of the window (x 5.0-6.2)"
+   },
+   {
+    "slug": "pastoral-landscape-oil-painting",
+    "pos": [
+     7.3,
+     1.1,
+     3.9
+    ],
+    "yawDeg": 180,
+    "scale": 1,
+    "notes": "solo north wall, lower, staggered with the coast painting (owner 2026-11-27)"
+   },
+   {
+    "slug": "coast-at-dusk-painting",
+    "pos": [
+     6.15,
+     1.85,
+     3.9
+    ],
+    "yawDeg": 180,
+    "scale": 1,
+    "notes": "solo north wall, where Help hung (owner 2026-11-27)"
+   },
+   {
+    "slug": "framed-botanical-print",
+    "pos": [
+     7.9,
+     1.6,
+     3.3
+    ],
+    "yawDeg": -90,
+    "scale": 1,
+    "notes": "solo east wall corner beside the Levels board"
+   },
+   {
+    "slug": "potted-aspidistra",
+    "pos": [
+     4.3,
+     0.0,
+     -3.55
+    ],
+    "yawDeg": 0,
+    "scale": 1,
+    "notes": "solo south wall, west of the window"
+   },
+   {
+    "slug": "dome-pendant-lamp",
+    "pos": [
+     5.6,
+     3.278,
+     -0.5
+    ],
+    "yawDeg": 0,
+    "scale": 1,
+    "notes": "hangs from the ceiling (lamp is 0.92 m tall with its rod)"
+   },
+   {
+    "slug": "dome-pendant-lamp",
+    "pos": [
+     5.6,
+     3.278,
+     2.0
+    ],
+    "yawDeg": 0,
+    "scale": 1,
+    "notes": "hangs from the ceiling (lamp is 0.92 m tall with its rod)"
+   },
+   {
+    "slug": "dome-pendant-lamp",
+    "pos": [
+     0.0,
+     3.278,
+     0.4
+    ],
+    "yawDeg": 0,
+    "scale": 1,
+    "notes": "hangs from the ceiling (lamp is 0.92 m tall with its rod)"
+   },
+   {
+    "slug": "dome-pendant-lamp",
+    "pos": [
+     -5.6,
+     3.278,
+     -0.6
+    ],
+    "yawDeg": 0,
+    "scale": 1,
+    "notes": "hangs from the ceiling (lamp is 0.92 m tall with its rod)"
+   },
+   {
+    "slug": "potted-aspidistra",
+    "pos": [
+     -2.88,
+     0.0,
+     -3.6
+    ],
+    "yawDeg": 0,
+    "scale": 0.45,
+    "notes": "atrium south-west corner, outside the south board frame"
+   },
+   {
+    "slug": "potted-aspidistra",
+    "pos": [
+     -7.45,
+     0.0,
+     3.3
+    ],
+    "yawDeg": 20,
+    "scale": 1.1,
+    "notes": "beside the status screen"
+   },
+   {
+    "slug": "potted-aspidistra",
+    "pos": [
+     -3.7,
+     0.0,
+     3.45
+    ],
+    "yawDeg": -35,
+    "scale": 0.85,
+    "notes": "beside the status screen"
+   },
+   {
+    "slug": "wooden-crate",
+    "pos": [
+     -6.4,
+     0.0,
+     2.85
+    ],
+    "yawDeg": 0,
+    "scale": [
+     1.3267,
+     0.5795,
+     1.4925
+    ],
+    "notes": "podium 2nd"
+   },
+   {
+    "slug": "wooden-crate",
+    "pos": [
+     -5.6,
+     0.0,
+     2.85
+    ],
+    "yawDeg": 0,
+    "scale": [
+     1.3267,
+     0.9106,
+     1.4925
+    ],
+    "notes": "podium 1st"
+   },
+   {
+    "slug": "wooden-crate",
+    "pos": [
+     -4.8,
+     0.0,
+     2.85
+    ],
+    "yawDeg": 0,
+    "scale": [
+     1.3267,
+     0.4139,
+     1.4925
+    ],
+    "notes": "podium 3rd"
+   },
+   {
+    "slug": "gold-cup-trophy",
+    "pos": [
+     -5.6,
+     0.55,
+     2.85
+    ],
+    "yawDeg": 0,
+    "scale": 1.4,
+    "notes": "on the 1st step, 0.76 m tall"
+   },
+   {
+    "slug": "potted-houseplant",
+    "pos": [
+     -2.6,
+     0.0,
+     -2.05
+    ],
+    "yawDeg": 20,
+    "scale": 0.9,
+    "notes": "atrium west side by the arch rail (moved from the north wall)"
+   },
+   {
+    "slug": "potted-houseplant",
+    "pos": [
+     2.6,
+     0.0,
+     -2.05
+    ],
+    "yawDeg": 140,
+    "scale": 0.8,
+    "notes": "atrium east side by the arch rail (moved from the north wall)"
+   },
+   {
+    "slug": "potted-aspidistra",
+    "pos": [
+     2.88,
+     0.0,
+     -3.6
+    ],
+    "yawDeg": 180,
+    "scale": 0.45,
+    "notes": "atrium south-east corner, outside the south board frame"
+   }
+  ],
+  "colliders": {
+   "notes": "Player collision (owner/Lead 2026-11-27): the assembler builds BoxColliders under HubRoomColliders from this hall: the four outer walls (solid over the windows), each partition's solid parts and the band above its arch, the low rails under the arches, and one box per placed prop whose slug is listed here (its position, yaw and scale from hall.props times the size in hub_props.json; 'height' caps a seat-height box). Small things (plants, paintings, lamps, cushions, books) are not listed. railExtraM raises the rail box above the rail so it cannot be jumped.",
+   "railExtraM": 0.2,
+   "props": [
+    {
+     "slug": "wooden-crate"
+    },
+    {
+     "slug": "library-oak-bookcase"
+    },
+    {
+     "slug": "sofa"
+    },
+    {
+     "slug": "empty-mall-bench",
+     "height": 0.45
+    },
+    {
+     "slug": "oak-plank-bench",
+     "height": 0.46
+    },
+    {
+     "slug": "a-frame-chalkboard-sign"
+    }
+   ]
+  },
+  "wainscot": {
+   "notes": "Wood wainscot round the walls (owner 2026-11-27, option W2): a band heightM tall on every inner wall face and both faces of each partition, broken only at the arches (and the arch trim beside them), with a walnut cap rail on top. Window sills (1.05 m) clear the cap; the skirting stays in front of it.",
+   "heightM": 0.98,
+   "depthM": 0.02,
+   "capHeightM": 0.05,
+   "capDepthM": 0.04
+  },
+  "lighting": {
+   "notes": "Baked hall lighting (owner/Lead 2026-11-27): Blender (Cycles) bakes direct + indirect light and AO into the lightmap Unity allocates; the same light list builds Unity's Baked lights for the placeholder bake (lightmap layout, light probes, reflection probes). Lights are derived from the windows and hall.pendants: one sun spot outside each window aimed at the floor inside, one sky area light filling each window opening, one point light under each pendant. aoStrength is the one place the baked AO strength is set. Intensities are Unity units; blenderScale converts them for Cycles and is calibrated in the north-wall trial. fill: one downward area light under the ceiling of each zone (between the outer walls and the partitions, marginM in from them), the even fill that brings the walls up without a hot spot. lightmap.surfaceScale: Scale In Lightmap per surface (the floors at 2x = 32 texels per metre, Lead 2026-11-27). notOccluders: prop slugs that neither cast nor receive in the bake (the flat round rug: its dark footprint would show at its edge).",
+   "sun": {
+    "rgb": [
+     1.0,
+     0.93,
+     0.82
+    ],
+    "intensity": 12.0,
+    "otherWallsScale": 0.5,
+    "distanceOutM": 3.0,
+    "riseM": 1.5,
+    "reachInM": 2.0,
+    "spotAngleDeg": 55,
+    "rangeM": 9.0,
+    "shadowRadiusM": 0.05
+   },
+   "sky": {
+    "rgb": [
+     0.95,
+     0.97,
+     1.0
+    ],
+    "intensity": 0.25
+   },
+   "pendant": {
+    "rgb": [
+     1.0,
+     0.95,
+     0.88
+    ],
+    "intensity": 1.4,
+    "rangeM": 5.0,
+    "shadowRadiusM": 0.3,
+    "spotAngleDeg": 130
+   },
+   "ao": {
+    "strength": 0.6,
+    "distanceM": 0.5
+   },
+   "lightmap": {
+    "texelsPerMetre": 16,
+    "maxSize": 1024,
+    "bounces": 4,
+    "exposure": 1.0,
+    "blenderScale": {
+     "spot": 100.0,
+     "area": 20.0,
+     "point": 60.0
+    },
+    "surfaceScale": {
+     "Hub_FloorWood": 2.0,
+     "Hub_RugFelt": 2.0,
+     "Hub_Terrazzo": 2.0
+    }
+   },
+   "probes": {
+    "spacingM": 1.0,
+    "heightsM": [
+     0.3,
+     1.2,
+     2.2
+    ],
+    "wallMarginM": 0.3,
+    "reflectionResolution": 128
+   },
+   "fill": {
+    "rgb": [
+     0.88,
+     0.94,
+     1.0
+    ],
+    "intensity": 19.4,
+    "marginM": 0.4,
+    "rangeM": 6.0
+   },
+   "notOccluders": [
+    "round-jute-rug"
+   ]
+  }
+ }
 }

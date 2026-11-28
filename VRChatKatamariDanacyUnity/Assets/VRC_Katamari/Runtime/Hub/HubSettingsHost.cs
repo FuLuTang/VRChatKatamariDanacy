@@ -90,12 +90,51 @@ namespace VRCKatamari.Hub
             int next = id == HubSettingsMath.BallSkin
                 ? BallSkinMath.Stepped(AvailableSkins(), values[id], delta)
                 : HubSettingsMath.Stepped(id, values[id], delta);
-            if (next == values[id]) return;
+            if (!Store(id, next)) return;
+            Announce();
+        }
+
+        /// <summary>
+        /// Sets a setting straight to <paramref name="value"/> (a segment button: clicking the
+        /// chosen segment again changes nothing). Out-of-range values are clamped; the ball
+        /// skin snaps to a skin this build has.
+        /// </summary>
+        public void SetSetting(int id, int value)
+        {
+            if (!HubSettingsMath.IsValidId(id)) return;
+            EnsureValues();
+            int next = id == HubSettingsMath.BallSkin
+                ? BallSkinMath.Normalize(AvailableSkins(), value)
+                : HubSettingsMath.Clamp(id, value);
+            if (!Store(id, next)) return;
+            Announce();
+        }
+
+        /// <summary>
+        /// Puts every resettable setting (<see cref="HubSettingsMath.IsResettable"/>: all but
+        /// language and ball skin) back to its default, saved, with one announcement.
+        /// </summary>
+        public void ResetAll()
+        {
+            EnsureValues();
+            bool changed = false;
+            for (int id = 0; id < HubSettingsMath.Count; id++)
+            {
+                if (!HubSettingsMath.IsResettable(id)) continue;
+                if (Store(id, HubSettingsMath.Default(id))) changed = true;
+            }
+            if (changed) Announce();
+        }
+
+        // Writes one value (and its PlayerData key once restored); false when it did not change.
+        private bool Store(int id, int next)
+        {
+            if (next == values[id]) return false;
             values[id] = next;
             if (restored) PlayerData.SetInt(HubSettingsMath.StorageKey(id), next);
             Debug.Log("[hub-settings] " + HubSettingsMath.StorageKey(id) + "=" + next
                 + (restored ? "" : " (not saved: player data not restored yet)"));
-            Announce();
+            return true;
         }
 
         public int GetSetting(int id)

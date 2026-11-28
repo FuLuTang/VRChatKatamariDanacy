@@ -23,6 +23,7 @@ namespace VRCKatamari.Editor.Hub
     /// soft edges).
     /// </para>
     /// <para>
+    /// A room texture a surface names as its <c>normal</c> is imported as a normal map (linear).
     /// Only files the layout names are touched; anything else under <c>Art/Hub</c> (the font,
     /// the room model) keeps its importer. The pure decision is <see cref="Settings"/>, tested
     /// in EditMode without an importer.
@@ -40,6 +41,8 @@ namespace VRCKatamari.Editor.Hub
             public TextureWrapMode Wrap;
             public Vector4 Border;
             public bool AlphaIsTransparency;
+            /// <summary>Imported as a normal map (linear, Unity's normal packing).</summary>
+            public bool NormalMap;
             /// <summary>Android override format (Quest).</summary>
             public TextureImporterFormat AndroidFormat;
         }
@@ -54,9 +57,10 @@ namespace VRCKatamari.Editor.Hub
                 MaxSize = spec.MaxSize,
                 AnisoLevel = spec.IsSprite ? 1 : Mathf.Clamp(spec.AnisoLevel, 0, 16),
                 Mipmaps = !spec.IsSprite,
-                Wrap = spec.IsSprite ? TextureWrapMode.Clamp : TextureWrapMode.Repeat,
+                Wrap = spec.IsSprite || spec.Clamp ? TextureWrapMode.Clamp : TextureWrapMode.Repeat,
                 Border = spec.IsSprite ? spec.Border : Vector4.zero,
-                AlphaIsTransparency = spec.IsSprite,
+                AlphaIsTransparency = spec.IsSprite || spec.Alpha,
+                NormalMap = !spec.IsSprite && spec.IsNormalMap,
                 AndroidFormat = spec.IsSprite ? TextureImporterFormat.ASTC_4x4 : TextureImporterFormat.ASTC_6x6,
             };
         }
@@ -87,7 +91,8 @@ namespace VRCKatamari.Editor.Hub
 
         private static void Apply(TextureImporter importer, Plan plan)
         {
-            importer.textureType = plan.Sprite ? TextureImporterType.Sprite : TextureImporterType.Default;
+            importer.textureType = plan.Sprite ? TextureImporterType.Sprite
+                : plan.NormalMap ? TextureImporterType.NormalMap : TextureImporterType.Default;
             if (plan.Sprite)
             {
                 importer.spriteImportMode = SpriteImportMode.Single;
@@ -97,7 +102,7 @@ namespace VRCKatamari.Editor.Hub
                 settings.spriteMeshType = SpriteMeshType.FullRect;
                 importer.SetTextureSettings(settings);
             }
-            importer.sRGBTexture = true;
+            importer.sRGBTexture = !plan.NormalMap;
             importer.alphaIsTransparency = plan.AlphaIsTransparency;
             importer.mipmapEnabled = plan.Mipmaps;
             importer.wrapMode = plan.Wrap;

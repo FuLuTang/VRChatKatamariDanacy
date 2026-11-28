@@ -32,8 +32,8 @@
       "blocking": 6
     },
     "expected": {
-      "propCount": 5,
-      "growthMm3": 186113343,
+      "propCount": 0,
+      "growthMm3": 0,
       "structureCount": 5
     },
     "zones": [
@@ -45,155 +45,8 @@
       "id": "hub"
     }
   },
-  "defs": [
-    {
-      "id": "book_stack",
-      "kind": "furniture"
-    },
-    {
-      "id": "picnic_basket",
-      "kind": "container"
-    },
-    {
-      "id": "picnic_bench",
-      "kind": "furniture"
-    },
-    {
-      "id": "storage_bin",
-      "kind": "container"
-    },
-    {
-      "id": "watering_can",
-      "kind": "garden"
-    }
-  ],
-  "props": [
-    {
-      "itemId": "basket_hub_01",
-      "def": "picnic_basket",
-      "kind": "container",
-      "zone": "hub_floor",
-      "position": [
-        1203.1,
-        0.1106,
-        -2.9
-      ],
-      "rotationQuat": [
-        0.0,
-        0.0,
-        0.0,
-        1.0
-      ],
-      "aabb": [
-        0.45,
-        0.2213,
-        0.3
-      ],
-      "absorbDiameterReq": 0.736,
-      "absorbable": false,
-      "growthMm3": 16730280
-    },
-    {
-      "itemId": "bench_hub_01",
-      "def": "picnic_bench",
-      "kind": "furniture",
-      "zone": "hub_floor",
-      "position": [
-        1196.9,
-        0.225,
-        0.0
-      ],
-      "rotationQuat": [
-        0.0,
-        0.707107,
-        0.0,
-        0.707107
-      ],
-      "aabb": [
-        1.2,
-        0.45,
-        0.4
-      ],
-      "absorbDiameterReq": 1.424,
-      "absorbable": false,
-      "growthMm3": 120960000
-    },
-    {
-      "itemId": "bin_hub_01",
-      "def": "storage_bin",
-      "kind": "container",
-      "zone": "hub_floor",
-      "position": [
-        1196.9,
-        0.2,
-        -2.9
-      ],
-      "rotationQuat": [
-        0.0,
-        0.0,
-        0.0,
-        1.0
-      ],
-      "aabb": [
-        0.55,
-        0.4,
-        0.35
-      ],
-      "absorbDiameterReq": 1.009,
-      "absorbable": false,
-      "growthMm3": 43120000
-    },
-    {
-      "itemId": "books_hub_01",
-      "def": "book_stack",
-      "kind": "furniture",
-      "zone": "hub_floor",
-      "position": [
-        1203.2,
-        0.045,
-        3.0
-      ],
-      "rotationQuat": [
-        0.0,
-        0.0,
-        0.0,
-        1.0
-      ],
-      "aabb": [
-        0.26,
-        0.09,
-        0.19
-      ],
-      "absorbDiameterReq": 0.39,
-      "absorbable": false,
-      "growthMm3": 2489760
-    },
-    {
-      "itemId": "can_hub_01",
-      "def": "watering_can",
-      "kind": "garden",
-      "zone": "hub_floor",
-      "position": [
-        1196.9,
-        0.0895,
-        3.0
-      ],
-      "rotationQuat": [
-        0.0,
-        0.0,
-        0.0,
-        1.0
-      ],
-      "aabb": [
-        0.1122,
-        0.1791,
-        0.25
-      ],
-      "absorbDiameterReq": 0.406,
-      "absorbable": false,
-      "growthMm3": 2813303
-    }
-  ],
+  "defs": [],
+  "props": [],
   "structures": [
     {
       "id": "boundary_x0",

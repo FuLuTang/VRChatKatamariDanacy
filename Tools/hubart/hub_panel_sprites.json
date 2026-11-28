@@ -1,0 +1,315 @@
+{
+ "folder": "Assets/VRC_Katamari/Art/Hub/Panel",
+ "sprites": [
+  {
+   "name": "HubButtonSelected_Normal",
+   "maxSize": 256,
+   "border": [
+    56,
+    40,
+    56,
+    40
+   ]
+  },
+  {
+   "name": "HubButtonWarn_Normal",
+   "maxSize": 256,
+   "border": [
+    56,
+    40,
+    56,
+    40
+   ]
+  },
+  {
+   "name": "HubTab_Normal",
+   "maxSize": 128,
+   "border": [
+    48,
+    16,
+    48,
+    48
+   ]
+  },
+  {
+   "name": "HubTab_Highlighted",
+   "maxSize": 128,
+   "border": [
+    48,
+    16,
+    48,
+    48
+   ]
+  },
+  {
+   "name": "HubTab_Pressed",
+   "maxSize": 128,
+   "border": [
+    48,
+    16,
+    48,
+    48
+   ]
+  },
+  {
+   "name": "HubTab_Disabled",
+   "maxSize": 128,
+   "border": [
+    48,
+    16,
+    48,
+    48
+   ]
+  },
+  {
+   "name": "HubTab_Selected",
+   "maxSize": 128,
+   "border": [
+    48,
+    16,
+    48,
+    48
+   ]
+  },
+  {
+   "name": "HubKeycap_Normal",
+   "maxSize": 128,
+   "border": [
+    44,
+    44,
+    44,
+    44
+   ]
+  },
+  {
+   "name": "HubKeycap_Hot",
+   "maxSize": 128,
+   "border": [
+    44,
+    44,
+    44,
+    44
+   ]
+  },
+  {
+   "name": "HubSwitchTrack_Off",
+   "maxSize": 512,
+   "border": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "HubSwitchTrack_On",
+   "maxSize": 512,
+   "border": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "HubSwitchKnob",
+   "maxSize": 128,
+   "border": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "HubNotch",
+   "maxSize": 64,
+   "border": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "HubPic_RuleStick",
+   "maxSize": 2048,
+   "border": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "HubPic_RuleGrow",
+   "maxSize": 2048,
+   "border": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "HubPic_RuleTimer",
+   "maxSize": 2048,
+   "border": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "HubPic_RuleReturn",
+   "maxSize": 2048,
+   "border": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "HubPic_DashHold",
+   "maxSize": 1024,
+   "border": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "HubPic_DashSpin",
+   "maxSize": 1024,
+   "border": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "HubPic_DashGo",
+   "maxSize": 1024,
+   "border": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "HubPic_StickBoth",
+   "maxSize": 512,
+   "border": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "HubPic_StickTurn",
+   "maxSize": 512,
+   "border": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "HubPic_StickSimple",
+   "maxSize": 512,
+   "border": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "HubPic_VrLeft",
+   "maxSize": 2048,
+   "border": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "HubPic_VrRight",
+   "maxSize": 2048,
+   "border": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "HubPic_Mouse",
+   "maxSize": 1024,
+   "border": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "HubPic_Globe",
+   "maxSize": 512,
+   "border": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "HubPic_IconVr",
+   "maxSize": 256,
+   "border": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "HubPic_IconDesk",
+   "maxSize": 256,
+   "border": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "HubPic_IconVrOn",
+   "maxSize": 256,
+   "border": [
+    0,
+    0,
+    0,
+    0
+   ]
+  },
+  {
+   "name": "HubPic_IconDeskOn",
+   "maxSize": 256,
+   "border": [
+    0,
+    0,
+    0,
+    0
+   ]
+  }
+ ]
+}

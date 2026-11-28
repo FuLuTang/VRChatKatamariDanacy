@@ -27,10 +27,10 @@ namespace VRCKatamari.Tests
         [Test]
         public void EnglishAndJapaneseDifferFromChineseForTranslatedKeys()
         {
-            Assert.AreNotEqual(HubPanelTextMath.Text(HubPanelTextMath.HowToBody, HubSettingsMath.LangZh),
-                HubPanelTextMath.Text(HubPanelTextMath.HowToBody, HubSettingsMath.LangEn));
-            Assert.AreNotEqual(HubPanelTextMath.Text(HubPanelTextMath.HowToBody, HubSettingsMath.LangZh),
-                HubPanelTextMath.Text(HubPanelTextMath.HowToBody, HubSettingsMath.LangJa));
+            Assert.AreNotEqual(HubPanelTextMath.Text(HubPanelTextMath.Rule1Body, HubSettingsMath.LangZh),
+                HubPanelTextMath.Text(HubPanelTextMath.Rule1Body, HubSettingsMath.LangEn));
+            Assert.AreNotEqual(HubPanelTextMath.Text(HubPanelTextMath.Rule1Body, HubSettingsMath.LangZh),
+                HubPanelTextMath.Text(HubPanelTextMath.Rule1Body, HubSettingsMath.LangJa));
             Assert.AreEqual(HubPanelTextMath.Text(HubPanelTextMath.TitleLevels, HubSettingsMath.LangZh),
                 HubPanelTextMath.Text(HubPanelTextMath.TitleLevels, 77), "unknown language falls back to Chinese");
         }
@@ -119,16 +119,51 @@ namespace VRCKatamari.Tests
         }
 
         [Test]
-        public void ControlsNameTheDecidedInputsAndKeepTheDashKeyPlaceholder()
+        public void ControlsNameTheDecidedInputsAndNeverAnItem()
         {
-            string vr = HubPanelTextMath.ControlsBody(HubSettingsMath.LangEn, true, 0, "");
-            StringAssert.Contains("left trigger", vr);
-            StringAssert.Contains("Jump", vr);
-            string vrSimple = HubPanelTextMath.ControlsBody(HubSettingsMath.LangEn, true, 1, "");
-            StringAssert.Contains("left stick rolls", vrSimple);
-            string pc = HubPanelTextMath.ControlsBody(HubSettingsMath.LangEn, false, 0, "");
-            StringAssert.Contains("Dash key", pc);
-            StringAssert.Contains("Dash: hold Shift", HubPanelTextMath.ControlsBody(HubSettingsMath.LangEn, false, 0, "Shift"));
+            int en = HubSettingsMath.LangEn;
+            StringAssert.Contains("left trigger", HubPanelTextMath.Text(HubPanelTextMath.Dash1Vr, en).ToLower());
+            StringAssert.Contains("Shift", HubPanelTextMath.Text(HubPanelTextMath.Dash1Desk, en));
+            StringAssert.Contains("1.5", HubPanelTextMath.Text(HubPanelTextMath.JumpNote, en));
+            StringAssert.Contains("1.5", HubPanelTextMath.Text(HubPanelTextMath.DeskSpaceNote, en));
+            // Jump only ends the ride; no panel word may promise an item (owner 2026-11-27).
+            for (int key = 0; key < HubPanelTextMath.KeyCount; key++)
+            {
+                foreach (int lang in Languages)
+                {
+                    string text = HubPanelTextMath.Text(key, lang);
+                    StringAssert.DoesNotContain("道具", text);
+                    StringAssert.DoesNotContain("アイテム", text);
+                    StringAssert.DoesNotContain("Item:", text);
+                }
+            }
+        }
+
+        [Test]
+        public void TheMoveHeadingFollowsTheControlMode()
+        {
+            string tank = HubPanelTextMath.MoveHeading(0, HubSettingsMath.LangZh);
+            string simple = HubPanelTextMath.MoveHeading(1, HubSettingsMath.LangZh);
+            StringAssert.Contains("原作双摇杆", tank);
+            StringAssert.Contains("简单", simple);
+            Assert.AreNotEqual(tank, simple);
+        }
+
+        [Test]
+        public void OnlyThreeSettingsHaveADescriptionLine()
+        {
+            int withDesc = 0;
+            for (int id = 0; id < HubSettingsMath.Count; id++)
+            {
+                foreach (int lang in Languages)
+                {
+                    bool has = HubPanelTextMath.SettingDesc(id, lang).Length > 0;
+                    if (lang == HubSettingsMath.LangZh && has) withDesc++;
+                    Assert.AreEqual(HubPanelTextMath.SettingDesc(id, HubSettingsMath.LangZh).Length > 0, has,
+                        "id " + id + " lang " + lang);
+                }
+            }
+            Assert.AreEqual(3, withDesc);
         }
 
         [Test]

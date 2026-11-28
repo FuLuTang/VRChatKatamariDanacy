@@ -38,10 +38,9 @@ namespace VRCKatamari.Tests
                         missing += Missing(charset, HubPanelTextMath.SettingValue(id, step, lang), missing);
                 }
                 for (int mode = 0; mode < 2; mode++)
-                {
-                    missing += Missing(charset, HubPanelTextMath.ControlsBody(lang, true, mode, ""), missing);
-                    missing += Missing(charset, HubPanelTextMath.ControlsBody(lang, false, mode, "Shift"), missing);
-                }
+                    missing += Missing(charset, HubPanelTextMath.MoveHeading(mode, lang), missing);
+                for (int id = 0; id < HubSettingsMath.Count; id++)
+                    missing += Missing(charset, HubPanelTextMath.SettingDesc(id, lang), missing);
                 missing += Missing(charset, HubPanelTextMath.RecordLines(true, true, 1.5f, 135, 0.61f, 90, 3, lang), missing);
                 missing += Missing(charset, HubPanelTextMath.RecordLines(true, false, 0f, 0, 0f, 0, 0, lang), missing);
                 missing += Missing(charset, HubPanelTextMath.GoalLine((int)StoryGoalType.F, 0f, 0, 0f, "", lang), missing);

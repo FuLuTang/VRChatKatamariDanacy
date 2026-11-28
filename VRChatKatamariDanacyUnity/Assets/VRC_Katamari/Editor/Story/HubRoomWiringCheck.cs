@@ -210,7 +210,7 @@ namespace VRCKatamari.Editor.Story
             CheckResultCard(host.gameObject.scene, ref problems);
 
             Debug.Log("[hub-check] done: " + problems + " problem(s), " + buttons + " level card(s), "
-                + entries + " level entry/entries, " + arrows + " setting arrow(s), room radius "
+                + entries + " level entry/entries, " + arrows + " setting button(s), room radius "
                 + hubRadius);
         }
 
@@ -362,23 +362,17 @@ namespace VRCKatamari.Editor.Story
             if (ArraySize(displays[0], "levelNameTexts") != entries)
                 Report("display.levelNameTexts has " + ArraySize(displays[0], "levelNameTexts")
                     + " texts for " + entries + " levels", ref problems);
-            if (ArraySize(displays[0], "settingValueTexts") != HubSettingsMath.Count)
-                Report("display.settingValueTexts is not one per setting", ref problems);
-
+            // The south panel (how to play + settings, built by code): its buttons, counts
+            // (HubAssembler.ExpectedPanelSettingButtons) and canvas, as the assembler reads them back.
+            var panel = new HubAssembler.Counters();
+            HubAssembler.VerifySouthPanel(panel);
+            for (int i = 0; i < panel.Problems.Count; i++) Report(panel.Problems[i], ref problems);
             var arrows = Object.FindObjectsOfType<HubSettingButton>(true);
-            var seen = new System.Collections.Generic.HashSet<int>();
             for (int i = 0; i < arrows.Length; i++)
             {
                 var so = new SerializedObject(arrows[i]);
-                int id = so.FindProperty("settingId").intValue;
-                int delta = so.FindProperty("delta").intValue;
                 if (so.FindProperty("settings").objectReferenceValue != settings[0])
                     Report(arrows[i].name + ".settings is not the scene's store", ref problems);
-                if (!HubSettingsMath.IsValidId(id) || (delta != 1 && delta != -1)
-                    || !seen.Add(id * 2 + (delta > 0 ? 1 : 0)))
-                    Report(arrows[i].name + " has id " + id + " delta " + delta, ref problems);
-                string arrowProblem = HubAssembler.PanelButtonProblem(arrows[i]);
-                if (arrowProblem != null) Report(arrows[i].name + ": " + arrowProblem, ref problems);
             }
             foreach (string id in HubAssembler.BoardIds)
             {
@@ -398,9 +392,6 @@ namespace VRCKatamari.Editor.Story
             int eventSystems = Object.FindObjectsOfType<UnityEngine.EventSystems.EventSystem>(true).Length;
             if (eventSystems != 1)
                 Report("expected one EventSystem (uGUI clicks), found " + eventSystems, ref problems);
-            if (seen.Count != HubSettingsMath.Count * 2)
-                Report("setting arrows cover " + seen.Count + " of " + (HubSettingsMath.Count * 2)
-                    + " (id, direction) pairs", ref problems);
             return arrows.Length;
         }
 

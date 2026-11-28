@@ -4,7 +4,7 @@
 
 ## 行为
 
-- 大厅有三块墙面板（见下文「面板内容」）：正对出生点的选关板、左侧「怎么玩/操作」板、右侧「设置」板。三块都是 VRChat 标准的世界空间 UI 面板（Canvas + VRC_UiShape，施工图 [HUB_PANEL_PREFAB](<HUB_PANEL_PREFAB.md>)）。选关板每关一张卡片，整张卡片是一个 uGUI Button。走动、站住、走过旧选关垫位置都不开始；只有明确点击才开始。桌面对准面板出现 UI 指针后鼠标左键；VR 用激光指向后扳机。没有全局 InputUse 监听，不增加驾驶输入闸门。
+- 大厅有三块墙面板（见下文「面板内容」）：单人区东墙的选关板；出生点背后中庭南墙上并排、共用一个外框的「怎么玩/操作」板（左）和「设置」板（右）（owner 2026-11-27）。另有对战区的两块板位（对战选图板、对战状态屏），目前只有模型框，Prefab 等对战批次再做。三块都是 VRChat 标准的世界空间 UI 面板（Canvas + VRC_UiShape，施工图 [HUB_PANEL_PREFAB](<HUB_PANEL_PREFAB.md>)）。选关板每关一张卡片，整张卡片是一个 uGUI Button。走动、站住、走过旧选关垫位置都不开始；只有明确点击才开始。桌面对准面板出现 UI 指针后鼠标左键；VR 用激光指向后扳机。没有全局 InputUse 监听，不增加驾驶输入闸门。
 - 回合仍只有 `StoryRoundController` 的 Idle / Running / Presenting / Result。到点冻结 → Presenting → 完整 Result 卡显示 **8 秒** → 自动下车并回大厅。8 秒从 launcher 观察到 Result 起算，不把 Presenting 算进阅读时间；字段 `HubLevelLauncher.resultReturnSeconds` 可配，非有限值或负值回落 8 秒，0 表示 Result 后立即返回。
 - Result 卡保留「回大厅」「再来一次」。回大厅不必等满 8 秒。重试取消自动返回；若自动返回已请求退座，取消后等待座位报空与传送冷却，再由同一个 launcher 开始，不与迟到的退座回调抢座。
 - 返回先走 `BallRideStation.RequestExit()`（缺 seat 才用 VRCStation 后备），等 `IsLocalPlayerSeated()==false`，再空一帧传送。10帧仍在座则在结果卡显示「请先下车，正在重试回大厅…」，每1秒复查一次；骑乘组件的IsExitPending已接管每秒ExitStation重发，launcher不重复发。直到确认退座或点「再来一次」取消返回链，不假装到达、不关岛。
@@ -32,7 +32,7 @@
 | 选关板 · 预览 | 卡片左侧的预览位（现为编号色块） | 后续：各关缩略图需要截图资产；位置与节点已留 |
 | 选关板 · 提示行 / 制作信息 | 怎么开始（桌面左键 / VR 扳机）；底部一行「粉丝制作、与官方无关」 | 本轮 |
 | 怎么玩板 | 五条规则：滚动吸附、比球小才能吸、越滚越大、限时与自动结算、8 秒后回大厅、菜单 Respawn = 放弃回大厅 | 本轮 |
-| 怎么玩板 · 操作 | VR 与桌面两栏：移动（随所选 VR 操作方式换文案）、冲刺（VR 长按左扳机、桌面长按 Shift，蓄满自动冲出）、道具 = Jump、下车 = 按住 Jump 1.5 秒、选择方式 | 文案与运行时键位一致；动作规则见 [冲刺](../ControlIntent/README.md#冲刺wlk-规则与长按适配) |
+| 怎么玩板 · 操作 | VR 与桌面两栏：移动（随所选 VR 操作方式换文案）、冲刺（VR 长按左扳机、桌面长按 Shift，蓄满自动冲出）、下车 = 按住 Jump（A 键 / 空格）1.5 秒（面板不写「道具」）、选择方式 | 文案与运行时键位一致；动作规则见 [冲刺](../ControlIntent/README.md#冲刺wlk-规则与长按适配) |
 | 设置板 | 15 行，每行 ◀ 值 ▶，改了自动保存 | Prefab 有 `SettingRow_00`–`13`；第 15 行 `SettingRow_14`（球样式）待 Unity 加行并按 [HUB_PANEL_PREFAB](HUB_PANEL_PREFAB.md#hubboard_settings) 重排行距；见下表 |
 | 后续 | 收藏/图鉴、玩家外观、成就、排行榜、教程关、多人房间 | 后续 |
 
@@ -62,13 +62,20 @@
 
 ## 外观与布局
 
-房间在 Blender 里建模：[build_hub_room.py](<../../../Tools/hubart/build_hub_room.py>) 读 [hub_layout.json](<../../../Tools/hubart/hub_layout.json>)（schema `/3`），生成 `Art/Hub/HubRoomArt.fbx`（无头 Blender 4.0.2 或 Windows 3.6，用法见脚本头注释）。风格是方向一「暖木纸屋」（owner 2026-11-21；取色依据与分层规则：中性 ≥60%、材质 20–30%、分区 5–10%、强调 ≤5%）：蜂蜜木地板，灰泥白墙，胡桃木踢脚和腰线，燕麦色檐线；选关板前铺鼠尾草毛毡读板毯（单人区）；出生点是嵌在地板里的水磨石圆加金色小星；能点的板用蜂蜜木框，只看的「怎么玩」板用板岩色细框；四盆陶盆植物，一颗低饱和的装饰块魂，三盏纸灯。没有彩色地砖、彩旗、波点。约 1.3 万三角，按材质合并成 14 个网格。**模型里没有板面、卡片、设置行和文字锚点**：这些全在面板 Prefab 里。
+房间在 Blender 里建模：[build_hub_hall.py](<../../../Tools/hubart/build_hub_hall.py>)（共用部件在 [hub_blender_parts.py](<../../../Tools/hubart/hub_blender_parts.py>)）读 [hub_layout.json](<../../../Tools/hubart/hub_layout.json>)（schema `/3`，`hall` 段），生成 `Art/Hub/HubRoomArt.fbx`，只含大厅本体：墙、拱门隔墙、矮栏、地面、白灰顶、窗外远景板、方形准备区、星形镶嵌、板框。用 Windows 无头 Blender 3.6 生成；光照在 Blender 烘焙，先烘中庭北墙一段做试验，环境光遮蔽只走烘焙、不做开关（owner 2026-11-27，依据 `.work/notes/research/ao_options.md`）。导出后用 [verify_hub_fbx.py](<../../../Tools/hubart/verify_hub_fbx.py>) 核对外形尺寸和 5 个板锚点。风格是方向一「暖木纸屋」（owner 2026-11-21），目标效果图 `.work/hub_design_v2/dir1_panorama.png`。
+
+布局 B v2（owner 2026-11-23）：16 × 8 m，墙高 4.2 m，墙面为石灰抹灰，下接 1.0 m 灰棕木护墙板（整圈连续），顶缘胡桃木压条，窗台抬到 1.05 m（owner 2026-11-27），白灰平顶加单根木梁（owner 2026-11-26）。两道带拱门的隔墙（x = ±3.2，拱下南段是矮木栏）把大厅分成三区：
+- **左区 = 多人对战区**：水磨石地面；方形准备区 3.2 × 3.2 m，站得下 8 人，加入判定用 VRChat 官方玩家触发区，owner 2026-11-26；西墙是对战选图板 `VersusMaps`；北墙是对战状态屏 `VersusStatus`，下面是三阶领奖台加金杯；南侧两排观众长凳。
+- **中庭**：北墙三扇拱窗；圆毯、长凳；右前方立着 A 字小黑板，只做宣传页；出生点背后的南墙上，「怎么玩」`Help`（1.8 × 2.59 m，左）和「设置」`Settings`（3.2 × 2.59 m，右）**共用一个外框并排挂**，两块等高、中心离地 1.7 m，中间一条分隔，转身就能同时看到两块（owner 2026-11-27）。两块仍是两个板位，Prefab 和 HubPanelDisplay 的接线不变；Help 的板面和外框材质与设置板一致。南墙大面板定为方向一「两页大书」（owner 2026-11-27）：怎么玩、设置两页，玩过任一关就默认翻到设置页，会话内记住；「还原设置」还原除语言和球样式外的 12 项，3 秒内点两次；三种短动效，低特效时跳过。详见 [OPEN_DECISIONS](<../../OPEN_DECISIONS.md>)「Owner decisions 2026-11-27」。
+- **右区 = 单人区**：毛毡地面 B（深浅格绒面，owner 2026-11-27）；东墙是选关板 `Levels`；北墙有书架、沙发，以及两幅高低错开的挂画。北墙那扇窗已去掉，全场共 6 扇窗（owner 2026-11-27）。
+
+**道具**（家具、窗模型、木梁）不在 `HubRoomArt.fbx` 里。它们是 `Art/Hub/Props/<slug>/<slug>.fbx`：来源和许可见该目录的 `SOURCES.md`（tevy.dev CC0 1.0 和 Fab 标准许可，owner 2026-11-26），由 [convert_props.py](<../../../Tools/hubart/convert_props.py>) 按 [hub_props.json](<../../../Tools/hubart/hub_props.json>) 从下载件转换而来，每件保留自己的材质。装配器（`HubAssembler.AssembleRoomProps`）按 `hall.props`、`hall.windows` 中带 `prop` 的项和 `hall.beams` 把它们实例化在场景根 `HubRoomProps` 下，位置和朝向与板位用同一套局部坐标和 `YawRotation`。重跑装配时会先清空旧实例；缺模型时记 PROBLEM 并写出 slug。
 
 材质：每个网格材质对应 hub_layout.json `surfaces` 里的一项（名字相同，例如 `Hub_FloorWood`）：颜色（sRGB，乘在贴图上）、平滑度，以及可选的平铺贴图和「一张贴图铺多少米」。模型的 UV 以米为单位（`metre_uvs`：按面的主法线把世界坐标投影成 UV），所以材质的 Tiling = 1 / 每张米数，同一张贴图在任何面上都是同样大小、相邻物体的纹理能对上。四张平铺贴图是生图制作的（owner 2026-11-21 决定），在 `Art/Hub/Textures/`：`HubFloor_HoneyWood`（1024²，1.6 m）、`HubWall_Plaster`（512²，1 m）、`HubFloor_Terrazzo`（1024²，1.2 m）、`HubFloor_SageFelt`（512²，1 m）。导入设置（Repeat、mipmap、最大尺寸、压缩、Android ASTC 覆盖）由 `Editor/Hub/HubTexturePostprocessor` 按 json 的 `textures` 表自动设置，不用手点。
 
 面板是三个 Prefab（`Assets/VRC_Katamari/Prefabs/Hub/HubBoard_{Levels,Help,Settings}.prefab`），由 Unity 操作员按 [HUB_PANEL_PREFAB](<HUB_PANEL_PREFAB.md>) 搭建：World Space Canvas，同物体 VRC_UiShape + BoxCollider + GraphicRaycaster，Default 层，缩放 0.001（1 画布单位 = 1 mm），板面/色带/卡片是圆角 Image，全部文字是 TextMeshProUGUI（Raycast Target 关），卡片与 ◀ ▶ 是 uGUI Button（Navigation None），onClick 在编辑器里绑定到本物体 UdonBehaviour 的 `SendCustomEvent("Press")`。中日英文字用一个静态 TMP 字体资产 `HubPanelSans SDF`（Noto Sans CJK SC Bold 的子集，字符集 [hub_panel_charset.txt](<../../../Tools/hubart/hub_panel_charset.txt>) 由 [build_hub_font.py](<../../../Tools/hubart/build_hub_font.py>) 生成）。
 
-坐标：hub_layout.json 用大厅局部 Unity 米（原点 HubCenter，+Y 上，+Z 北）。板的可读面朝本地 -Z。三块板：选关板中心 (0,1.55,3.82)、6.4×2.7 m、朝南；怎么玩板 (-4.9,1.55,2.45) 偏航 -50°、3.2×2.3 m；设置板 (4.9,1.55,2.45) 偏航 +50°、3.2×2.3 m。面板 Canvas 平面在板框平面前 `canvasDepthM` = 0.06 m（板框厚 0.10 m，前表面在 0.05 m，面板贴在它前面 1 cm）。HubSpawn (1200,0.1,0.8)、朝 +Z（装配器每次放到这里），到选关板约 3.0 m，到两侧板约 4.5 m（走近 1–2 步即 2–3 m）。
+坐标：hub_layout.json 用大厅局部 Unity 米（原点 HubCenter，+Y 上，+Z 北）。板的可读面朝本地 -Z，偏航按 `HubRoomLayout.YawRotation`（绕 +Y，90° 把 +Z 转向 +X），道具也用同一条规则。板位以 [hub_layout.json](<../../../Tools/hubart/hub_layout.json>) 的 `boards` 为准：选关板 (7.8, 1.6, −0.5) 偏航 90、6.4×2.7 m；怎么玩板 (1.65, 1.7, −3.82) 偏航 180、1.8×2.59 m；设置板 (−0.95, 1.7, −3.82) 偏航 180、3.2×2.59 m（两块等高，Lead 2026-11-27 以设置 Prefab 的 2590 为准）。面板 Canvas 平面在板框平面前 `canvasDepthM` = 0.06 m。HubSpawn (1200, 0.1, 0.8)，朝 +Z；转身朝南约 4.6 m 处就是怎么玩加设置板。
 
 字号（em，米 = 画布 Font Size / 1000）：板标题 0.17–0.22，关名 0.15，目标行 0.09，记录行 0.082，提示行 0.085，规则 0.078，制作信息 0.075，操作表 0.066，设置行 0.066–0.07。3 m 处 0.066 m 约 1.26°，大于常用的 1° 头显可读下限；最终可读性仍由 owner 戴头显判断。
 
@@ -110,7 +117,7 @@ Unity 侧（HubAssembler.Room）：
 
 ## owner VR 复测
 
-在真实客户端戴头显：出生时能读六关名称和目标行，走近两侧板 2–3 m 能读规则、操作表和设置行；激光指向后扳机能点中卡片和设置箭头，改语言/操作方式立即生效，退出重进仍保留；在大厅走动不会误入；扳机每次只启动所指一关。蟹座和野餐各跑一局：完整结果可读8秒、回大厅按钮可提前回、再来一次不会被旧计时拉走；回房后恢复正常身高/移动并可立即选另一关。地图0和地形实验室各按一次回大厅。记录是否看到两次瞬移、是否晕、不缩放/不锁座；有问题附设备、Avatar、日志与截图。
+在真实客户端戴头显：走进单人区能读六关名称和目标行；在出生点转身朝南，走近南墙 2–3 m 能读怎么玩板的规则、操作表和设置行；激光指向后扳机能点中卡片和设置箭头，改语言/操作方式立即生效，退出重进仍保留；在大厅走动不会误入；扳机每次只启动所指一关。蟹座和野餐各跑一局：完整结果可读8秒、回大厅按钮可提前回、再来一次不会被旧计时拉走；回房后恢复正常身高/移动并可立即选另一关。地图0和地形实验室各按一次回大厅。记录是否看到两次瞬移、是否晕、不缩放/不锁座；有问题附设备、Avatar、日志与截图。
 
 ## 未决与验证边界
 

@@ -105,6 +105,16 @@ namespace VRCKatamari.Hub
                 || id == BallSkin;
         }
 
+        /// <summary>
+        /// True when the panel's "reset settings" restores the setting to its default: all but
+        /// the language and the ball skin, which are the player's own choices rather than
+        /// something that was turned the wrong way.
+        /// </summary>
+        public static bool IsResettable(int id)
+        {
+            return IsValidId(id) && id != Language && id != BallSkin;
+        }
+
         public static int Clamp(int id, int value)
         {
             if (!IsValidId(id)) return 0;

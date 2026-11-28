@@ -1115,6 +1115,18 @@ namespace VRCKatamari.Editor.Hub
             }
         }
 
+        // A table from an older build lacks the fields added since; CopyProxyToUdon would throw.
+        internal static void NoteAddedVariables(UdonSharpBehaviour proxy, List<string> notes)
+        {
+            bool? dropped = UdonVariableAccess.RefreshStorageTypeCache(proxy);
+            if (dropped == true)
+                notes.Add("dropped U#'s stale field-type cache of " + proxy.GetType().Name + " (fields added since it was built)");
+            List<string> added = UdonVariableAccess.EnsureProgramVariables(proxy);
+            if (added == null || added.Count == 0) return;
+            notes.Add("added " + added.Count + " missing variable(s) to the table of " + proxy.GetType().Name
+                + " '" + proxy.name + "' (older scene copy): " + string.Join(", ", added.ToArray()));
+        }
+
         internal static void CopyAllToUdon(Counters c)
         {
             var done = new HashSet<Component>();
@@ -1124,6 +1136,7 @@ namespace VRCKatamari.Editor.Hub
                 if (proxy == null || !done.Add(proxy)) continue;
                 try
                 {
+                    NoteAddedVariables(proxy, c.Notes);
                     UdonSharpEditorUtility.CopyProxyToUdon(proxy);
                 }
                 catch (Exception exception)
@@ -1373,10 +1386,19 @@ namespace VRCKatamari.Editor.Hub
         {
             SerializedProperty property = so.FindProperty(field);
             if (property == null) return Missing(so, field, c);
-            if (property.objectReferenceValue == value) return false;
+            if (SameReference(property, value)) return false;
             property.objectReferenceValue = value;
             c.Changed++;
             return true;
+        }
+
+        // A reference to a destroyed object reads back as null, so == would call it equal to a
+        // null value and leave the dangling reference (the U# serializer then throws on it).
+        // The instance id tells them apart: a missing reference keeps its id, a null one is 0.
+        internal static bool SameReference(SerializedProperty property, UnityEngine.Object value)
+        {
+            int expected = value == null ? 0 : value.GetInstanceID();
+            return property.objectReferenceInstanceIDValue == expected;
         }
 
         internal static bool SetObjectArray(SerializedObject so, string field,
@@ -1388,7 +1410,7 @@ namespace VRCKatamari.Editor.Hub
             bool same = property.arraySize == values.Length;
             for (int i = 0; same && i < values.Length; i++)
             {
-                same = property.GetArrayElementAtIndex(i).objectReferenceValue == values[i];
+                same = SameReference(property.GetArrayElementAtIndex(i), values[i]);
             }
             if (same) return false;
 

@@ -50,8 +50,14 @@ namespace VRCKatamari.Editor.LevelBuild
             }
 
             if (expected.Length == 0 && !changed) return;
-            if (!UdonVariableAccess.TryRead(host, field, out object read) || !ArrayMatches(expected, read) ||
-                !UdonVariableAccess.TryRead(host, "itemIds", out object rowsValue) || !(rowsValue is string[] rows))
+            if (!UdonVariableAccess.ArrayFieldMatches(host, field, expected))
+            {
+                report.Error("[area_collision] Udon read-back mismatch on " + host.name);
+                return;
+            }
+            // 刚被清空的列没有行可核对；空的 itemIds 在 Udon 表里可能缺名或为 null。
+            if (expected.Length == 0) return;
+            if (!UdonVariableAccess.TryRead(host, "itemIds", out object rowsValue) || !(rowsValue is string[] rows))
             {
                 report.Error("[area_collision] Udon read-back mismatch on " + host.name);
                 return;

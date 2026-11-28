@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 560" width="400" height="560">
+ <!-- 右手柄（Quest 3 Touch Plus，无追踪环），正对拇指面：摇杆在外侧上方，B 在内侧上、A 在内侧下（金黄 = Jump），Meta 键在摇杆下方；握把键在握把内侧（左）；扳机在头部前沿下方，这里画成头顶露出的一截 -->
+ <g stroke="#3D3F3B" stroke-width="12" stroke-linejoin="round" stroke-linecap="round">
+  <path d="M150 52 Q152 6 200 4 Q248 6 252 52 Z" fill="#CFC3A8"/>
+  <path d="M112 270 Q96 300 108 340 Q120 352 136 344 L142 290 Z" fill="#D8CDB3"/>
+  <path d="M128 232 C112 330 128 440 160 515 Q186 552 226 536 Q262 516 258 460 L284 236 Z" fill="#ECE3CF"/>
+  <ellipse cx="205" cy="150" rx="160" ry="122" transform="rotate(-10 205 150)" fill="#ECE3CF"/>
+  <ellipse cx="205" cy="148" rx="138" ry="102" transform="rotate(-10 205 148)" fill="#CFC3A8" stroke-width="0"/>
+  <circle cx="274" cy="112" r="52" fill="#E2D8C2"/>
+  <circle cx="274" cy="112" r="32" fill="#88A27E"/>
+  <circle cx="146" cy="104" r="25" fill="#E2D8C2"/>
+  <circle cx="176" cy="170" r="27" fill="#E8C14C"/>
+  <rect x="246" y="186" width="50" height="34" rx="17" fill="#E2D8C2"/>
+ </g>
+</svg>

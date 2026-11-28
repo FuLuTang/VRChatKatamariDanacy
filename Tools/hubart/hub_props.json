@@ -1,0 +1,675 @@
+{
+ "schema": "katamari.hub-props/1",
+ "notes": "How each hub prop under VRChatKatamariDanacyUnity/Assets/VRC_Katamari/Art/Hub/Props/<slug>/ is made from its downloaded source (sources and licences: that folder's SOURCES.md). Paths are relative to the download folder given to convert_props.py (the raw downloads stay outside the repo). Options are import_props.py's. 'size' is the converted model's bounds in Unity axes (x, y up, z; metres), written by convert_props.py from import_props.py's report; tests and the layout checks read it.",
+ "props": [
+  {
+   "slug": "library-oak-bookcase",
+   "source": "tevy",
+   "file": "tevy/library-oak-bookcase_lod1.glb",
+   "maxTexture": 1024,
+   "bakeVertexColour": true,
+   "size": [
+    1.62,
+    3.0,
+    0.48
+   ],
+   "materials": [
+    {
+     "name": "library-oak-bookcase_baked",
+     "mode": "opaque",
+     "smoothness": 0.2,
+     "metallic": 0.0,
+     "backFaces": false,
+     "baseColor": "library-oak-bookcase_0.png"
+    }
+   ]
+  },
+  {
+   "slug": "upright-book-row",
+   "source": "tevy",
+   "file": "tevy/upright-book-row_lod2.glb",
+   "maxTexture": 512,
+   "size": [
+    0.306,
+    0.242,
+    0.189
+   ],
+   "materials": [
+    {
+     "name": "books_row_long_2",
+     "mode": "opaque",
+     "smoothness": 0.28,
+     "metallic": 0.001,
+     "metallicGloss": "upright-book-row_mg0.png",
+     "backFaces": false,
+     "baseColor": "upright-book-row_0.png",
+     "normal": "upright-book-row_1.png",
+     "normalScale": 1.0
+    }
+   ]
+  },
+  {
+   "slug": "book-row-with-leaning-book",
+   "source": "tevy",
+   "file": "tevy/book-row-with-leaning-book_lod2.glb",
+   "maxTexture": 512,
+   "size": [
+    0.252,
+    0.244,
+    0.197
+   ],
+   "materials": [
+    {
+     "name": "books_row_leaning_2",
+     "mode": "opaque",
+     "smoothness": 0.252,
+     "metallic": 0.0,
+     "backFaces": false,
+     "baseColor": "book-row-with-leaning-book_0.png",
+     "normal": "book-row-with-leaning-book_1.png",
+     "normalScale": 1.0
+    }
+   ]
+  },
+  {
+   "slug": "lying-book-stack",
+   "source": "tevy",
+   "file": "tevy/lying-book-stack_lod2.glb",
+   "maxTexture": 512,
+   "size": [
+    0.209,
+    0.093,
+    0.158
+   ],
+   "materials": [
+    {
+     "name": "books_stack_2",
+     "mode": "opaque",
+     "smoothness": 0.534,
+     "metallic": 0.0,
+     "backFaces": false,
+     "baseColor": "lying-book-stack_0.png",
+     "normal": "lying-book-stack_1.png",
+     "normalScale": 1.0
+    }
+   ]
+  },
+  {
+   "slug": "sofa",
+   "source": "tevy",
+   "file": "tevy/sofa_lod1.glb",
+   "maxTexture": 512,
+   "size": [
+    1.623,
+    0.86,
+    0.795
+   ],
+   "materials": [
+    {
+     "name": "sofa_1",
+     "mode": "opaque",
+     "smoothness": 0.212,
+     "metallic": 0.0,
+     "backFaces": false,
+     "baseColor": "sofa_0.png",
+     "normal": "sofa_1.png",
+     "normalScale": 1.0
+    }
+   ]
+  },
+  {
+   "slug": "sage-linen-cushion",
+   "source": "tevy",
+   "file": "tevy/sage-linen-cushion_lod2.glb",
+   "maxTexture": 512,
+   "size": [
+    0.46,
+    0.141,
+    0.46
+   ],
+   "materials": [
+    {
+     "name": "cushion_square_2",
+     "mode": "opaque",
+     "smoothness": 0.078,
+     "metallic": 0.0,
+     "backFaces": false,
+     "baseColor": "sage-linen-cushion_0.png",
+     "normal": "sage-linen-cushion_1.png",
+     "normalScale": 1.0
+    }
+   ]
+  },
+  {
+   "slug": "striped-lumbar-cushion",
+   "source": "tevy",
+   "file": "tevy/striped-lumbar-cushion_lod2.glb",
+   "maxTexture": 512,
+   "size": [
+    0.56,
+    0.127,
+    0.32
+   ],
+   "materials": [
+    {
+     "name": "cushion_lumbar_2",
+     "mode": "opaque",
+     "smoothness": 0.125,
+     "metallic": 0.0,
+     "backFaces": false,
+     "baseColor": "striped-lumbar-cushion_0.png",
+     "normal": "striped-lumbar-cushion_1.png",
+     "normalScale": 1.0
+    }
+   ]
+  },
+  {
+   "slug": "coast-at-dusk-painting",
+   "source": "tevy",
+   "file": "tevy/coast-at-dusk-painting_lod0.glb",
+   "maxTexture": 1024,
+   "size": [
+    0.95,
+    0.75,
+    0.049
+   ],
+   "materials": [
+    {
+     "name": "framed-painting-set_coast_at_dusk",
+     "mode": "opaque",
+     "smoothness": 0.652,
+     "metallic": 0.094,
+     "metallicGloss": "coast-at-dusk-painting_mg0.png",
+     "backFaces": false,
+     "baseColor": "coast-at-dusk-painting_0.png",
+     "normal": "coast-at-dusk-painting_1.png",
+     "normalScale": 1.0
+    }
+   ]
+  },
+  {
+   "slug": "winter-village-oil-painting",
+   "source": "tevy",
+   "file": "tevy/winter-village-oil-painting_lod2.glb",
+   "maxTexture": 1024,
+   "size": [
+    0.786,
+    0.586,
+    0.045
+   ],
+   "materials": [
+    {
+     "name": "winter_village_oil_painting_canvas2",
+     "mode": "opaque",
+     "smoothness": 0.766,
+     "metallic": 0.0,
+     "backFaces": false,
+     "baseColor": "winter-village-oil-painting_0.png",
+     "normal": "winter-village-oil-painting_1.png",
+     "normalScale": 1.0
+    },
+    {
+     "name": "winter_village_oil_painting_frame2",
+     "mode": "opaque",
+     "smoothness": 0.297,
+     "metallic": 0.0,
+     "backFaces": false,
+     "baseColor": "winter-village-oil-painting_2.png",
+     "normal": "winter-village-oil-painting_3.png",
+     "normalScale": 1.0
+    },
+    {
+     "name": "winter_village_oil_painting_linen2",
+     "mode": "opaque",
+     "smoothness": 0.151,
+     "metallic": 0.0,
+     "backFaces": false,
+     "baseColor": "winter-village-oil-painting_4.png",
+     "normal": "winter-village-oil-painting_5.png",
+     "normalScale": 1.0
+    }
+   ]
+  },
+  {
+   "slug": "pastoral-landscape-oil-painting",
+   "source": "tevy",
+   "file": "tevy/pastoral-landscape-oil-painting_lod2.glb",
+   "maxTexture": 1024,
+   "size": [
+    1.167,
+    0.867,
+    0.059
+   ],
+   "materials": [
+    {
+     "name": "pastoral_landscape_oil_painting_canvas2",
+     "mode": "opaque",
+     "smoothness": 0.771,
+     "metallic": 0.0,
+     "backFaces": false,
+     "baseColor": "pastoral-landscape-oil-painting_0.png",
+     "normal": "pastoral-landscape-oil-painting_1.png",
+     "normalScale": 1.0
+    },
+    {
+     "name": "pastoral_landscape_oil_painting_frame2",
+     "mode": "opaque",
+     "smoothness": 0.418,
+     "metallic": 0.128,
+     "metallicGloss": "pastoral-landscape-oil-painting_mg1.png",
+     "backFaces": false,
+     "baseColor": "pastoral-landscape-oil-painting_2.png",
+     "normal": "pastoral-landscape-oil-painting_3.png",
+     "normalScale": 1.0
+    },
+    {
+     "name": "pastoral_landscape_oil_painting_linen2",
+     "mode": "opaque",
+     "smoothness": 0.15,
+     "metallic": 0.0,
+     "backFaces": false,
+     "baseColor": "pastoral-landscape-oil-painting_4.png",
+     "normal": "pastoral-landscape-oil-painting_5.png",
+     "normalScale": 1.0
+    }
+   ]
+  },
+  {
+   "slug": "framed-botanical-print",
+   "source": "tevy",
+   "file": "tevy/framed-botanical-print_lod2.glb",
+   "maxTexture": 512,
+   "size": [
+    0.4,
+    0.5,
+    0.021
+   ],
+   "materials": [
+    {
+     "name": "framed-botanical-print_kraft_lod2",
+     "mode": "opaque",
+     "smoothness": 0.14,
+     "metallic": 0.0,
+     "backFaces": false,
+     "baseColor": "framed-botanical-print_1.png"
+    },
+    {
+     "name": "brass_lod2",
+     "mode": "opaque",
+     "smoothness": 0.767,
+     "metallic": 1.0,
+     "backFaces": false,
+     "baseColor": "framed-botanical-print_0.png"
+    },
+    {
+     "name": "framed-botanical-print_mat_lod2",
+     "mode": "opaque",
+     "smoothness": 0.12,
+     "metallic": 0.0,
+     "backFaces": false,
+     "baseColor": "framed-botanical-print_2.png"
+    },
+    {
+     "name": "framed-botanical-print_core_lod2",
+     "mode": "opaque",
+     "smoothness": 0.1,
+     "metallic": 0.0,
+     "backFaces": false
+    },
+    {
+     "name": "framed-botanical-print_print_lod2",
+     "mode": "opaque",
+     "smoothness": 0.182,
+     "metallic": 0.0,
+     "backFaces": false,
+     "baseColor": "framed-botanical-print_3.png",
+     "normal": "framed-botanical-print_4.png",
+     "normalScale": 1.0
+    }
+   ]
+  },
+  {
+   "slug": "dome-pendant-lamp",
+   "source": "tevy",
+   "file": "tevy/dome-pendant-lamp_lod1.glb",
+   "maxTexture": 512,
+   "size": [
+    0.388,
+    0.922,
+    0.369
+   ],
+   "materials": [
+    {
+     "name": "interior-fixtures_light",
+     "mode": "opaque",
+     "smoothness": 0.55,
+     "metallic": 0.0,
+     "backFaces": false,
+     "emission": [
+      15.0,
+      12.3,
+      9.0
+     ]
+    },
+    {
+     "name": "interior-fixtures_1",
+     "mode": "opaque",
+     "smoothness": 0.596,
+     "metallic": 0.0,
+     "backFaces": false,
+     "baseColor": "dome-pendant-lamp_0.png",
+     "normal": "dome-pendant-lamp_1.png",
+     "normalScale": 1.0
+    }
+   ]
+  },
+  {
+   "slug": "potted-houseplant",
+   "source": "tevy",
+   "file": "tevy/potted-houseplant_lod2.glb",
+   "maxTexture": 512,
+   "size": [
+    1.541,
+    1.204,
+    1.362
+   ],
+   "materials": [
+    {
+     "name": "leaves_lod2",
+     "mode": "cutout",
+     "smoothness": 0.677,
+     "metallic": 0.0,
+     "cutoff": 0.5,
+     "backFaces": true,
+     "baseColor": "potted-houseplant_2.png",
+     "normal": "potted-houseplant_3.png",
+     "normalScale": 1.0
+    },
+    {
+     "name": "houseplant_lod2",
+     "mode": "opaque",
+     "smoothness": 0.309,
+     "metallic": 0.0,
+     "metallicGloss": "potted-houseplant_mg1.png",
+     "backFaces": false,
+     "baseColor": "potted-houseplant_0.png",
+     "normal": "potted-houseplant_1.png",
+     "normalScale": 1.0
+    }
+   ]
+  },
+  {
+   "slug": "potted-aspidistra",
+   "source": "tevy",
+   "file": "tevy/potted-aspidistra_lod2.glb",
+   "maxTexture": 512,
+   "size": [
+    0.606,
+    0.894,
+    0.771
+   ],
+   "materials": [
+    {
+     "name": "alley_pots",
+     "mode": "opaque",
+     "smoothness": 0.547,
+     "metallic": 0.0,
+     "metallicGloss": "potted-aspidistra_mg0.png",
+     "backFaces": false,
+     "baseColor": "potted-aspidistra_2.png",
+     "normal": "potted-aspidistra_3.png",
+     "normalScale": 1.0
+    },
+    {
+     "name": "alley_leaves",
+     "mode": "cutout",
+     "smoothness": 0.543,
+     "metallic": 0.0,
+     "cutoff": 0.5,
+     "backFaces": true,
+     "baseColor": "potted-aspidistra_0.png",
+     "normal": "potted-aspidistra_1.png",
+     "normalScale": 1.0
+    }
+   ]
+  },
+  {
+   "slug": "oak-plank-bench",
+   "source": "tevy",
+   "file": "tevy/oak-plank-bench_lod0.glb",
+   "maxTexture": 512,
+   "size": [
+    3.0,
+    0.46,
+    0.3
+   ],
+   "materials": [
+    {
+     "name": "bench_0",
+     "mode": "opaque",
+     "smoothness": 0.201,
+     "metallic": 0.0,
+     "backFaces": false,
+     "baseColor": "oak-plank-bench_0.png",
+     "normal": "oak-plank-bench_1.png",
+     "normalScale": 1.0
+    }
+   ]
+  },
+  {
+   "slug": "empty-mall-bench",
+   "source": "tevy",
+   "file": "tevy/empty-mall-bench_lod2.glb",
+   "maxTexture": 512,
+   "size": [
+    1.8,
+    0.891,
+    0.653
+   ],
+   "materials": [
+    {
+     "name": "empty-mall-bench_lod2",
+     "mode": "opaque",
+     "smoothness": 0.544,
+     "metallic": 0.0,
+     "backFaces": false,
+     "baseColor": "empty-mall-bench_0.png"
+    }
+   ]
+  },
+  {
+   "slug": "gold-cup-trophy",
+   "source": "tevy",
+   "file": "tevy/gold-cup-trophy_lod2.glb",
+   "maxTexture": 512,
+   "size": [
+    0.319,
+    0.54,
+    0.319
+   ],
+   "materials": [
+    {
+     "name": "winners-podium_2",
+     "mode": "opaque",
+     "smoothness": 0.825,
+     "metallic": 0.818,
+     "metallicGloss": "gold-cup-trophy_mg0.png",
+     "backFaces": false,
+     "baseColor": "gold-cup-trophy_0.png",
+     "normal": "gold-cup-trophy_1.png",
+     "normalScale": 1.0
+    }
+   ]
+  },
+  {
+   "slug": "a-frame-chalkboard-sign",
+   "source": "tevy",
+   "file": "tevy/a-frame-chalkboard-sign_lod1.glb",
+   "maxTexture": 512,
+   "size": [
+    0.624,
+    0.991,
+    0.471
+   ],
+   "materials": [
+    {
+     "name": "floor_menu_board_1",
+     "mode": "opaque",
+     "smoothness": 0.205,
+     "metallic": 0.006,
+     "backFaces": false,
+     "baseColor": "a-frame-chalkboard-sign_0.png",
+     "normal": "a-frame-chalkboard-sign_1.png",
+     "normalScale": 1.0
+    }
+   ]
+  },
+  {
+   "slug": "wooden-crate",
+   "source": "tevy",
+   "file": "tevy/wooden-crate_lod1.glb",
+   "maxTexture": 512,
+   "size": [
+    0.603,
+    0.604,
+    0.603
+   ],
+   "materials": [
+    {
+     "name": "crate_wood_1",
+     "mode": "opaque",
+     "smoothness": 0.151,
+     "metallic": 0.0,
+     "backFaces": false,
+     "baseColor": "wooden-crate_0.png",
+     "normal": "wooden-crate_1.png",
+     "normalScale": 1.0
+    }
+   ]
+  },
+  {
+   "slug": "round-jute-rug",
+   "source": "tevy",
+   "file": "tevy/round-jute-rug_lod2.glb",
+   "maxTexture": 1024,
+   "flatDisc": {
+    "segments": 64,
+    "bakeSize": 1024,
+    "texture": "textures/round-jute-rug_top.jpg",
+    "matchRGB": [
+     176,
+     156,
+     118
+    ],
+    "notes": "owner 2026-11-27: 3.0 m across, the concentric braid visible: a generated top view (textures/round-jute-rug_top.jpg, image_generate 2026-11-27), its mean matched to a straw beige (176, 156, 118): under the room's light it reads as the concept's pale beige without clipping"
+   },
+   "size": [
+    1.476,
+    0.01,
+    1.474
+   ],
+   "materials": [
+    {
+     "name": "round-jute-rug_baked",
+     "mode": "opaque",
+     "smoothness": 0.05,
+     "metallic": 0.0,
+     "backFaces": false,
+     "baseColor": "round-jute-rug_0.png"
+    }
+   ]
+  },
+  {
+   "slug": "fab-urban-arched-window",
+   "source": "fab",
+   "file": "fab/urban_miscellaneous_window_arched_mixed_weathered_xivofg0dw_low.glb",
+   "maxTexture": 1024,
+   "decimate": {
+    "targetTris": 1500,
+    "symmetryX": true
+   },
+   "size": [
+    1.325,
+    2.162,
+    0.372
+   ],
+   "materials": [
+    {
+     "name": "Urban_Miscellaneous_Window_Arched_Mixed_Weathered_xivofg0dw_Low",
+     "mode": "cutout",
+     "smoothness": 0.644,
+     "metallic": 0.0,
+     "metallicGloss": "fab-urban-arched-window_mg0.png",
+     "cutoff": 0.5,
+     "backFaces": false,
+     "baseColor": "fab-urban-arched-window_0.png",
+     "normal": "fab-urban-arched-window_1.png",
+     "normalScale": 1.0,
+     "color": [
+      1.0,
+      0.95,
+      0.86
+     ]
+    }
+   ]
+  },
+  {
+   "slug": "fab-wooden-beam",
+   "source": "fab",
+   "file": "fab/wooden_beam_tgnheinfa_low.glb",
+   "maxTexture": 512,
+   "rotateDeg": [
+    90,
+    0,
+    0
+   ],
+   "size": [
+    0.192,
+    0.144,
+    3.029
+   ],
+   "materials": [
+    {
+     "name": "Wooden_Beam_tgnheinfa_Low",
+     "mode": "opaque",
+     "smoothness": 0.124,
+     "metallic": 0.0,
+     "backFaces": false,
+     "baseColor": "fab-wooden-beam_0.png",
+     "normal": "fab-wooden-beam_1.png",
+     "normalScale": 1.0
+    }
+   ]
+  },
+  {
+   "slug": "fab-stylized-stools",
+   "source": "fab",
+   "file": "fab/stylized_stools_fbx.glb",
+   "maxTexture": 512,
+   "scale": 0.3,
+   "extraTextures": {
+    "baseColor": "fab/stools_tex/Unity/T_Stylized_Stool_01/T_Stylized_Stool_01_BaseColor.tga",
+    "normal": "fab/stools_tex/Unity/T_Stylized_Stool_01/T_Stylized_Stool_01_Normal.tga",
+    "roughness": "fab/stools_tex/Unity/T_Stylized_Stool_01/T_Stylized_Stool_01_Roughness.tga",
+    "metallic": "fab/stools_tex/Unity/T_Stylized_Stool_01/T_Stylized_Stool_01_Metallic.tga"
+   },
+   "size": [
+    0.518,
+    0.401,
+    0.489
+   ],
+   "materials": [
+    {
+     "name": "M_Stylized_Stool_01",
+     "mode": "opaque",
+     "smoothness": 0.0,
+     "metallic": 0.0,
+     "backFaces": false,
+     "baseColor": "fab-stylized-stools_0.png",
+     "normal": "fab-stylized-stools_1.png",
+     "normalScale": 1.0
+    }
+   ]
+  }
+ ]
+}

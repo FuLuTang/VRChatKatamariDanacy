@@ -68,23 +68,14 @@ namespace VRCKatamari.Editor.LevelBuild
                     + "; recompile U# and re-run the import");
                 return;
             }
-            if (!UdonVariableAccess.TryRead(host, "propAbsorbSoundClasses", out object read)
-                || !ArrayMatches(expected, read)
-                || !UdonVariableAccess.TryRead(host, "itemIds", out object readIds)
-                || !ArrayMatches(expectedIds, readIds))
+            if (!UdonVariableAccess.ArrayFieldMatches(host, "propAbsorbSoundClasses", expected)
+                || !UdonVariableAccess.ArrayFieldMatches(host, "itemIds", expectedIds))
             {
                 report.Error("absorb audio: Udon read-back mismatch on " + host.name + " (" + expected.Length + " rows)");
                 return;
             }
             report.Note("propAbsorbSoundClasses on '" + host.name + "': " + screamRows + "/" + expected.Length
                 + " rows with scream IDs, Udon read-back verified");
-        }
-
-        // Udon may surface an empty serialized array as a null variable value.
-        private static bool ArrayMatches<T>(T[] expected, object read)
-        {
-            if (expected.Length == 0) return read == null || (read is T[] none && none.Length == 0);
-            return read is T[] actual && expected.SequenceEqual(actual);
         }
     }
 }

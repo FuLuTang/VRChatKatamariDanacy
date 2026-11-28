@@ -30,7 +30,7 @@ namespace VRCKatamari.Editor.Hub
     /// </summary>
     /// <remarks>
     /// <para>
-    /// Model. <c>Art/Hub/HubRoomArt.fbx</c> (built by <c>Tools/hubart/build_hub_room.py</c>
+    /// Model. <c>Art/Hub/HubRoomArt.fbx</c> (built by <c>Tools/hubart/build_hub_hall.py</c>
     /// from <c>Tools/hubart/hub_layout.json</c>) is the room: floor, walls, decor and each
     /// board's coloured frame, legs and bolts. Instantiated once under <c>HubRoomArt</c> at
     /// <c>HubCenter</c>, colliders stripped (walls and floor collide through the placement
@@ -64,7 +64,10 @@ namespace VRCKatamari.Editor.Hub
         internal const string LegacyPanelName = "HubLevelPanel";
         internal const string ArtMaterialFolder = "Assets/VRC_Katamari/Art/Hub/Materials";
         internal const float AnchorToleranceM = 0.02f;
-        internal static readonly string[] BoardIds = { "Levels", "Help", "Settings" };
+        // Boards that have a panel prefab. hub_layout.json also has VersusMaps and VersusStatus
+        // (frame + anchor in the model, checked by CheckAnchors like every board); their prefabs
+        // come with the versus batch.
+        internal static readonly string[] BoardIds = { "Levels" };
 
         // ---- the prefab naming contract (HUB_PANEL_PREFAB.md); paths are under the board root.
         internal const string LevelCardPrefix = "LevelCard_";
@@ -110,7 +113,15 @@ namespace VRCKatamari.Editor.Hub
             Dictionary<string, Material> materials = EnsureArtMaterials(layout, c);
             Transform art = AssembleRoomArt(layout, center, materials, c);
             RemoveStaleArtMaterials(layout, art, c);
+            AssembleRoomBackdrop(layout, center, materials, c);
             AssembleRoomLights(layout, center, c);
+            AssembleRoomProps(layout, center, c);
+            AssembleRoomColliders(layout, center, c);
+            if (layout.Lighting != null)
+            {
+                // after the props: they are the bake's occluders
+                HubLightmapBakeMenu.AssembleRoomLighting(layout, center, EnsureChild(null, RoomLightsName, c), c);
+            }
             EnsureEventSystem(c);
 
             foreach (string id in BoardIds)
@@ -124,10 +135,10 @@ namespace VRCKatamari.Editor.Hub
             parts.Settings = AssembleSettingsHost(c);
             parts.Records = AssembleRecordBook(round, offered, plans, c);
             parts.Display = AssemblePanelDisplay(c);
+            // The south wall's one big panel (how to play + settings) is built by code, not a prefab.
+            AssembleSouthPanel(layout, center, parts.Settings, parts.Records, parts.Display, c);
 
             Transform levels = Board(parts, "Levels");
-            Transform help = Board(parts, "Help");
-            Transform settingsBoard = Board(parts, "Settings");
             parts.Prompt = FindText(levels, "Text_Prompt", c);
 
             // Level cards: card i is launcher level i; cards beyond the offered levels are hidden.
@@ -189,27 +200,6 @@ namespace VRCKatamari.Editor.Hub
                 }
             }
 
-            // Settings rows: the arrows' id/delta are the prefab's; the store is the scene's.
-            var labelTexts = new TextMeshProUGUI[HubSettingsMath.Count];
-            var valueTexts = new TextMeshProUGUI[HubSettingsMath.Count];
-            if (settingsBoard != null)
-            {
-                for (int id = 0; id < HubSettingsMath.Count; id++)
-                {
-                    Transform row = settingsBoard.Find(SettingRowPath(id));
-                    if (row == null)
-                    {
-                        c.Problems.Add(PanelPrefabPath("Settings") + " has no " + SettingRowPath(id)
-                            + " (HUB_PANEL_PREFAB.md)");
-                        continue;
-                    }
-                    labelTexts[id] = FindText(row, "Label", c);
-                    valueTexts[id] = FindText(row, "Value", c);
-                    WireSettingArrow(row, "Less", parts.Settings, c);
-                    WireSettingArrow(row, "More", parts.Settings, c);
-                }
-                CheckPanelSprites(settingsBoard, c);
-            }
             CheckPanelSprites(levels, c);
 
             // Display wiring.
@@ -255,15 +245,6 @@ namespace VRCKatamari.Editor.Hub
                 SetObjectArray(so, "levelStartTexts", startTexts, c);
                 SetObject(so, "levelsTitle", FindText(levels, "Text_LevelsTitle", c), c);
                 SetObject(so, "creditsText", FindText(levels, "Text_Credits", c), c);
-                SetObject(so, "helpTitle", FindText(help, "Text_HelpTitle", c), c);
-                SetObject(so, "howToText", FindText(help, "Text_HowTo", c), c);
-                SetObject(so, "controlsTitle", FindText(help, "Text_ControlsTitle", c), c);
-                SetObject(so, "controlsVrText", FindText(help, "Text_ControlsVr", c), c);
-                SetObject(so, "controlsDesktopText", FindText(help, "Text_ControlsDesktop", c), c);
-                SetObject(so, "settingsTitle", FindText(settingsBoard, "Text_SettingsTitle", c), c);
-                SetObject(so, "settingsHintText", FindText(settingsBoard, "Text_SettingsHint", c), c);
-                SetObjectArray(so, "settingLabelTexts", labelTexts, c);
-                SetObjectArray(so, "settingValueTexts", valueTexts, c);
                 so.ApplyModifiedPropertiesWithoutUndo();
                 c.Proxies.Add(parts.Display);
                 // Editor preview of the words the runtime will write (Chinese, defaults).
@@ -555,11 +536,22 @@ namespace VRCKatamari.Editor.Hub
             }
             foreach (HubRoomLayout.Surface surface in layout.Surfaces.Values)
             {
+                Shader own = shader;
+                if (surface.Shader.Length > 0)
+                {
+                    own = Shader.Find(surface.Shader);
+                    if (own == null)
+                    {
+                        c.Problems.Add("hub surface '" + surface.Name + "' shader '" + surface.Shader
+                            + "' is not in the project");
+                        own = shader;
+                    }
+                }
                 string path = ArtMaterialFolder + "/" + surface.Name + ".mat";
                 var m = AssetDatabase.LoadAssetAtPath<Material>(path);
                 if (m == null)
                 {
-                    m = new Material(shader) { name = surface.Name };
+                    m = new Material(own) { name = surface.Name };
                     AssetDatabase.CreateAsset(m, path);
                     c.Created++;
                 }
@@ -574,7 +566,17 @@ namespace VRCKatamari.Editor.Hub
                             + " is not imported (sync the repository and let Unity import it)");
                     }
                 }
-                if (ApplySurface(m, shader, surface, texture))
+                Texture2D normal = null;
+                if (!string.IsNullOrEmpty(surface.Normal) && layout.Textures.TryGetValue(surface.Normal, out spec))
+                {
+                    normal = AssetDatabase.LoadAssetAtPath<Texture2D>(spec.File);
+                    if (normal == null)
+                    {
+                        c.Problems.Add("hub surface '" + surface.Name + "' normal map " + spec.File
+                            + " is not imported (sync the repository and let Unity import it)");
+                    }
+                }
+                if (ApplySurface(m, own, surface, texture, normal))
                 {
                     EditorUtility.SetDirty(m);
                     c.Changed++;
@@ -600,14 +602,16 @@ namespace VRCKatamari.Editor.Hub
 
         /// <summary>
         /// Writes one surface onto its material (shader, colour, smoothness, metal 0, texture
-        /// and metre tiling); true when anything changed. A surface without a texture clears it.
+        /// and metre tiling, normal map and its strength); true when anything changed. A surface
+        /// without a texture or normal map clears it.
         /// </summary>
         internal static bool ApplySurface(Material m, Shader shader, HubRoomLayout.Surface surface,
-            Texture2D texture)
+            Texture2D texture, Texture2D normal)
         {
             bool changed = false;
             if (m.shader != shader) { m.shader = shader; changed = true; }
-            if (m.color != surface.Color) { m.color = surface.Color; changed = true; }
+            // Unlit/Texture has no _Color: the picture is drawn as it is.
+            if (m.HasProperty("_Color") && m.color != surface.Color) { m.color = surface.Color; changed = true; }
             if (m.HasProperty("_Glossiness") && !Mathf.Approximately(m.GetFloat("_Glossiness"), surface.Smoothness))
             {
                 m.SetFloat("_Glossiness", surface.Smoothness);
@@ -622,6 +626,22 @@ namespace VRCKatamari.Editor.Hub
             Vector2 tiling = texture != null ? surface.Tiling : Vector2.one;
             if (m.mainTextureScale != tiling) { m.mainTextureScale = tiling; changed = true; }
             if (m.mainTextureOffset != Vector2.zero) { m.mainTextureOffset = Vector2.zero; changed = true; }
+            int queue = surface.RenderQueue != -1 ? surface.RenderQueue : m.shader.renderQueue;
+            if (m.renderQueue != queue) { m.renderQueue = surface.RenderQueue; changed = true; }
+            // The normal map shares the main texture's tiling (Standard uses _MainTex_ST for both).
+            if (m.HasProperty("_BumpMap") && m.GetTexture("_BumpMap") != normal)
+            {
+                m.SetTexture("_BumpMap", normal);
+                changed = true;
+            }
+            if (normal != null && !m.IsKeywordEnabled("_NORMALMAP")) { m.EnableKeyword("_NORMALMAP"); changed = true; }
+            if (normal == null && m.IsKeywordEnabled("_NORMALMAP")) { m.DisableKeyword("_NORMALMAP"); changed = true; }
+            float bump = normal != null ? surface.NormalScale : 1f;
+            if (m.HasProperty("_BumpScale") && !Mathf.Approximately(m.GetFloat("_BumpScale"), bump))
+            {
+                m.SetFloat("_BumpScale", bump);
+                changed = true;
+            }
             return changed;
         }
 
@@ -651,7 +671,7 @@ namespace VRCKatamari.Editor.Hub
                 unknown.Sort(StringComparer.Ordinal);
                 c.Problems.Add("the hub art model uses material(s) that are not surfaces of "
                     + HubRoomLayout.RepoRelativePath + ": " + string.Join(", ", unknown.ToArray())
-                    + " (rebuild the model with Tools/hubart/build_hub_room.py)");
+                    + " (rebuild the model with Tools/hubart/build_hub_hall.py)");
                 return;
             }
             foreach (string guid in AssetDatabase.FindAssets("t:Material", new[] { ArtMaterialFolder }))
@@ -676,7 +696,7 @@ namespace VRCKatamari.Editor.Hub
             {
                 c.Notes.Add("the hub art model " + layout.ModelPath + " is not imported yet; the"
                     + " panels still work but the room has no walls' art or board frames (run"
-                    + " Tools/hubart/build_hub_room.py, let Unity import it, then assemble again)");
+                    + " Tools/hubart/build_hub_hall.py, let Unity import it, then assemble again)");
                 if (existing != null)
                 {
                     Undo.DestroyObjectImmediate(existing.gameObject);
@@ -740,8 +760,81 @@ namespace VRCKatamari.Editor.Hub
             return existing;
         }
 
+        // The window backdrop (layout.BackdropMeshes, HubBackdrop.fbx): one scene root at the hub
+        // centre with a child per view (North, South, SouthSolo ...), each holding its layers'
+        // meshes, rebuilt on every run. Unlit pictures: no collider, no shadows, no probes, not
+        // static (the bake never sees them).
+        internal static void AssembleRoomBackdrop(HubRoomLayout layout, Transform center,
+            Dictionary<string, Material> materials, Counters c)
+        {
+            if (layout.BackdropMeshes.Count == 0) return;
+            var meshes = new Dictionary<string, Mesh>(StringComparer.Ordinal);
+            foreach (UnityEngine.Object o in AssetDatabase.LoadAllAssetsAtPath(layout.BackdropModelPath))
+            {
+                var mesh = o as Mesh;
+                if (mesh != null) meshes[mesh.name] = mesh;
+            }
+            if (meshes.Count == 0)
+            {
+                c.Problems.Add("the window backdrop model " + layout.BackdropModelPath + " is missing or not imported");
+                return;
+            }
+            Scene scene = SceneManager.GetActiveScene();
+            Transform root = FindRoot(scene, layout.BackdropRootName);
+            if (root == null)
+            {
+                var go = new GameObject(layout.BackdropRootName);
+                Undo.RegisterCreatedObjectUndo(go, "Create hub backdrop");
+                root = go.transform;
+                c.Created++;
+            }
+            for (int i = root.childCount - 1; i >= 0; i--) Undo.DestroyObjectImmediate(root.GetChild(i).gameObject);
+            root.position = center.position;
+            root.rotation = Quaternion.identity;
+            root.localScale = Vector3.one;
+            var views = new Dictionary<string, Transform>(StringComparer.Ordinal);
+            int triangles = 0;
+            foreach (HubRoomLayout.BackdropMesh spec in layout.BackdropMeshes)
+            {
+                Mesh mesh;
+                Material material;
+                if (!meshes.TryGetValue(spec.Name, out mesh))
+                {
+                    c.Problems.Add(layout.BackdropModelPath + " has no mesh " + spec.Name
+                        + " (export it again: build_hub_hall.py --backdrop-fbx)");
+                    continue;
+                }
+                if (!materials.TryGetValue(spec.Surface, out material))
+                {
+                    c.Problems.Add("backdrop " + spec.Name + ": surface '" + spec.Surface + "' has no material");
+                    continue;
+                }
+                Transform group;
+                if (!views.TryGetValue(spec.View, out group))
+                {
+                    var g = new GameObject(spec.View);
+                    Undo.RegisterCreatedObjectUndo(g, "Create hub backdrop view");
+                    g.transform.SetParent(root, false);
+                    group = views[spec.View] = g.transform;
+                }
+                var board = new GameObject(spec.Name, typeof(MeshFilter), typeof(MeshRenderer));
+                board.transform.SetParent(group, false);
+                board.GetComponent<MeshFilter>().sharedMesh = mesh;
+                MeshRenderer r = board.GetComponent<MeshRenderer>();
+                r.sharedMaterial = material;
+                r.shadowCastingMode = ShadowCastingMode.Off;
+                r.receiveShadows = false;
+                r.lightProbeUsage = LightProbeUsage.Off;
+                r.reflectionProbeUsage = ReflectionProbeUsage.Off;
+                triangles += mesh.triangles.Length / 3;
+            }
+            c.Created += layout.BackdropMeshes.Count;
+            c.Notes.Add("hub backdrop: " + layout.BackdropMeshes.Count + " meshes in " + views.Count + " views under "
+                + layout.BackdropRootName + ", " + triangles + " triangles");
+        }
+
         // Each board anchor of the model must sit at its canvas centre (hub-local), within 2 cm;
-        // this is the import-side half of build_hub_room.py's axis mapping: a wrong axis or
+        // this is the import-side half of hub_blender_parts.py's axis mapping: a wrong axis or
         // scale would leave the frames somewhere other than behind the panels.
         internal static void CheckAnchors(HubRoomLayout layout, Transform art, Counters c)
         {
@@ -777,7 +870,7 @@ namespace VRCKatamari.Editor.Hub
             if (bad > 0)
             {
                 c.Problems.Add(bad + " hub art anchor(s) disagree with " + HubRoomLayout.RepoRelativePath
-                    + " (first: " + first + "); the FBX's axes/scale are not what build_hub_room.py"
+                    + " (first: " + first + "); the FBX's axes/scale are not what build_hub_hall.py"
                     + " meant, so the board frames would not sit behind the panels. Re-export the"
                     + " model (axis_forward -Z, up Y, FBX_SCALE_UNITS) and assemble again");
             }
@@ -788,6 +881,8 @@ namespace VRCKatamari.Editor.Hub
         // small and lights only its own island (range 9 m).
         internal static void AssembleRoomLights(HubRoomLayout layout, Transform center, Counters c)
         {
+            // A hall with hall.lighting is lit by its baked lights (HubLightmapBakeMenu.AssembleRoomLighting).
+            if (layout.Lighting != null) return;
             Transform root = EnsureChild(null, RoomLightsName, c);
             root.position = center.position;
             for (int i = 0; i < layout.Lamps.Count; i++)
@@ -811,6 +906,207 @@ namespace VRCKatamari.Editor.Hub
                 light.shadows = LightShadows.None;
                 light.renderMode = LightRenderMode.Auto;
             }
+        }
+
+        // ------------------------------------------------------------ props ---
+
+        public const string RoomPropsName = "HubRoomProps";
+
+        // Every prop model of the layout's hall (HubRoomLayout.Props: furniture, the window
+        // models, the ceiling beams) as instances of Art/Hub/Props/<slug>/<slug>.fbx under one
+        // root at the hub centre, in the boards' hub-local frame and yaw rule. The root's
+        // children are rebuilt on every run, so a rerun never leaves a second copy. A missing
+        // model is a PROBLEM naming its slug; the other props are still placed.
+        internal static void AssembleRoomProps(HubRoomLayout layout, Transform center, Counters c)
+        {
+            Transform root = EnsureChild(null, RoomPropsName, c);
+            root.position = center.position;
+            root.rotation = Quaternion.identity;
+            root.localScale = Vector3.one;
+            for (int i = root.childCount - 1; i >= 0; i--)
+            {
+                Undo.DestroyObjectImmediate(root.GetChild(i).gameObject);
+            }
+
+            var missing = new SortedSet<string>(StringComparer.Ordinal);
+            var badRoots = new Dictionary<string, string>(StringComparer.Ordinal);
+            var models = new Dictionary<string, GameObject>(StringComparer.Ordinal);
+            int placed = 0;
+            for (int i = 0; i < layout.Props.Count; i++)
+            {
+                HubRoomLayout.PropPlacement p = layout.Props[i];
+                GameObject model;
+                if (!models.TryGetValue(p.Slug, out model))
+                {
+                    model = AssetDatabase.LoadAssetAtPath<GameObject>(HubRoomLayout.PropModelPath(p.Slug));
+                    models[p.Slug] = model;
+                }
+                if (model == null)
+                {
+                    missing.Add(p.Slug);
+                    continue;
+                }
+                var go = (GameObject)PrefabUtility.InstantiatePrefab(model, root.gameObject.scene);
+                go.name = p.Kind + "_" + i.ToString("00") + "_" + p.Slug;
+                Undo.RegisterCreatedObjectUndo(go, "Place hub prop");
+                Transform t = go.transform;
+                // The placement overwrites the model root's rotation and scale, so a model whose
+                // importer gave its root a rotation or scale of its own (an FBX exported Z-up,
+                // or in centimetres) would be placed wrong without a word: report it first.
+                string rootProblem = PropRootProblem(t.localRotation, t.localScale);
+                if (rootProblem != null && !badRoots.ContainsKey(p.Slug)) badRoots[p.Slug] = rootProblem;
+                t.SetParent(root, false);
+                t.localPosition = p.Position;
+                t.localRotation = p.Rotation;
+                t.localScale = Vector3.Scale(p.Scale, FitScale(p, ModelSize(go)));
+                foreach (Collider col in go.GetComponentsInChildren<Collider>(true))
+                {
+                    Undo.DestroyObjectImmediate(col);
+                }
+                foreach (MeshRenderer r in go.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    r.shadowCastingMode = ShadowCastingMode.On;
+                    r.receiveShadows = true;
+                    GameObjectUtility.SetStaticEditorFlags(r.gameObject,
+                        StaticEditorFlags.BatchingStatic | StaticEditorFlags.OccludeeStatic);
+                }
+                placed++;
+            }
+            c.Created += placed;
+            c.Notes.Add("hub props: " + placed + " of " + layout.Props.Count + " placed from "
+                + HubRoomLayout.PropsFolder);
+            foreach (KeyValuePair<string, string> bad in badRoots)
+            {
+                c.Problems.Add("hub prop '" + bad.Key + "': the imported model's root " + bad.Value
+                    + "; the layout's rotation/scale replace it, so the prop is placed wrong. Re-export "
+                    + HubRoomLayout.PropModelPath(bad.Key) + " with Tools/hubart/convert_props.py"
+                    + " (forward -Z, up Y, baked space transform, FBX_SCALE_UNITS)");
+            }
+            if (missing.Count > 0)
+            {
+                c.Problems.Add("hub prop model(s) missing under " + HubRoomLayout.PropsFolder + ": "
+                    + string.Join(", ", new List<string>(missing).ToArray())
+                    + " (convert them with Tools/hubart/convert_props.py; the other props are placed)");
+            }
+        }
+
+        /// <summary>Tolerance of <see cref="PropRootProblem"/>: degrees of rotation, fraction of scale.</summary>
+        internal const float PropRootAngleToleranceDeg = 0.5f;
+        internal const float PropRootScaleTolerance = 0.001f;
+
+        /// <summary>
+        /// Null when an imported prop model's root has no rotation and unit scale (within the
+        /// tolerances above), else what it has ("rotation (x, y, z) deg", "scale (x, y, z)").
+        /// Pure: takes the values, not the transform, so it is testable without the engine.
+        /// </summary>
+        internal static string PropRootProblem(Quaternion rotation, Vector3 scale)
+        {
+            string problem = null;
+            // Angle from identity: 2 acos |w| of the normalised quaternion (plain float maths, no
+            // engine call, so the check runs in the local test run too).
+            float norm = (float)Math.Sqrt(rotation.x * rotation.x + rotation.y * rotation.y
+                + rotation.z * rotation.z + rotation.w * rotation.w);
+            float w = norm > 1e-6f ? Math.Abs(rotation.w) / norm : 1f;
+            float angle = 2f * (float)Math.Acos(Math.Min(1f, w)) * (180f / (float)Math.PI);
+            if (angle > PropRootAngleToleranceDeg)
+            {
+                problem = "has a rotation of " + angle.ToString("F1") + " deg (quaternion "
+                    + rotation.x.ToString("F3") + ", " + rotation.y.ToString("F3") + ", "
+                    + rotation.z.ToString("F3") + ", " + rotation.w.ToString("F3") + ")";
+            }
+            if (Math.Abs(scale.x - 1f) > PropRootScaleTolerance || Math.Abs(scale.y - 1f) > PropRootScaleTolerance
+                || Math.Abs(scale.z - 1f) > PropRootScaleTolerance)
+            {
+                string s = "a scale of (" + scale.x.ToString("0.###") + ", " + scale.y.ToString("0.###") + ", "
+                    + scale.z.ToString("0.###") + ")";
+                problem = problem == null ? "has " + s : problem + " and " + s;
+            }
+            return problem;
+        }
+
+        // The model's own size (metres, its local axes) from its meshes, before any scale.
+        private static Vector3 ModelSize(GameObject instance)
+        {
+            bool any = false;
+            var bounds = new Bounds();
+            Matrix4x4 toRoot = instance.transform.worldToLocalMatrix;
+            foreach (MeshFilter f in instance.GetComponentsInChildren<MeshFilter>(true))
+            {
+                if (f.sharedMesh == null) continue;
+                Bounds b = f.sharedMesh.bounds;
+                Matrix4x4 m = toRoot * f.transform.localToWorldMatrix;
+                for (int k = 0; k < 8; k++)
+                {
+                    Vector3 corner = b.center + Vector3.Scale(b.extents,
+                        new Vector3((k & 1) == 0 ? -1f : 1f, (k & 2) == 0 ? -1f : 1f, (k & 4) == 0 ? -1f : 1f));
+                    Vector3 q = m.MultiplyPoint3x4(corner);
+                    if (!any) { bounds = new Bounds(q, Vector3.zero); any = true; }
+                    else bounds.Encapsulate(q);
+                }
+            }
+            return any ? bounds.size : Vector3.one;
+        }
+
+        /// <summary>
+        /// Extra scale that fits a placement to the hall: a window uniformly to its opening's
+        /// width, a beam along z to the span; 1 for a plain prop. Same rule as build_hub_hall.py.
+        /// </summary>
+        internal static Vector3 FitScale(HubRoomLayout.PropPlacement p, Vector3 modelSize)
+        {
+            if (p.Kind == HubRoomLayout.PropKind.Window && p.FitWidth > 0f && modelSize.x > 1e-4f)
+                return Vector3.one * (p.FitWidth / modelSize.x);
+            if (p.Kind == HubRoomLayout.PropKind.Beam && p.FitLength > 0f && modelSize.z > 1e-4f)
+                return new Vector3(1f, 1f, p.FitLength / modelSize.z);
+            return Vector3.one;
+        }
+
+        // ------------------------------------------------------------ player collision ---
+
+        public const string RoomCollidersName = "HubRoomColliders";
+
+        // The player's walls and furniture blocks (HubRoomLayout.ColliderBoxes) as static
+        // BoxColliders under one root at the hub centre, rebuilt on every run like the props.
+        // The ball does not read these (its arena is LevelContent/hub's planes); the room model
+        // and the props carry no colliders of their own.
+        internal static void AssembleRoomColliders(HubRoomLayout layout, Transform center, Counters c)
+        {
+            Transform root = EnsureChild(null, RoomCollidersName, c);
+            root.position = center.position;
+            root.rotation = Quaternion.identity;
+            root.localScale = Vector3.one;
+            for (int i = root.childCount - 1; i >= 0; i--)
+            {
+                Undo.DestroyObjectImmediate(root.GetChild(i).gameObject);
+            }
+
+            var errors = new List<string>();
+            Dictionary<string, Vector3> sizes = LoadPropSizes(errors);
+            List<HubRoomLayout.ColliderBox> boxes = layout.ColliderBoxes(sizes, errors);
+            for (int i = 0; i < errors.Count; i++) c.Problems.Add(errors[i]);
+            for (int i = 0; i < boxes.Count; i++)
+            {
+                var go = new GameObject("Box_" + i.ToString("00") + "_" + boxes[i].Label.Replace(' ', '_'));
+                Undo.RegisterCreatedObjectUndo(go, "Hub collider");
+                go.transform.SetParent(root, false);
+                go.transform.localPosition = boxes[i].Center;
+                BoxCollider box = go.AddComponent<BoxCollider>();
+                box.size = boxes[i].Size;
+                GameObjectUtility.SetStaticEditorFlags(go, StaticEditorFlags.BatchingStatic);
+            }
+            c.Created += boxes.Count;
+            c.Notes.Add("hub colliders: " + boxes.Count + " boxes (walls, partitions, rails, furniture)");
+        }
+
+        private static Dictionary<string, Vector3> LoadPropSizes(List<string> errors)
+        {
+            string root = LevelPaths.RepoRoot();
+            string path = string.IsNullOrEmpty(root) ? null : Path.Combine(root, HubPropMaterials.RepoRelativePath);
+            if (path == null || !File.Exists(path))
+            {
+                errors.Add(HubPropMaterials.RepoRelativePath + " was not found; furniture gets no collider");
+                return new Dictionary<string, Vector3>();
+            }
+            return HubRoomLayout.ParsePropSizes(File.ReadAllText(path), errors);
         }
 
         // ------------------------------------------------------------ event system ---
@@ -955,20 +1251,9 @@ namespace VRCKatamari.Editor.Hub
             VerifyTable(settings, new[] { "vrInput", "listeners" }, c);
             VerifyTable(records, new[] { "controller", "levelIds", "levelRecordModes", "levelPickupHosts", "listeners" }, c);
             VerifyTable(display, new[] { "settings", "records", "levelNames", "levelGoalTypes", "levelCountKinds",
-                "levelNameTexts", "levelRecordTexts", "settingLabelTexts", "settingValueTexts",
-                "howToText", "controlsVrText", "controlsDesktopText" }, c);
-            HubSettingButton[] arrows = UnityEngine.Object.FindObjectsOfType<HubSettingButton>(true);
-            if (arrows.Length != HubSettingsMath.Count * 2)
-            {
-                c.Problems.Add("expected " + (HubSettingsMath.Count * 2) + " setting arrows, found "
-                    + arrows.Length);
-            }
-            for (int i = 0; i < arrows.Length; i++)
-            {
-                VerifyTable(arrows[i], new[] { "settings", "settingId", "delta" }, c);
-                string problem = PanelButtonProblem(arrows[i]);
-                if (problem != null) c.Problems.Add(arrows[i].name + ": " + problem);
-            }
+                "levelNameTexts", "levelRecordTexts" }, c);
+            VerifySouthPanel(c);
+            HubLightmapBakeMenu.VerifyRoomLighting(c);
             HubStartButton[] cards = UnityEngine.Object.FindObjectsOfType<HubStartButton>(false);
             for (int i = 0; i < cards.Length; i++)
             {

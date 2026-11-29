@@ -130,7 +130,9 @@ namespace VRCKatamari.Diagnostics
             string contact = Timing("附着形状", BallPerformanceMath.AttachmentShape) + " "
                 + Timing("场地近窗", BallPerformanceMath.ArenaNearObb) + " "
                 + Timing("地形格", BallPerformanceMath.TerrainGrid) + " "
-                + Timing("地形支撑", BallPerformanceMath.TerrainSupport);
+                + Timing("地形支撑", BallPerformanceMath.TerrainSupport) + " "
+                + Timing("求解器", BallPerformanceMath.ContactSolve) + " "
+                + Timing("针形收尾", BallPerformanceMath.NeedlePass);
             string pickup = Timing("附着事件", BallPerformanceMath.AttachmentEvents) + " "
                 + Timing("道具障碍", BallPerformanceMath.PickupObstacles) + " "
                 + Timing("近邻扫描", BallPerformanceMath.PickupScan) + " "
@@ -146,7 +148,11 @@ namespace VRCKatamari.Diagnostics
             string terrainCounts = Count("支撑遍历三角", BallPerformanceMath.TerrainSupportVisited) + " "
                 + Count("支撑精测三角", BallPerformanceMath.TerrainSupportFullTests) + " "
                 + Count("求解输入候选", BallPerformanceMath.TerrainSolveCandidates) + " "
-                + Count("求解退回全扫", BallPerformanceMath.TerrainSolveFullScan);
+                + Count("求解退回全扫", BallPerformanceMath.TerrainSolveFullScan) + " "
+                + Count("支撑复用", BallPerformanceMath.TerrainSupportReused) + " "
+                + Count("近窗OBB", BallPerformanceMath.NearObbCount) + " "
+                + Count("求解子步", BallPerformanceMath.SolveSubsteps) + " "
+                + Count("针形数", BallPerformanceMath.NeedleCount);
             Debug.Log("[BallPerf] " + window + " | ms(均/峰(n)@帧均) " + totals + " | " + motor
                 + " | " + contact + " | " + pickup + " | 数值(末/均/峰) " + ballCounts
                 + " | " + candidateCounts + " | " + terrainCounts);

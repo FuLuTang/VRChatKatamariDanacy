@@ -428,6 +428,76 @@ namespace VRCKatamari.BallContact
             ref int trianglesTested, ref int fullEvals,
             out Vector3 normal, out float height, out int surfaceId)
         {
+            return SelectSupportCore(false, center, ballBottomY, stepLimitM, localDirections,
+                localToWorld, ringRadius, vertices, indices, triangleCount, chunkMin, chunkMax,
+                chunkStarts, chunkTriangleCounts, chunkZoneIds, chunkCount, candidates,
+                candidateCount, triangleMinX, triangleMaxX, triangleMinZ, triangleMaxZ,
+                triangleSurfaceId, ref trianglesTested, ref fullEvals, out normal, out height,
+                out surfaceId);
+        }
+
+        /// <summary>
+        /// Only the yes/no of <see cref="TrySelectSupport"/>: is there ANY support under the
+        /// ball's footprint inside the step band. The return value is exactly
+        /// <c>TrySelectSupport(...)</c>'s; the normal, height and surface id are not computed.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Why it is cheaper and still identical: the answer is an OR over the probes (a probe
+        /// supports, or it does not), so the walk can stop at the first probe that does. The
+        /// ball's own XZ is probed FIRST, because on a floor it is the probe that answers
+        /// at once; the ring is only walked when the centre misses (a seam, a ledge edge, a
+        /// pit). The full query walks all 17 probes whatever the answer, which is what made
+        /// the support the largest item of the contact step on the dense Cancer mesh. The
+        /// motor only reads the boolean (the arena ground plane is dropped as a contact
+        /// source where the mesh answers); the one caller that needs the surface still calls
+        /// <see cref="TrySelectSupport"/>.
+        /// </para>
+        /// <para>
+        /// <paramref name="trianglesTested"/>/<paramref name="fullEvals"/> count only the probes
+        /// actually walked, so after an early exit they read lower than the full query's.
+        /// </para>
+        /// </remarks>
+        public static bool TryHasSupport(
+            Vector3 center, float ballBottomY, float stepLimitM,
+            Vector3[] localDirections, Quaternion localToWorld, float ringRadius,
+            Vector3[] vertices, int[] indices, int triangleCount,
+            Vector3[] chunkMin, Vector3[] chunkMax,
+            int[] chunkStarts, int[] chunkTriangleCounts, int[] chunkZoneIds, int chunkCount,
+            int[] candidates, int candidateCount,
+            float[] triangleMinX, float[] triangleMaxX, float[] triangleMinZ,
+            float[] triangleMaxZ, int[] triangleSurfaceId,
+            ref int trianglesTested, ref int fullEvals)
+        {
+            Vector3 discardedNormal;
+            float discardedHeight;
+            int discardedSurfaceId;
+            return SelectSupportCore(true, center, ballBottomY, stepLimitM, localDirections,
+                localToWorld, ringRadius, vertices, indices, triangleCount, chunkMin, chunkMax,
+                chunkStarts, chunkTriangleCounts, chunkZoneIds, chunkCount, candidates,
+                candidateCount, triangleMinX, triangleMaxX, triangleMinZ, triangleMaxZ,
+                triangleSurfaceId, ref trianglesTested, ref fullEvals, out discardedNormal,
+                out discardedHeight, out discardedSurfaceId);
+        }
+
+        /// <summary>
+        /// The one body of the T0 support query. <paramref name="anyOnly"/> false selects the
+        /// highest support over every probe; true returns at the first probe that supports
+        /// (centre probe first) and leaves the outs unspecified.
+        /// </summary>
+        private static bool SelectSupportCore(
+            bool anyOnly,
+            Vector3 center, float ballBottomY, float stepLimitM,
+            Vector3[] localDirections, Quaternion localToWorld, float ringRadius,
+            Vector3[] vertices, int[] indices, int triangleCount,
+            Vector3[] chunkMin, Vector3[] chunkMax,
+            int[] chunkStarts, int[] chunkTriangleCounts, int[] chunkZoneIds, int chunkCount,
+            int[] candidates, int candidateCount,
+            float[] triangleMinX, float[] triangleMaxX, float[] triangleMinZ,
+            float[] triangleMaxZ, int[] triangleSurfaceId,
+            ref int trianglesTested, ref int fullEvals,
+            out Vector3 normal, out float height, out int surfaceId)
+        {
             normal = Vector3.zero;
             height = 0f;
             surfaceId = -1;
@@ -444,8 +514,12 @@ namespace VRCKatamari.BallContact
             int probeCount = directionCount + 1;
             bool found = false;
             float bestHeight = -float.MaxValue;
-            for (int i = 0; i < probeCount; i++)
+            for (int n = 0; n < probeCount; n++)
             {
+                // The full query visits the ring in order and the centre last; the yes/no
+                // query visits the centre first. The OR over probes does not depend on order.
+                int i = n;
+                if (anyOnly) i = n == 0 ? directionCount : n - 1;
                 Vector3 probe = center;
                 if (i < directionCount)
                 {
@@ -484,6 +558,7 @@ namespace VRCKatamari.BallContact
                 if (!KatamariMath.IsFiniteFloat(centreHeight)) continue;
                 if (!SupportSurfaceMath.IsStepWithinLimit(centreHeight, ballBottomY,
                     stepLimitM)) continue;
+                if (anyOnly) return true;
                 if (found && centreHeight <= bestHeight) continue;
                 found = true;
                 bestHeight = centreHeight;

@@ -186,10 +186,25 @@ namespace VRCKatamari.Tests
             Assert.That(candidates, Is.GreaterThan(0));
             Assert.That(candidates, Is.LessThan(512 / 4),
                 "one 1 m cell of a 16 x 16 grid holds far fewer than the whole mesh");
-            Assert.AreEqual(17 * candidates, tested,
-                "17 probes walk exactly the candidate list; the full scan would walk 17 x 512");
+            Assert.AreEqual(candidates, tested,
+                "on a floor the ball's own XZ probe supports at once, so one probe walks the " +
+                "candidate list and the other 16 are never run");
             Assert.That(tested, Is.LessThan(17 * 512 / 2),
                 "the grid at least halves the per-step triangle iterations on this fixture");
+        }
+
+        [Test]
+        public void WithTheShortcutsOffAllSeventeenProbesWalkTheCandidateList()
+        {
+            // The original full query is what the switch restores: every probe walks the list.
+            Invoke("SetContactReuseEnabled", false);
+            RegisterFlatMesh(0f, 16);
+            Step(1);
+            int candidates = (int)Invoke("GetTerrainCandidates");
+            int tested = (int)Invoke("GetTerrainTrianglesTested");
+            Assert.That(candidates, Is.GreaterThan(0));
+            Assert.AreEqual(17 * candidates, tested,
+                "17 probes walk exactly the candidate list; the full scan would walk 17 x 512");
         }
 
         /// <summary>A flat nx x nz mesh of 10 m quads from the origin, in one chunk.</summary>

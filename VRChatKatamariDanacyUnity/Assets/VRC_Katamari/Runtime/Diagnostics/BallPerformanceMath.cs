@@ -33,7 +33,14 @@ namespace VRCKatamari.Diagnostics
         public const int TerrainSolveFullScan = 27;
         public const int Attached = 28;
         public const int MeasuredFrame = 29;
-        public const int SlotCount = 30;
+        // 接触内部的细分：求解器本身、针形收尾，以及决定它们成本的计数。
+        public const int ContactSolve = 30;
+        public const int NeedlePass = 31;
+        public const int NearObbCount = 32;
+        public const int SolveSubsteps = 33;
+        public const int NeedleCount = 34;
+        public const int TerrainSupportReused = 35;
+        public const int SlotCount = 36;
 
         public static long Timestamp()
         {

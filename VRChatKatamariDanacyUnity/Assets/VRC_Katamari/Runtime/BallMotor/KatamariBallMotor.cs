@@ -510,6 +510,22 @@ namespace VRCKatamari.BallMotor
         private float lastTerrainSupportMicros;
         private int terrainTrianglesTested;
         private int terrainFullEvals;
+        // ---- Contact-step work that is skipped when its answer cannot have changed ----
+        // One switch for the exact shortcuts (the support yes/no query and the support memo).
+        // Not serialized: it exists so a test or a Unity operator can run the SAME step with
+        // the shortcuts off and compare, which is the proof that they change no result.
+        private bool contactReuseEnabled = true;
+        // Bumped whenever the terrain arrays are rewritten, so a memo from the old mesh dies.
+        private int terrainRevision;
+        // The support yes/no is a pure function of the ball pose, the step band and the
+        // (static) mesh. Key = centre xyz, collision radius, step limit, roll rotation xyzw.
+        private const int SupportMemoKeyLength = 9;
+        private float[] supportMemoKey;
+        private bool supportMemoValid;
+        private int supportMemoRevision;
+        private bool supportMemoAnswer;
+        private bool lastSupportReused;
+        private int supportReuseCount;
         // Steps the last Update ran. A frame's terrain cost is lastTerrainQueryMicros times
         // this, and Update zeroes both when it runs no step at all.
         private int stepsThisFrame;
@@ -1685,6 +1701,8 @@ namespace VRCKatamari.BallMotor
             contactNeedleShapes = new int[MaxNeedleContacts];
             needleCompactCount = 0;
             needleContactCount = 0;
+            supportMemoKey = new float[SupportMemoKeyLength];
+            supportMemoValid = false;
             contactPreviousCenterWorld = ballCenterWorld;
             contactPreviousRotation = Quaternion.identity;
             contactHasPreviousFrame = false;
@@ -1870,27 +1888,39 @@ namespace VRCKatamari.BallMotor
             // ball's footprint for THIS step, the plane is not a source; where it does not
             // (a seam, the edge of the mesh, a level without terrain) it is the fallback.
             bool meshAnswersHere = false;
+            lastSupportReused = false;
             if (terrainContacts)
             {
                 float supportLimit;
                 if (!SupportSurfaceMath.TryStepHeightLimit(semanticDiameterWorldM,
                     stepHeightOverBallDiameter, out supportLimit)) supportLimit = 0f;
-                long supportGridStart = profile ? BallPerformanceMath.Timestamp() : 0L;
-                terrainSupportCandidateCount = CollectTerrainCandidates(ballCenterWorld,
-                    collisionRadiusWorldM);
-                if (profile) BallPerformanceMath.Split(performanceDiagnostics, BallPerformanceMath.TerrainGrid, supportGridStart);
-                int supportCandidates = terrainSupportCandidateCount;
-                int terrainSupportId;
-                Vector3 terrainSupportNormal;
-                float terrainSupportHeight;
-                meshAnswersHere = TryQueryTerrainSupport(ballCenterWorld,
-                    ballCenterWorld.y - collisionRadiusWorldM, supportLimit, supportCandidates,
-                    out terrainSupportId, out terrainSupportNormal, out terrainSupportHeight);
+                // The support answer is a pure function of the ball pose, the step band and
+                // the static mesh, so a step posed exactly like the last one reuses it (a
+                // ball at rest). The candidate list this skips is overwritten by the contact
+                // collection below either way.
+                lastSupportReused = contactReuseEnabled && SupportMemoMatches(supportLimit);
+                if (lastSupportReused)
+                {
+                    meshAnswersHere = supportMemoAnswer;
+                    supportReuseCount = supportReuseCount + 1;
+                }
+                else
+                {
+                    long supportGridStart = profile ? BallPerformanceMath.Timestamp() : 0L;
+                    terrainSupportCandidateCount = CollectTerrainCandidates(ballCenterWorld,
+                        collisionRadiusWorldM);
+                    if (profile) BallPerformanceMath.Split(performanceDiagnostics, BallPerformanceMath.TerrainGrid, supportGridStart);
+                    meshAnswersHere = TryQueryTerrainSupport(ballCenterWorld,
+                        ballCenterWorld.y - collisionRadiusWorldM, supportLimit,
+                        terrainSupportCandidateCount);
+                    if (contactReuseEnabled) SupportMemoStore(supportLimit, meshAnswersHere);
+                }
                 if (profile)
                 {
                     performanceDiagnostics._Sample(BallPerformanceMath.TerrainSupport, lastTerrainSupportMicros * 0.001f);
                     performanceDiagnostics._Sample(BallPerformanceMath.TerrainSupportVisited, terrainTrianglesTested);
                     performanceDiagnostics._Sample(BallPerformanceMath.TerrainSupportFullTests, terrainFullEvals);
+                    performanceDiagnostics._Sample(BallPerformanceMath.TerrainSupportReused, lastSupportReused ? 1f : 0f);
                 }
             }
             // THE TERRAIN CONTACT LIST, collected NOW: the ball's footprint plus half of this
@@ -1923,6 +1953,7 @@ namespace VRCKatamari.BallMotor
                     performanceDiagnostics._Sample(BallPerformanceMath.TerrainSolveFullScan, terrainContactCandidates < 0 ? 1f : 0f);
                 }
             }
+            long solveStart = profile ? BallPerformanceMath.Timestamp() : 0L;
             bool solved = ContactSolveMath.TryStep(!meshAnswersHere, groundPlaneNormal, groundPlaneOffset,
                 planeNormalBuffer, planeOffsetBuffer, planeCount, nearObbCenter, nearObbAxisX,
                 nearObbAxisY, nearObbAxisZ, nearObbHalfExtents, nearObbSurfaceId, nearObbRole,
@@ -1957,6 +1988,13 @@ namespace VRCKatamari.BallMotor
                 terrainContacts ? terrainChunkZoneIds : null,
                 terrainContacts ? terrainChunkCount : 0,
                 CurrentSpeedScale(), rampRestSeconds, rampRestSpeedMps * CurrentSpeedScale());
+            if (profile)
+            {
+                BallPerformanceMath.Split(performanceDiagnostics, BallPerformanceMath.ContactSolve, solveStart);
+                performanceDiagnostics._Sample(BallPerformanceMath.NearObbCount, nearObbCount);
+                performanceDiagnostics._Sample(BallPerformanceMath.SolveSubsteps, substepCount);
+                performanceDiagnostics._Sample(BallPerformanceMath.NeedleCount, needleCompactCount);
+            }
             if (!solved)
             {
                 // Fail closed (design §2.8): keep the previous position, drop the velocity
@@ -2013,8 +2051,10 @@ namespace VRCKatamari.BallMotor
 
             // Needle tips are swept segments, not points (design §4A.3): they push the
             // whole ball out and merge into the contact log as their own records.
+            long needleStart = profile ? BallPerformanceMath.Timestamp() : 0L;
             ResolveNeedleContacts(ref center, radius, v2CoreContactCount);
             ApplyNeedleVelocityResponse(v2CoreContactCount);
+            if (profile) BallPerformanceMath.Split(performanceDiagnostics, BallPerformanceMath.NeedlePass, needleStart);
             if (DashMath.IsDashing(dashState))
             {
                 // 不做第二次查询：只看求解器本步的接触记录和实际水平速度变化。
@@ -3222,24 +3262,108 @@ namespace VRCKatamari.BallMotor
         /// (one implementation, and EditMode-testable with real triangles); this method only
         /// binds the motor's arrays and accounts the query time. A false return means the
         /// mesh has nothing under this footprint inside the band, and the selection falls
-        /// back to the arena ground plane.
+        /// back to the arena ground plane. Only that yes/no is read; with
+        /// <c>contactReuseEnabled</c> it is answered by <see cref="TerrainMeshMath.TryHasSupport"/>,
+        /// which stops at the first supporting probe.
         /// </remarks>
         private bool TryQueryTerrainSupport(Vector3 center, float ballBottom, float stepLimit,
-            int candidateCount, out int surfaceId, out Vector3 normal, out float height)
+            int candidateCount)
         {
             double start = WallClockSeconds();
-            bool found = TerrainMeshMath.TrySelectSupport(center, ballBottom, stepLimit,
-                proxyDirections, visualRollRotation, collisionRadiusWorldM * 0.9f,
-                terrainVertices, terrainIndices, terrainTriangleCount, terrainChunkMin,
-                terrainChunkMax, terrainChunkStarts, terrainChunkTriangleCounts,
-                terrainChunkZoneIds, terrainChunkCount, terrainCandidates, candidateCount,
-                terrainTriangleMinX, terrainTriangleMaxX, terrainTriangleMinZ,
-                terrainTriangleMaxZ, terrainTriangleSurfaceId, ref terrainTrianglesTested,
-                ref terrainFullEvals, out normal, out height, out surfaceId);
+            bool found;
+            if (contactReuseEnabled)
+            {
+                // The motor only reads the yes/no (TerrainMeshMath.TryHasSupport returns the
+                // same boolean as the full query, and stops at the first probe that supports).
+                found = TerrainMeshMath.TryHasSupport(center, ballBottom, stepLimit,
+                    proxyDirections, visualRollRotation, collisionRadiusWorldM * 0.9f,
+                    terrainVertices, terrainIndices, terrainTriangleCount, terrainChunkMin,
+                    terrainChunkMax, terrainChunkStarts, terrainChunkTriangleCounts,
+                    terrainChunkZoneIds, terrainChunkCount, terrainCandidates, candidateCount,
+                    terrainTriangleMinX, terrainTriangleMaxX, terrainTriangleMinZ,
+                    terrainTriangleMaxZ, terrainTriangleSurfaceId, ref terrainTrianglesTested,
+                    ref terrainFullEvals);
+            }
+            else
+            {
+                Vector3 normal;
+                float height;
+                int surfaceId;
+                found = TerrainMeshMath.TrySelectSupport(center, ballBottom, stepLimit,
+                    proxyDirections, visualRollRotation, collisionRadiusWorldM * 0.9f,
+                    terrainVertices, terrainIndices, terrainTriangleCount, terrainChunkMin,
+                    terrainChunkMax, terrainChunkStarts, terrainChunkTriangleCounts,
+                    terrainChunkZoneIds, terrainChunkCount, terrainCandidates, candidateCount,
+                    terrainTriangleMinX, terrainTriangleMaxX, terrainTriangleMinZ,
+                    terrainTriangleMaxZ, terrainTriangleSurfaceId, ref terrainTrianglesTested,
+                    ref terrainFullEvals, out normal, out height, out surfaceId);
+            }
             float micros = ElapsedMicros(start);
             lastTerrainSupportMicros = lastTerrainSupportMicros + micros;
             lastTerrainQueryMicros = lastTerrainQueryMicros + micros;
             return found;
+        }
+
+        /// <summary>
+        /// True when this step's support query would read exactly the inputs of the last one
+        /// it answered: same centre, collision radius, step limit and roll rotation (all
+        /// compared by value, a NaN never matches) over the same terrain revision.
+        /// </summary>
+        private bool SupportMemoMatches(float supportLimit)
+        {
+            if (!supportMemoValid || supportMemoKey == null) return false;
+            if (supportMemoRevision != terrainRevision) return false;
+            float[] key = supportMemoKey;
+            if (key[0] != ballCenterWorld.x || key[1] != ballCenterWorld.y ||
+                key[2] != ballCenterWorld.z) return false;
+            if (key[3] != collisionRadiusWorldM || key[4] != supportLimit) return false;
+            if (key[5] != visualRollRotation.x || key[6] != visualRollRotation.y ||
+                key[7] != visualRollRotation.z || key[8] != visualRollRotation.w) return false;
+            return true;
+        }
+
+        private void SupportMemoStore(float supportLimit, bool answer)
+        {
+            if (supportMemoKey == null) return;
+            supportMemoKey[0] = ballCenterWorld.x;
+            supportMemoKey[1] = ballCenterWorld.y;
+            supportMemoKey[2] = ballCenterWorld.z;
+            supportMemoKey[3] = collisionRadiusWorldM;
+            supportMemoKey[4] = supportLimit;
+            supportMemoKey[5] = visualRollRotation.x;
+            supportMemoKey[6] = visualRollRotation.y;
+            supportMemoKey[7] = visualRollRotation.z;
+            supportMemoKey[8] = visualRollRotation.w;
+            supportMemoRevision = terrainRevision;
+            supportMemoAnswer = answer;
+            supportMemoValid = true;
+        }
+
+        /// <summary>
+        /// Turns the exact contact shortcuts (support yes/no query and support memo) on or
+        /// off. Off runs the original full queries, so a test or an A/B run can compare.
+        /// </summary>
+        public void SetContactReuseEnabled(bool enabled)
+        {
+            contactReuseEnabled = enabled;
+            supportMemoValid = false;
+        }
+
+        public bool IsContactReuseEnabled()
+        {
+            return contactReuseEnabled;
+        }
+
+        /// <summary>Support queries answered from the memo since Start (monotonic).</summary>
+        public int GetSupportReuseCount()
+        {
+            return supportReuseCount;
+        }
+
+        /// <summary>True when the last step's support answer came from the memo.</summary>
+        public bool WasSupportReusedLastStep()
+        {
+            return lastSupportReused;
         }
 
         /// <summary>
@@ -4264,6 +4388,7 @@ namespace VRCKatamari.BallMotor
         {
             EnsureTerrainMeshBuffers();
             terrainMeshReady = false;
+            terrainRevision = terrainRevision + 1;
             int triangles;
             int chunks;
             if (!TerrainMeshMath.TryBuildMesh(vertices, vertexCount, indices, indexCount,
@@ -4409,6 +4534,7 @@ namespace VRCKatamari.BallMotor
         /// <summary>Drops the terrain mesh; the plane/box/ramp support world stays.</summary>
         public void ClearTerrainMesh()
         {
+            terrainRevision = terrainRevision + 1;
             terrainVertexCount = 0;
             terrainTriangleCount = 0;
             terrainChunkCount = 0;
@@ -4609,6 +4735,7 @@ namespace VRCKatamari.BallMotor
             terrainCandidates = new int[TerrainMeshMath.MaxTriangles];
             terrainCandidateMark = new bool[TerrainMeshMath.MaxTriangles];
             terrainOversizedTriangles = new int[TerrainGridMath.MaxOversizedTriangles];
+            terrainRevision = terrainRevision + 1;
             terrainVertexCount = 0;
             terrainTriangleCount = 0;
             terrainChunkCount = 0;

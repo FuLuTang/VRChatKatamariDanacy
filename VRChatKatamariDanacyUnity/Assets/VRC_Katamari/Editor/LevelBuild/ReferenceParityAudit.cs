@@ -30,6 +30,7 @@ namespace VRCKatamari.Editor.LevelBuild
                     return;
                 }
                 PlacementV2Document doc = read.Document;
+                VersusPlacementOverlay.Apply(doc);
                 string rootPath = PlacementImporter.ManagedRootName + "/" + doc.Meta.Id;
                 Transform root = shell == null ? null : shell.Find(rootPath);
                 if (root == null)

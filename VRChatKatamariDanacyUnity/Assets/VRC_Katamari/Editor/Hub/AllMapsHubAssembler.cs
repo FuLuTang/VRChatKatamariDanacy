@@ -22,6 +22,7 @@ using VRCKatamari.Pickup;
 using VRCKatamari.Riding;
 using VRCKatamari.Story;
 using VRCKatamari.Story.Hub;
+using VRCKatamari.Versus;
 using Object = UnityEngine.Object;
 
 namespace VRCKatamari.Editor.Hub
@@ -266,6 +267,20 @@ namespace VRCKatamari.Editor.Hub
             AssembleAbsorbFeedback(output, levelSwitch, data, hc, lines, problems);
             if (problems.Count > 0) return Finish(lines, problems, hc, output);
 
+            // ---- the versus round: join zone, arbiter, status board (VersusAssembler) ----
+            var versusSources = new List<VersusAssembler.MapSource>();
+            for (int i = 0; i < data.Count; i++)
+            {
+                var source = new VersusAssembler.MapSource();
+                source.LevelId = data[i].Entry.id;
+                source.HubIndex = data[i].Index;
+                source.Shell = data[i].Shell;
+                source.IsVersus = data[i].Entry.IsVersus;
+                versusSources.Add(source);
+            }
+            VersusAssembler.Assemble(output, versusSources, hc, lines);
+            if (problems.Count > 0 || hc.Problems.Count > 0) return Finish(lines, problems, hc, output);
+
             // ---- GPU instancing on the repeated prop materials ----
             // After every island is in the scene (so the props are visible to the pass) and
             // before the occlusion marks, which only read a material's shader and render
@@ -286,6 +301,7 @@ namespace VRCKatamari.Editor.Hub
             var diagLines = new List<string>();
             HubAssembler.CopyAllToUdon(hc);
             VerifyAllTables(outcome, levelSwitch, data, hc, diagLines);
+            VersusAssembler.Verify(hc);
             VerifyGlobalBallCap(IslandImport.FirstIn<KatamariBallMotor>(output), hc, diagLines);
             ReportLocalWiring(output, hc, diagLines);
 
@@ -814,6 +830,19 @@ namespace VRCKatamari.Editor.Hub
             return stored == null ? 0L : stored.longValue;
         }
 
+        // The marker of one original spawn slot under an island, or null when the import has not made it.
+        internal static Transform FindVersusSpawn(Transform shell, int slot)
+        {
+            string name = VersusSpawnMath.SpawnMarkerName(slot);
+            if (shell == null || name == null) return null;
+            Transform[] all = shell.GetComponentsInChildren<Transform>(true);
+            for (int i = 0; i < all.Length; i++)
+            {
+                if (string.Equals(all[i].name, name, StringComparison.Ordinal)) return all[i];
+            }
+            return null;
+        }
+
         private static void ResolveLevel(LevelData d, Scene output, float ratio, long baseVolume,
             HubAssembler.Counters hc, List<string> problems)
         {
@@ -899,6 +928,27 @@ namespace VRCKatamari.Editor.Hub
             float[] world = IslandMath.Add(center, offset);
             d.StartCenterWorld = new Vector3(world[0], world[1], world[2]);
             d.StartHeadingDeg = heading;
+
+            // A versus level starts from its original spawn slots (VersusSpawn_* markers the placement
+            // import wrote), not from the list's placeholder: the solo start is the one slot named by
+            // VersusSpawnMath.SoloStartSlot. The marker is already in world space (the island is placed).
+            if (level.IsVersus)
+            {
+                Transform spawn = FindVersusSpawn(d.Shell, VersusSpawnMath.SoloStartSlot);
+                if (spawn != null)
+                {
+                    d.StartCenterWorld = spawn.position;
+                    d.StartHeadingDeg = VersusSpawnMath.WrapDegrees(spawn.eulerAngles.y);
+                    hc.Notes.Add(label + ": start " + spawn.name + " " + IslandMath.Format(new[]
+                        { spawn.position.x, spawn.position.y, spawn.position.z }) + " heading "
+                        + IslandMath.Num(d.StartHeadingDeg) + " (the list's start is not used)");
+                }
+                else
+                {
+                    hc.Notes.Add(label + ": no " + VersusSpawnMath.SpawnMarkerName(VersusSpawnMath.SoloStartSlot)
+                        + " marker under the island; the list's start is used (re-run the placement import)");
+                }
+            }
 
             // ---- start size: from the diameter, never from a source motor's volume field ----
             d.StartDiameterM = level.start != null && level.start.diameterM > 0f

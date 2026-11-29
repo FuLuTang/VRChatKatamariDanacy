@@ -60,6 +60,7 @@ namespace VRCKatamari.Editor.LevelBuild
             foreach (PlacementV2Solid solid in document.Solids)
             {
                 if (solid == null || solid.Role != "box" || solid.Shape == PlacementV2Rules.ShapePlane ||
+                    solid.Collision == "none" ||
                     !AreaCollisionMath.CollidesInArea(solid.HitOnAreaNo, document.Meta.AreaNo)) continue;
                 for (int i = 0; i < PlacementV2Rules.SolidStaticObbCount(solid); i++) yield return solid.Id;
             }

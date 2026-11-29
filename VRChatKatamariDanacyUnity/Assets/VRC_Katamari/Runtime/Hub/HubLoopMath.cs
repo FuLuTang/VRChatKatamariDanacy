@@ -370,6 +370,30 @@ namespace VRCKatamari.Hub
         }
 
         /// <summary>
+        /// Whether the player has reached an arrival point, measured the way its source needs.
+        /// </summary>
+        /// <remarks>
+        /// An entry point is on the floor, so the full distance is the test. A seat point is the
+        /// top of the ball, which is as high as the ball is wide (1.5 m for a versus ball): the
+        /// player falls from it before the station takes them, so a full-distance test refuses a
+        /// player who was teleported correctly. For a seat the horizontal distance decides: a
+        /// failed teleport leaves the player far away on the plane, a fall does not.
+        /// </remarks>
+        public static bool HasArrived(Vector3 point, Vector3 target, float toleranceMeters,
+            bool arrivalIsSeat)
+        {
+            if (!arrivalIsSeat) return IsWithin(point, target, toleranceMeters);
+            if (!KatamariMath.IsFiniteVector(point)) return false;
+            if (!KatamariMath.IsFiniteVector(target)) return false;
+            if (!KatamariMath.IsFiniteFloat(toleranceMeters) || toleranceMeters < 0f) return false;
+
+            float dx = point.x - target.x;
+            float dz = point.z - target.z;
+            float planar = Mathf.Sqrt(dx * dx + dz * dz);
+            return KatamariMath.IsFiniteFloat(planar) && planar <= toleranceMeters;
+        }
+
+        /// <summary>
         /// Whether the launcher has to pull the local player back into the level this
         /// frame, because a round is running and the player is outside the level island.
         /// </summary>

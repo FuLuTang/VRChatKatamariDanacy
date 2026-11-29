@@ -615,5 +615,28 @@ namespace VRCKatamari.Tests
             Assert.AreEqual(HubLoopMath.ArrivalEntry,
                 HubLoopMath.ChooseArrival(true, true, 5f, float.NaN));
         }
+
+        [Test]
+        public void SeatArrivalCountsHorizontalDistanceOnly()
+        {
+            var seat = new Vector3(1232f, 12.7f, -1223f);
+            // The player fell 1.6 m from the ball's top (a 1.5 m versus ball) and is at the same spot on the plane.
+            var fallen = seat + new Vector3(0f, -1.6f, 0f);
+            Assert.IsFalse(HubLoopMath.HasArrived(fallen, seat, 1f, false), "an entry on the floor is a 3D test");
+            Assert.IsTrue(HubLoopMath.HasArrived(fallen, seat, 1f, true));
+            // A teleport that did not happen leaves the player far away on the plane.
+            Assert.IsFalse(HubLoopMath.HasArrived(seat + new Vector3(5f, 0f, 0f), seat, 1f, true));
+            Assert.IsTrue(HubLoopMath.HasArrived(seat + new Vector3(0.5f, -9f, 0.8f), seat, 1f, true));
+            Assert.IsFalse(HubLoopMath.HasArrived(seat + new Vector3(0.9f, 0f, 0.9f), seat, 1f, true));
+        }
+
+        [Test]
+        public void SeatArrivalRefusesBadInput()
+        {
+            var seat = Vector3.zero;
+            Assert.IsFalse(HubLoopMath.HasArrived(new Vector3(float.NaN, 0f, 0f), seat, 1f, true));
+            Assert.IsFalse(HubLoopMath.HasArrived(seat, seat, -1f, true));
+            Assert.IsFalse(HubLoopMath.HasArrived(seat, seat, float.NaN, true));
+        }
     }
 }

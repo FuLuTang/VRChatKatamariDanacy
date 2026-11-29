@@ -344,6 +344,7 @@ namespace VRCKatamari.Story.Hub
             float timeLimitSeconds, string countKind, int lang)
         {
             if (goalType == (int)StoryGoalType.F) return Text(FreeRoamGoal, lang);
+            if (goalType == (int)StoryGoalType.V) return Text(TimeLimit, lang) + " " + Clock(timeLimitSeconds);
             string goal = goalType == (int)StoryGoalType.B
                 ? CountTarget(countKind, targetCount, lang)
                 : Text(GoalSize, lang) + " " + Diameter(targetDiameterM);

@@ -34,17 +34,23 @@ namespace VRCKatamari.Story
         public const int ClearPassed = 1;
         public const int ClearFailed = 2;
 
+        /// <summary>目标类型是否带倒计时：只有自由练习 F 没有时钟。</summary>
+        public static bool HasClock(int goalType)
+        {
+            return IsSupportedGoal(goalType) && goalType != (int)StoryGoalType.F;
+        }
+
         public static bool IsSupportedGoal(int goalType)
         {
             return goalType == (int)StoryGoalType.A || goalType == (int)StoryGoalType.B
-                || goalType == (int)StoryGoalType.F;
+                || goalType == (int)StoryGoalType.F || goalType == (int)StoryGoalType.V;
         }
 
         /// <summary>只读冻结后的确认事实；F 不判定，A/B 只在到时后判定。</summary>
         public static int EvaluateClear(int goalType, bool validClock, float remainingSeconds,
             float diameterM, float targetDiameterM, int count, int targetCount)
         {
-            if (goalType == (int)StoryGoalType.F) return ClearPending;
+            if (goalType == (int)StoryGoalType.F || goalType == (int)StoryGoalType.V) return ClearPending;
             if (!IsSupportedGoal(goalType) || !validClock || !KatamariMath.IsFiniteFloat(remainingSeconds))
                 return ClearFailed;
             if (remainingSeconds > 0f) return ClearPending;

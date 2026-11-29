@@ -237,6 +237,8 @@ namespace VRCKatamari.Hub
         private int startStateAtRequest = -1;
         private int startFramesWaited;
         private Vector3 startArrival;
+        // The arrival is the ball's seat (not a floor entry): the player may fall before it counts.
+        private bool startArrivalIsSeat;
 
         private bool returnPending;
         private int returnFramesWaited;
@@ -587,7 +589,10 @@ namespace VRCKatamari.Hub
             // new level. Only when the level changes: a retry of the same level goes
             // through the round's own reset.
             bool switchedThisPress = false;
-            if (levelSwitch != null && levelSwitch.GetActiveLevel() != levelIndex)
+            // A pending start override (a versus spawn slot) also forces the switch: the ball must
+            // be put on that point even when this level is already the active one.
+            if (levelSwitch != null && (levelSwitch.GetActiveLevel() != levelIndex
+                || levelSwitch.HasStartOverride()))
             {
                 int switchFailure;
                 if (!levelSwitch.TryActivate(levelIndex, out switchFailure))
@@ -682,7 +687,8 @@ namespace VRCKatamari.Hub
             startArrivalPoint = arrivalPoint;
 
             Vector3 position = player.GetPosition();
-            if (HubLoopMath.IsWithin(position, arrival, arrivalToleranceMeters))
+            bool arrivalIsSeat = arrivalSource == HubLoopMath.ArrivalSeat;
+            if (HubLoopMath.HasArrived(position, arrival, arrivalToleranceMeters, arrivalIsSeat))
             {
                 // Already at the entry (a player who walked there, or a start after a
                 // move that did land). No transfer: the round opens on this frame.
@@ -697,6 +703,7 @@ namespace VRCKatamari.Hub
             startStateAtRequest = state;
             startFramesWaited = 0;
             startArrival = arrival;
+            startArrivalIsSeat = arrivalIsSeat;
 
             TeleportPlayer(arrival, arrivalRotation,
                 "enter-level levelIndex=" + levelIndex
@@ -819,7 +826,7 @@ namespace VRCKatamari.Hub
             }
 
             Vector3 position = player.GetPosition();
-            if (HubLoopMath.IsWithin(position, startArrival, arrivalToleranceMeters))
+            if (HubLoopMath.HasArrived(position, startArrival, arrivalToleranceMeters, startArrivalIsSeat))
             {
                 int levelIndex = startLevelIndex;
                 int mode = startMode;

@@ -61,7 +61,6 @@ namespace VRCKatamari.Editor.Hub
         public const string RoomLightsName = "HubRoomLights";
         /// <summary>The event every panel Button sends (SendCustomEvent argument).</summary>
         public const string PressEvent = "Press";
-        internal const string LegacyPanelName = "HubLevelPanel";
         internal const string ArtMaterialFolder = "Assets/VRC_Katamari/Art/Hub/Materials";
         internal const float AnchorToleranceM = 0.02f;
         // Boards that have a panel prefab. hub_layout.json also has VersusMaps and VersusStatus
@@ -109,7 +108,6 @@ namespace VRCKatamari.Editor.Hub
             }
             parts.Layout = layout;
 
-            RemoveLegacyPanel(c);
             Dictionary<string, Material> materials = EnsureArtMaterials(layout, c);
             Transform art = AssembleRoomArt(layout, center, materials, c);
             RemoveStaleArtMaterials(layout, art, c);
@@ -505,19 +503,6 @@ namespace VRCKatamari.Editor.Hub
 
         // ------------------------------------------------------------ art ---
 
-        private static void RemoveLegacyPanel(Counters c)
-        {
-            Scene scene = SceneManager.GetActiveScene();
-            foreach (string name in new[] { LegacyPadsRootName, LegacyPanelName, PromptBoardName })
-            {
-                Transform old = FindRoot(scene, name);
-                if (old == null) continue;
-                Undo.DestroyObjectImmediate(old.gameObject);
-                c.Changed++;
-                c.Notes.Add("removed the old '" + name + "' (the wall boards replace it)");
-            }
-        }
-
         internal static Dictionary<string, Material> EnsureArtMaterials(HubRoomLayout layout,
             Counters c)
         {
@@ -584,18 +569,6 @@ namespace VRCKatamari.Editor.Hub
                 result[surface.Name] = m;
             }
 
-            string glowPath = ArtMaterialFolder + "/Hub_LampGlow.mat";
-            var glow = AssetDatabase.LoadAssetAtPath<Material>(glowPath);
-            if (glow == null)
-            {
-                glow = new Material(shader) { name = "Hub_LampGlow" };
-                glow.color = new Color(1f, 0.95f, 0.8f);
-                glow.EnableKeyword("_EMISSION");
-                glow.SetColor("_EmissionColor", new Color(1f, 0.92f, 0.7f) * 1.5f);
-                AssetDatabase.CreateAsset(glow, glowPath);
-                c.Created++;
-            }
-            result["Hub_LampGlow"] = glow;
             AssetDatabase.SaveAssets();
             return result;
         }
@@ -664,7 +637,7 @@ namespace VRCKatamari.Editor.Hub
             var unknown = new List<string>();
             foreach (string name in used)
             {
-                if (!layout.Surfaces.ContainsKey(name) && name != "Hub_LampGlow") unknown.Add(name);
+                if (!layout.Surfaces.ContainsKey(name)) unknown.Add(name);
             }
             if (unknown.Count > 0)
             {
@@ -678,7 +651,7 @@ namespace VRCKatamari.Editor.Hub
             {
                 string path = AssetDatabase.GUIDToAssetPath(guid);
                 string name = Path.GetFileNameWithoutExtension(path);
-                if (layout.Surfaces.ContainsKey(name) || name == "Hub_LampGlow") continue;
+                if (layout.Surfaces.ContainsKey(name)) continue;
                 if (!name.StartsWith("Hub_", StringComparison.Ordinal)) continue;
                 AssetDatabase.DeleteAsset(path);
                 c.Changed++;
@@ -1190,7 +1163,7 @@ namespace VRCKatamari.Editor.Hub
                     goal = (int)round.GetGoalType();
                 }
                 HubLevelCatalog.RoundBlock rule = offered[i].Entry.round;
-                modes[i] = goal == (int)StoryGoalType.F ? HubRecordMath.None
+                modes[i] = goal == (int)StoryGoalType.F || goal == (int)StoryGoalType.V ? HubRecordMath.None
                     : goal == (int)StoryGoalType.B && (rule == null || !rule.recordDiameterAndTotal)
                         ? HubRecordMath.CategoryAndDiameter : HubRecordMath.DiameterAndTotal;
             }

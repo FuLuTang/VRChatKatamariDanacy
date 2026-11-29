@@ -103,6 +103,10 @@ namespace VRCKatamari.Hub
         private int lastFailure;
         private Vector3 lastStartTop;
         private bool parked;
+        // One-shot start for the next switch (a versus spawn slot); see SetStartOverride.
+        private bool startOverridden;
+        private Vector3 startOverrideCenter;
+        private float startOverrideHeading;
         // False from Start until the first park pass: islands are left on for two frames
         // so every behaviour inside runs its Start (an Udon behaviour on an object that was
         // never active has not initialised, and calling it is not safe), then all are
@@ -231,6 +235,30 @@ namespace VRCKatamari.Hub
         public Vector3 GetLastStartTop()
         {
             return lastStartTop;
+        }
+
+        /// <summary>
+        /// Makes the next <see cref="TryActivate"/> put the ball at this world centre and heading
+        /// instead of the level's authored start (a versus round starts each player from their own
+        /// spawn slot). It is used once: <see cref="TryActivate"/> clears it when it takes it.
+        /// </summary>
+        public void SetStartOverride(Vector3 center, float headingDegrees)
+        {
+            startOverridden = true;
+            startOverrideCenter = center;
+            startOverrideHeading = headingDegrees;
+        }
+
+        /// <summary>Drops a pending start override (the caller's start was refused before it was used).</summary>
+        public void ClearStartOverride()
+        {
+            startOverridden = false;
+        }
+
+        /// <summary>True while a start override waits for the next switch.</summary>
+        public bool HasStartOverride()
+        {
+            return startOverridden;
         }
 
         /// <summary>The <c>Fail*</c> code of the last <see cref="TryActivate"/>.</summary>
@@ -382,6 +410,12 @@ namespace VRCKatamari.Hub
             if (startHeadingDegrees != null && levelIndex < startHeadingDegrees.Length)
             {
                 heading = startHeadingDegrees[levelIndex];
+            }
+            if (startOverridden)
+            {
+                center = startOverrideCenter;
+                heading = startOverrideHeading;
+                startOverridden = false;
             }
 
             switchCounter = switchCounter + 1;

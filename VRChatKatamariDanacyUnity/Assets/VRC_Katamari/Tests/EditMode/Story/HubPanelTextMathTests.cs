@@ -78,6 +78,14 @@ namespace VRCKatamari.Tests
         }
 
         [Test]
+        public void VersusGoalLineShowsTheClockOnly()
+        {
+            string line = HubPanelTextMath.GoalLine((int)StoryGoalType.V, 0f, 0, 180f, "", HubSettingsMath.LangEn);
+            StringAssert.Contains("3:00", line);
+            StringAssert.DoesNotContain("0 cm", line);
+        }
+
+        [Test]
         public void GoalLineDependsOnTheLevelKind()
         {
             StringAssert.Contains("80 cm", HubPanelTextMath.GoalLine(

@@ -979,6 +979,11 @@ namespace VRCKatamari.Story
                 targetText.text = HubPanelTextMath.CountTarget(countGoalKind, targetCount, GetLanguage()) + attemptSuffix;
                 return;
             }
+            if (goalType == StoryGoalType.V)
+            {
+                targetText.text = "限时对战" + attemptSuffix;
+                return;
+            }
             targetText.text = "目标 " + targetDiameterM + " m" + attemptSuffix;
         }
 

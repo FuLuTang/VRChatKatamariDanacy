@@ -81,8 +81,6 @@ namespace VRCKatamari.Editor.Hub
         public const string HubSpawnName = "HubSpawn";
         public const string HubRoomName = "HubRoom";
         public const string HubLevelName = "HubLevel";
-        private const string LegacyPadsRootName = "HubPads";
-        internal const string PromptBoardName = "HubPrompt";
         public const string ReturnButtonName = "HubReturnButton";
 
         // The room is built around this point (the hub document's coordinates).
@@ -246,7 +244,7 @@ namespace VRCKatamari.Editor.Hub
             RoomParts room = AssembleRoom(offered, hub ? options.Plans : null, round, center,
                 launcher, c);
             HubRoomHost host = AssembleRoomHost(launcher, round, center, room.LevelButtons,
-                catalog.room, room.Prompt, room.Settings, c);
+                room.Prompt, room.Settings, c);
             if (hub)
             {
                 AssembleReturnButtons(launcher, offered, options.StartCenters, c);
@@ -528,8 +526,7 @@ namespace VRCKatamari.Editor.Hub
 
         internal static HubRoomHost AssembleRoomHost(HubLevelLauncher launcher,
             StoryRoundController round, Transform center, Transform[] buttons,
-            HubLevelCatalog.RoomBlock room, TMPro.TextMeshProUGUI prompt, HubSettingsHost settings,
-            Counters c)
+            TMPro.TextMeshProUGUI prompt, HubSettingsHost settings, Counters c)
         {
             HubRoomHost host = FindOptional<HubRoomHost>();
             if (host == null)
@@ -867,6 +864,14 @@ namespace VRCKatamari.Editor.Hub
         // 源场景 -> placement -> 清单覆盖；单关和多关共用这条路径。
         internal static void ApplyRoundDefinition(HubLevelCatalog.LevelEntry level, HubLevelPlan plan, Counters c)
         {
+            if (level.IsVersus)
+            {
+                // A versus map is timed: the round length is the versus rule's, there is nothing to clear.
+                plan.GoalType = (int)StoryGoalType.V;
+                plan.HasStars = false;
+                plan.TimeLimitSeconds = VRCKatamari.Versus.VersusLevelRules.RoundSeconds;
+                return;
+            }
             if (level.IsFreeRoam)
             {
                 plan.GoalType = (int)StoryGoalType.F;

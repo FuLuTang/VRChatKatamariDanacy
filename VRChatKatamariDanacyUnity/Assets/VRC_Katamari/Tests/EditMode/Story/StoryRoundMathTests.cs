@@ -57,6 +57,37 @@ namespace VRCKatamari.Tests
                 validClock, timeLeft, 2f, 1f, 10, 10));
         }
 
+        [TestCase(true, 0f)]
+        [TestCase(true, 0.5f)]
+        [TestCase(false, 0f)]
+        public void TimedVersusRoundNeverGradesClear(bool validClock, float timeLeft)
+        {
+            Assert.IsTrue(StoryRoundMath.IsSupportedGoal((int)StoryGoalType.V));
+            Assert.AreEqual(StoryRoundMath.ClearPending, StoryRoundMath.EvaluateClear((int)StoryGoalType.V,
+                validClock, timeLeft, 2f, 1f, 10, 10));
+        }
+
+        [Test]
+        public void OnlyFreePracticeHasNoClock()
+        {
+            Assert.IsFalse(StoryRoundMath.HasClock((int)StoryGoalType.F));
+            Assert.IsTrue(StoryRoundMath.HasClock((int)StoryGoalType.A));
+            Assert.IsTrue(StoryRoundMath.HasClock((int)StoryGoalType.B));
+            Assert.IsTrue(StoryRoundMath.HasClock((int)StoryGoalType.V));
+            Assert.IsFalse(StoryRoundMath.HasClock((int)StoryGoalType.N));
+            Assert.IsFalse(StoryRoundMath.HasClock(-1));
+        }
+
+        [Test]
+        public void VersusRoundStopsWhenThreeMinutesPass()
+        {
+            float remaining;
+            Assert.IsTrue(StoryRoundMath.TryRemainingSeconds(10f, 10f + 179f, VRCKatamari.Versus.VersusLevelRules.RoundSeconds, out remaining));
+            Assert.AreEqual(1f, remaining, 1e-4f);
+            Assert.IsTrue(StoryRoundMath.TryRemainingSeconds(10f, 10f + 181f, VRCKatamari.Versus.VersusLevelRules.RoundSeconds, out remaining));
+            Assert.AreEqual(0f, remaining, 1e-4f);
+        }
+
         [TestCase(StoryGoalType.N)]
         [TestCase(StoryGoalType.C)]
         [TestCase(StoryGoalType.D)]

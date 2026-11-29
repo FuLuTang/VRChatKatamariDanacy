@@ -61,6 +61,46 @@ namespace VRCKatamari.Tests
                 Is.EqualTo(new[] { "split", "split", "split", "single" }));
         }
 
+        [Test]
+        public void SolidWithCollisionNoneIsNotExpectedAsStaticBox()
+        {
+            var doc = New("PlacementV2Document");
+            var meta = New("PlacementV2Meta");
+            Set(doc, "Meta", meta);
+            var off = Solid("off", "box", -1, 0);
+            Set(off, "Collision", "none");
+            Set(doc, "Solids", Rows("PlacementV2Solid", Solid("on", "box", -1, 0), off));
+            Assert.That(((IEnumerable)Call("ExpectedStaticBoxes", doc)).Cast<string>().ToArray(),
+                Is.EqualTo(new[] { "on" }));
+        }
+
+        [Test]
+        public void VersusOverlayDecidesWhichSolidsAreExpectedAsStaticBoxes()
+        {
+            var doc = New("PlacementV2Document");
+            var meta = New("PlacementV2Meta");
+            Set(meta, "Id", "_ref_wlk_vs2");
+            Set(doc, "Meta", meta);
+            var grass = Solid("vs2_450", "box", -1, 0);
+            Set(grass, "Def", "wlk_mono_2460");
+            Set(grass, "Collision", "box");
+            var store = New("PlacementV2Prop");
+            Set(store, "ItemId", "vs2_065");
+            Set(store, "Def", "wlk_mono_2344");
+            Set(store, "Position", new[] { 1f, 2f, 3f });
+            Set(store, "Aabb", new[] { 4f, 5f, 6f });
+            Set(doc, "Solids", Rows("PlacementV2Solid", Solid("fence", "box", -1, 0), grass));
+            Set(doc, "Props", Rows("PlacementV2Prop", store));
+
+            Assert.That(((IEnumerable)Call("ExpectedStaticBoxes", doc)).Cast<string>().ToArray(),
+                Is.EqualTo(new[] { "fence", "vs2_450" }), "before the overlay: as the file says");
+            EditorType("VersusPlacementOverlay").GetMethod("Apply",
+                System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.NonPublic
+                | System.Reflection.BindingFlags.Public).Invoke(null, new[] { doc });
+            Assert.That(((IEnumerable)Call("ExpectedStaticBoxes", doc)).Cast<string>().ToArray(),
+                Is.EqualTo(new[] { "fence", "vs2_065_hit" }), "after: grass platform off, store box on");
+        }
+
         private static object Solid(string id, string role, int area, int parts)
         {
             var solid = New("PlacementV2Solid");

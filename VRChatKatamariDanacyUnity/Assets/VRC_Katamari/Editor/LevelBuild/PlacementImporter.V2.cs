@@ -124,6 +124,9 @@ namespace VRCKatamari.Editor.LevelBuild
             }
 
             bool structureOk = ValidateDocumentV2(doc, summary, report);
+            // The file is validated as written; the versus overlay (collision fixes, round
+            // length) only changes what the builder below sees.
+            ReportVersusOverlay(VersusPlacementOverlay.Apply(doc), report);
 
             Transform managedRoot;
             if (!FindOrCreateManagedRoot(report, out managedRoot))
@@ -188,6 +191,7 @@ namespace VRCKatamari.Editor.LevelBuild
             BindArenaHost(view, levelRoot, structuresRoot, report,
                 CollectWallMarkers(levelRoot, doc), meta.HasGroundY, meta.GroundY);
             BindLevelMeta(doc, levelRoot, report);
+            ApplyVersusMarkers(doc, levelRoot, report);
             ChainTerrainImport(doc, report);
             if (propsOk) ApplyPropFallHost(doc, levelRoot, report);
 

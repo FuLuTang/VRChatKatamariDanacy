@@ -661,6 +661,47 @@ namespace VRCKatamari.Story
             return restored;
         }
 
+        /// <summary>
+        /// How many static boxes the level authored as the collision of pickup prop
+        /// <paramref name="itemId"/> (its twin solids), registered or not.
+        /// </summary>
+        public int CountTwinSolidsAuthored(string itemId)
+        {
+            if (itemId == null || itemId.Length == 0) return 0;
+            if (staticBoxItemIds == null || staticBoxes == null) return 0;
+            int count = 0;
+            int limit = staticBoxItemIds.Length;
+            if (staticBoxes.Length < limit) limit = staticBoxes.Length;
+            for (int i = 0; i < limit; i++)
+            {
+                if (staticBoxItemIds[i] == itemId) count = count + 1;
+            }
+            return count;
+        }
+
+        /// <summary>
+        /// Of the twin solids of <paramref name="itemId"/>, how many are in the motor's static
+        /// table right now: registered at Setup, not taken out, and the table still the one
+        /// this Setup wrote. The pickup host asks this before it gives up its own collision
+        /// proxy for the prop (one object, one collision owner).
+        /// </summary>
+        public int CountTwinSolidsLive(string itemId)
+        {
+            if (!ready) return 0;
+            if (motor == null) return 0;
+            if (itemId == null || itemId.Length == 0) return 0;
+            if (staticBoxItemIds == null || boxRegistered == null || boxRemoved == null) return 0;
+            if (motor.GetStaticObbEpoch() != registeredEpoch) return 0;
+            int count = 0;
+            for (int i = 0; i < boxRegistered.Length; i++)
+            {
+                if (i >= staticBoxItemIds.Length) break;
+                if (!boxRegistered[i] || boxRemoved[i]) continue;
+                if (staticBoxItemIds[i] == itemId) count = count + 1;
+            }
+            return count;
+        }
+
         /// <summary>Solids currently taken out because their prop was rolled up.</summary>
         public int GetRemovedSolidCount()
         {

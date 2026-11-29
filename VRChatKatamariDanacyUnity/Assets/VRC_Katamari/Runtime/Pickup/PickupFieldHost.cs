@@ -448,6 +448,12 @@ namespace VRCKatamari.Pickup
         // replace; 0 means "cleared"), and the refusal-log counter.
         private int propObbAppliedCount;
         private int propObbLogCount;
+        // Collision ownership (PropCollisionOwnerMath): rows whose authored twin static boxes
+        // own the collision in the latest blocking scan, rows whose twin is authored but not
+        // completely live (the prop keeps its own proxy), and a one-shot log guard.
+        private int twinOwnedRowCount;
+        private int twinGapRowCount;
+        private bool loggedTwinGap;
 
         // ---- Contact v2 collider proxies (COLLIDER_PROXY.md §6) ----
         private Vector3[] proxyCenter;
@@ -2585,6 +2591,8 @@ namespace VRCKatamari.Pickup
                 supportCandidate[previousRow] = false;
             }
             candCount = 0;
+            twinOwnedRowCount = 0;
+            twinGapRowCount = 0;
 
             // One cross-behaviour read per scan; the per-row query only runs while something falls.
             bool anyFalling = fallHost != null && fallHost.GetFallingCount() > 0;
@@ -2617,6 +2625,12 @@ namespace VRCKatamari.Pickup
 
                 if (!PickupAbsorbMath.IsBeyondCachedRequirement(propReqMm[i], true, ballMm))
                     continue;
+
+                // One object, one collision owner: while every static box the level authored
+                // for this id is live in the arena, those boxes are the prop's collision and
+                // the whole-item box below would only cover the empty space between them.
+                // The row stays a pickup (the absorb gate never reads this solid).
+                if (!PropSubmitsCollisionSolid(i)) continue;
 
                 // A static row's box was built once in Start from the same position and bounds;
                 // a moving row's is rebuilt from the position read this scan.
@@ -2658,6 +2672,49 @@ namespace VRCKatamari.Pickup
 
             // One predicate decides which props are walls and which are floors.
             RefreshPropObbs(center, radius);
+        }
+
+        /// <summary>
+        /// True when this absorb-proof prop row must submit its own runtime collision solid;
+        /// false when the static twin boxes of the same id (all live in the arena) own it.
+        /// </summary>
+        /// <remarks>
+        /// A twin that is authored but not completely live keeps the prop's own solid and is
+        /// counted and logged once, so a failed twin registration is never a silent loss of
+        /// collision. Without an arena host nothing is a twin.
+        /// </remarks>
+        private bool PropSubmitsCollisionSolid(int row)
+        {
+            if (arenaHost == null) return true;
+            string id = itemIds[row];
+            int authored = arenaHost.CountTwinSolidsAuthored(id);
+            int live = 0;
+            if (authored > 0) live = arenaHost.CountTwinSolidsLive(id);
+            int owner = PropCollisionOwnerMath.Decide(rowMobile[row], authored, live);
+            if (owner == PropCollisionOwnerMath.OwnerTwinSolid) twinOwnedRowCount = twinOwnedRowCount + 1;
+            if (PropCollisionOwnerMath.IsRegistrationGap(owner))
+            {
+                twinGapRowCount = twinGapRowCount + 1;
+                if (!loggedTwinGap)
+                {
+                    loggedTwinGap = true;
+                    Debug.LogWarning("[PickupFieldHost] twin static boxes of '" + id + "': authored "
+                        + authored + ", live " + live + "; the prop keeps its own collision proxy.");
+                }
+            }
+            return PropCollisionOwnerMath.PropSubmitsCollision(owner);
+        }
+
+        /// <summary>Absorb-proof rows (last blocking scan) whose twin static boxes own the collision, so the prop submitted none.</summary>
+        public int GetTwinOwnedRowCount()
+        {
+            return twinOwnedRowCount;
+        }
+
+        /// <summary>Absorb-proof rows (last blocking scan) with a twin authored but not completely live; they kept their own proxy.</summary>
+        public int GetTwinGapRowCount()
+        {
+            return twinGapRowCount;
         }
 
         // ------------------------------------------------------------------

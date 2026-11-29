@@ -138,6 +138,43 @@ namespace VRCKatamari.Tests
         }
 
         [Test]
+        public void TheTwinCountersTrackAuthoredAndLiveBoxesThroughRemoveAndRestore()
+        {
+            Component arena = NewArenaFromBoxes(false, 0, new[]
+            {
+                Box("rack_a", new Vector3(3f, 0.5f, 0f)), Box("rack_b", new Vector3(3f, 0.5f, 2f)),
+                Box("plain", new Vector3(-3f, 0.5f, 0f))
+            }, new[] { "rack_001", "rack_001", "" });
+
+            Assert.AreEqual(2, (int)Invoke(arena, arenaType, "CountTwinSolidsAuthored", "rack_001"));
+            Assert.AreEqual(2, (int)Invoke(arena, arenaType, "CountTwinSolidsLive", "rack_001"),
+                "every authored twin box is registered");
+            Assert.AreEqual(0, (int)Invoke(arena, arenaType, "CountTwinSolidsAuthored", "no_such_prop"));
+            Assert.AreEqual(0, (int)Invoke(arena, arenaType, "CountTwinSolidsAuthored", ""),
+                "a plain solid has an empty id and is nobody's twin");
+            Assert.AreEqual(0, (int)Invoke(arena, arenaType, "CountTwinSolidsLive", (object)null));
+
+            Assert.AreEqual(2, RemoveSolidsOf(arena, "rack_001"));
+            Assert.AreEqual(2, (int)Invoke(arena, arenaType, "CountTwinSolidsAuthored", "rack_001"));
+            Assert.AreEqual(0, (int)Invoke(arena, arenaType, "CountTwinSolidsLive", "rack_001"),
+                "rolled up: the twin boxes are out of the table");
+
+            Assert.AreEqual(2, (int)Invoke(arena, arenaType, "RestoreRemovedSolids"));
+            Assert.AreEqual(2, (int)Invoke(arena, arenaType, "CountTwinSolidsLive", "rack_001"));
+        }
+
+        [Test]
+        public void AClearedMotorTableMakesNoTwinLiveButKeepsThemAuthored()
+        {
+            Component arena = NewArena(false, 0, "lantern_001", "");
+            Assert.AreEqual(1, (int)Invoke(arena, arenaType, "CountTwinSolidsLive", "lantern_001"));
+            // A level switch drops the motor's tables: the records describe a table that is gone.
+            Invoke(motor, motorType, "ClearObstacles");
+            Assert.AreEqual(1, (int)Invoke(arena, arenaType, "CountTwinSolidsAuthored", "lantern_001"));
+            Assert.AreEqual(0, (int)Invoke(arena, arenaType, "CountTwinSolidsLive", "lantern_001"));
+        }
+
+        [Test]
         public void AFieldResetBringsTheSolidBackOnceWithItsOwnIdAndBake()
         {
             Component arena = NewArena(false, 0, "lantern_001", "");

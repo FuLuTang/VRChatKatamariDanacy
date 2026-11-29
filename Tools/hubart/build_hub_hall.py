@@ -461,40 +461,13 @@ def build_boards(layout, M):
     """Board frames + stands + Anchor_Board_<id> (the assembler's contract: one anchor per board at its canvas centre).
     A board's "mount" is "legs" (default: two posts to the floor), "wall" (hung, no posts) or
     "easel" (a free-standing A-frame, the atrium chalkboard)."""
-    groups = {}
-    for b in layout["boards"]:
-        if b.get("frameGroup"):
-            groups.setdefault(b["frameGroup"], []).append(b)
-    for gname, members in groups.items():
-        # One outer frame round boards that share a wall (same yaw and height): its extent is
-        # the members' union along the wall, a thin divider between neighbours.
-        first = members[0]
-        c0, right, up, toward = R.board_matrix(first)
-        spans = []
-        for m in members:
-            cm = Vector(m["center"])
-            off = (cm - c0).dot(right)
-            spans.append((off - m["size"][0] / 2, off + m["size"][0] / 2))
-        lo, hi = min(sp[0] for sp in spans), max(sp[1] for sp in spans)
-        h = max(m["size"][1] for m in members)
-        mid = (lo + hi) / 2
-        frame = R.rounded_panel("BoardGroup%s_Frame" % gname, hi - lo + 0.24, h + 0.24, 0.10, 0.22,
-                                M[first["frame"]], R.ROOT)
-        R.place_on_board(frame, first, mid, 0, 0.0)
-        ordered = sorted(spans)
-        for k in range(len(ordered) - 1):
-            gap = (ordered[k][1] + ordered[k + 1][0]) / 2
-            div = R.rounded_panel("BoardGroup%s_Divider%d" % (gname, k), 0.06, h, 0.115, 0.02,
-                                  M["Hub_Walnut"], R.ROOT)
-            R.place_on_board(div, first, gap, 0, 0.0)
     for b in layout["boards"]:
         w, h = b["size"]
-        if not b.get("frameGroup"):
-            screen = b["frame"] == "Hub_Slate"
-            margin = 0.08 if screen else 0.24
-            frame = R.rounded_panel("Board%s_Frame" % b["id"], w + margin, h + margin, 0.10,
-                                    0.06 if screen else 0.22, M[b["frame"]], R.ROOT)
-            R.place_on_board(frame, b, 0, 0, 0.0)
+        screen = b["frame"] == "Hub_Slate"
+        margin = 0.08 if screen else 0.24
+        frame = R.rounded_panel("Board%s_Frame" % b["id"], w + margin, h + margin, 0.10,
+                                0.06 if screen else 0.22, M[b["frame"]], R.ROOT)
+        R.place_on_board(frame, b, 0, 0, 0.0)
         R.empty("Anchor_Board_%s" % b["id"], b, 0, 0, layout["canvasDepthM"], w, h, R.ROOT)
         mount = b.get("mount", "legs")
         if mount == "wall":
@@ -648,9 +621,7 @@ def main():
         for ob in backdrop.objects:
             ob.hide_render = "_South" in ob.name
         hide_for_cutaway(["Wall_south", "Win_south", "Skirt_south", "Wainscot_south", "Ceiling", "Cornice1"]
-                         + ["Board%s_" % i for i in south_boards]
-                         + ["BoardGroup%s_" % b["frameGroup"] for b in layout["boards"]
-                            if b.get("frameGroup") and b["center"][2] < -3.5])
+                         + ["Board%s_" % i for i in south_boards])
         for ob in PROP_COLL.objects:
             if ob.name.startswith("Win_south") or (ob.location.y > 3.2 and "pendant" not in ob.name):
                 ob.hide_render = True

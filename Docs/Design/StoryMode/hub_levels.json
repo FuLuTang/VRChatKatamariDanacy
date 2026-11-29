@@ -1,11 +1,5 @@
 {
   "schema": "katamari.hub-levels/1",
-  "room": {
-    "padSizeM": 2.8,
-    "padGapM": 0.6,
-    "padForwardM": 1.2,
-    "marginM": 0.5
-  },
   "hubs": [
     {
       "id": "AllMapsHub",

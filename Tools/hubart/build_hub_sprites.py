@@ -177,9 +177,12 @@ def specs():
     out = []
     for state in ("Normal", "Highlighted", "Pressed", "Disabled"):
         out.append(("HubCard_" + state, lambda st=state: card(st)))
-    for kind, face, edge in (("Go", "tomato", "tomato_edge"), ("Versus", "brick", "brick_edge"),
-                             ("Plain", "oat", "oat_edge")):
-        for state in ("Normal", "Highlighted", "Pressed", "Disabled"):
+    # The versus pill is only a label on its card (the card is the button): one state.
+    for kind, face, edge, states in (
+            ("Go", "tomato", "tomato_edge", ("Normal", "Highlighted", "Pressed", "Disabled")),
+            ("Versus", "brick", "brick_edge", ("Normal",)),
+            ("Plain", "oat", "oat_edge", ("Normal", "Highlighted", "Pressed", "Disabled"))):
+        for state in states:
             out.append(("HubButton%s_%s" % (kind, state),
                         lambda f=face, e=edge, st=state: pill(f, e, st)))
     out.append(("HubRounded", rounded))

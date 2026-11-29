@@ -36,7 +36,7 @@ namespace VRCKatamari.Tests
         public void ASchemaZeroSingleLevelFileLoadsWithTodaysDefaults()
         {
             object catalog = ParseOk(
-                "{'schema':'katamari.hub-levels/0','room':{'padSizeM':2.8},'levels':["
+                "{'schema':'katamari.hub-levels/0','levels':["
                 + "{'id':'story','name':'Picnic','scenes':['StoryMode'],'content':'LevelContent/Props',"
                 + "'entry':'LevelEntry','roundFromPlacement':false}]}");
 
@@ -51,8 +51,6 @@ namespace VRCKatamari.Tests
             Assert.IsNull(Field(level, "start"));
             Assert.IsNull(Field(level, "round"));
             Assert.AreEqual(0, ((Array)Field(catalog, "hubs")).Length);
-            // Absent room fields keep their defaults.
-            Assert.AreEqual(0.6f, (float)Field(Field(catalog, "room"), "padGapM"), 1e-6f);
         }
 
         [Test]

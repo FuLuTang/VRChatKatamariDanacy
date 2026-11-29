@@ -1561,7 +1561,7 @@ Assets/_RefUnlicensed/Levels/_ref_cancer/…
 | 岛 | 位置 | 内容 |
 |---|---|---|
 | **关卡岛（野餐草坪）** | 原点附近，地面 `(-12.7, 0, -12.7)`，结构边界 x∈[−19.4, −6]、z∈[−19.4, −6] | `LevelContent/Props`（11 个 `kind` 分组）+ `LevelContent/Structures`（边界、地面、坡道、树桩…）；入口 `LevelEntry`(−12.5, 0.15, −10.4) |
-| **房间岛** | **(1200, 0, 0)** | `HubCenter`、`hub_floor`（8×8 m）、`HubSpawn`(1200, 0.1, −2.8)、每个提供的关卡一块选关垫 `HubPad_<levelId>`（沿 X 居中成排，z=+1.2，由 `Editor/Hub/HubAssembler` 按 [hub_levels.json](../StoryMode/hub_levels.json) 生成，不在 hub 文档里）、四面边界 x/z ∈ ±4 m |
+| **房间岛** | **(1200, 0, 0)** | `HubCenter`、大厅房间（16×8 m，布局见 [HUB_ROOM](../StoryMode/HUB_ROOM.md)）、`HubSpawn`(1200, 0.1, 0.8)、东墙选关板（每个提供的关卡一张卡片，由 `Editor/Hub/HubAssembler` 按 [hub_levels.json](../StoryMode/hub_levels.json) 装配，不在 hub 文档里）、墙与地面碰撞见 HUB_ROOM |
 
 - 两岛中心相距 **约 1213 m**（X 方向 1200 m），**超过 Unity 默认远裁剪（约 1000 m）**，所以互相看不见、听不见；这是「看不见」的经验值，不是性能测量（[HUB_ROOM §11](../StoryMode/HUB_ROOM.md) 未验证第 8 条已写明）。
 - 切换 = `VRCPlayerApi.TeleportTo` + 回合状态，由 `HubLevelLauncher` 独占（`Runtime/Hub/HubLevelLauncher.cs`）。**没有 additive 加载、没有加载屏、没有整块 `LevelContent` 的启用/停用**——[HUB_ROOM §7.1](../StoryMode/HUB_ROOM.md) 明确不做，三条理由是：导入器一个场景只有一个受管根 `LevelContent`、`PickupFieldHost.RecordOriginalPoses()` 在 `Start` 里捕获原始位姿（关着就永远捕获不到）、`LevelArenaHost` 一次性注册障碍且没有按岛切换的接口；再加上「关掉没有收益」（同一张场景已经全部加载，1200 m 外本来就不渲染）。

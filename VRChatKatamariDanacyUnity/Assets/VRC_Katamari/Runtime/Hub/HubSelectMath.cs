@@ -1,18 +1,15 @@
-using UnityEngine;
-using VRCKatamari.Core;
-
 namespace VRCKatamari.Hub
 {
     /// <summary>
-    /// The level-select list's rules: which catalogue entries a scene can offer, how the
-    /// offered ones are numbered, and where their pads stand in the room.
+    /// The level-select list's rules: which catalogue entries a scene can offer, and how the
+    /// offered ones are numbered.
     /// </summary>
     /// <remarks>
     /// <para>
     /// One implementation, no scene. The editor assembler (Editor/Hub/HubAssembler) reads
     /// the catalogue and the open scene, and asks this class every question it would
-    /// otherwise answer with its own arithmetic, so the pad layout and the index mapping
-    /// exist once and are tested without Unity.
+    /// otherwise answer with its own arithmetic, so the index mapping exists once and is tested
+    /// without Unity.
     /// </para>
     /// <para>
     /// The index that matters is the compact one. <c>HubLevelLauncher.levelEntries[i]</c>,
@@ -20,13 +17,6 @@ namespace VRCKatamari.Hub
     /// same level for the same <c>i</c>, so the list that is written into the scene must
     /// have no holes: a catalogue entry that the scene cannot play (its level was never
     /// imported into this scene) is skipped, and the entries after it close up.
-    /// </para>
-    /// <para>
-    /// Pads stand in one row along the room's X axis, centred on the room, one pad per
-    /// offered level. A row is the simplest thing that scales: adding a level widens the
-    /// row by one pad and one gap, and <see cref="RoomWidthNeeded"/> says how wide the room
-    /// has to be, so the assembler can warn that the hub room's document needs widening
-    /// instead of letting a pad hang through a wall.
     /// </para>
     /// </remarks>
     public static class HubSelectMath
@@ -104,69 +94,6 @@ namespace VRCKatamari.Hub
         public static bool LevelMayOwnWorldSpawn(bool sceneHasHubSpawn)
         {
             return !sceneHasHubSpawn;
-        }
-
-        /// <summary>The centre-to-centre distance of two neighbouring pads.</summary>
-        public static float PadSpacing(float padSizeMeters, float gapMeters)
-        {
-            return padSizeMeters + gapMeters;
-        }
-
-        /// <summary>
-        /// The pad's offset along the row from the room's centre: zero for the middle pad,
-        /// symmetric about it, increasing with the index.
-        /// </summary>
-        public static float PadOffsetX(int index, int count, float spacingMeters)
-        {
-            return (index - (count - 1) * 0.5f) * spacingMeters;
-        }
-
-        /// <summary>
-        /// The world centre of pad <paramref name="index"/> of <paramref name="count"/>:
-        /// the room centre shifted along X by the pad's row offset, and by
-        /// <paramref name="forwardMeters"/> along Z. False for an index outside the list, a
-        /// non-positive size, a negative gap or any non-finite input.
-        /// </summary>
-        public static bool TryPadCenter(Vector3 roomCenter, float forwardMeters, int index,
-            int count, float padSizeMeters, float gapMeters, out Vector3 center)
-        {
-            center = roomCenter;
-
-            if (count < 1 || index < 0 || index >= count) return false;
-            if (!KatamariMath.IsFiniteVector(roomCenter)) return false;
-            if (!KatamariMath.IsFiniteFloat(forwardMeters)) return false;
-            if (!KatamariMath.IsFiniteFloat(padSizeMeters) || padSizeMeters <= 0f) return false;
-            if (!KatamariMath.IsFiniteFloat(gapMeters) || gapMeters < 0f) return false;
-
-            float offsetX = PadOffsetX(index, count, PadSpacing(padSizeMeters, gapMeters));
-            center = new Vector3(roomCenter.x + offsetX, roomCenter.y, roomCenter.z + forwardMeters);
-            return true;
-        }
-
-        /// <summary>
-        /// How wide the room must be, along the pad row, for <paramref name="count"/> pads
-        /// with a free margin of <paramref name="marginMeters"/> on each side. Zero for
-        /// no pads or unusable input.
-        /// </summary>
-        public static float RoomWidthNeeded(int count, float padSizeMeters, float gapMeters,
-            float marginMeters)
-        {
-            if (count < 1) return 0f;
-            if (!KatamariMath.IsFiniteFloat(padSizeMeters) || padSizeMeters <= 0f) return 0f;
-            if (!KatamariMath.IsFiniteFloat(gapMeters) || gapMeters < 0f) return 0f;
-            if (!KatamariMath.IsFiniteFloat(marginMeters) || marginMeters < 0f) return 0f;
-
-            return count * padSizeMeters + (count - 1) * gapMeters + 2f * marginMeters;
-        }
-
-        /// <summary>Whether a room of <paramref name="roomWidthMeters"/> holds the pad row.</summary>
-        public static bool PadsFit(int count, float padSizeMeters, float gapMeters,
-            float marginMeters, float roomWidthMeters)
-        {
-            float needed = RoomWidthNeeded(count, padSizeMeters, gapMeters, marginMeters);
-            if (needed <= 0f) return false;
-            if (!KatamariMath.IsFiniteFloat(roomWidthMeters)) return false;
-            return roomWidthMeters >= needed;
         }
     }
 }

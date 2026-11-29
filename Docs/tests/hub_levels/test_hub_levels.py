@@ -13,13 +13,8 @@ class HubLevelsTest(unittest.TestCase):
     def setUp(self):
         self.data = json.loads(CATALOG.read_text(encoding="utf-8"))
 
-    def test_schema_and_room_block(self):
+    def test_schema(self):
         self.assertEqual(self.data["schema"], "katamari.hub-levels/1")
-        room = self.data["room"]
-        for key in ("padSizeM", "padGapM", "padForwardM", "marginM"):
-            self.assertIn(key, room)
-        self.assertGreater(room["padSizeM"], 0)
-        self.assertGreaterEqual(room["padGapM"], 0)
 
     def test_entries_are_complete_and_ids_unique(self):
         ids = []

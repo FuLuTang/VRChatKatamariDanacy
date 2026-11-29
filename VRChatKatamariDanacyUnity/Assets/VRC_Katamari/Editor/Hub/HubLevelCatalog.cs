@@ -63,14 +63,6 @@ namespace VRCKatamari.Editor.Hub
         /// <summary>A versus map: the level card wears the versus look (VERSUS badge, striped edge).</summary>
         public const string ModeVersus = "versus";
 
-        public sealed class RoomBlock
-        {
-            public float padSizeM = 2.8f;
-            public float padGapM = 0.6f;
-            public float padForwardM = 1.2f;
-            public float marginM = 0.5f;
-        }
-
         /// <summary>Where a level's scene content comes from (all-maps hubs).</summary>
         public sealed class SourceBlock
         {
@@ -172,7 +164,6 @@ namespace VRCKatamari.Editor.Hub
         public sealed class CatalogFile
         {
             public string schema;
-            public RoomBlock room;
             public HubEntry[] hubs = new HubEntry[0];
             public LevelEntry[] levels;
         }
@@ -262,7 +253,6 @@ namespace VRCKatamari.Editor.Hub
             int before = errors.Count;
             var parsed = new CatalogFile();
             parsed.schema = schema;
-            parsed.room = ParseRoom(root.Get("room"));
 
             LevelJsonNode levelsNode = root.Get("levels");
             if (levelsNode == null || !levelsNode.IsArray || levelsNode.Count == 0)
@@ -301,17 +291,6 @@ namespace VRCKatamari.Editor.Hub
         }
 
         // ------------------------------------------------------------ parsing ---
-
-        private static RoomBlock ParseRoom(LevelJsonNode node)
-        {
-            var room = new RoomBlock();
-            if (node == null || !node.IsObject) return room;
-            room.padSizeM = node.GetFloat("padSizeM", room.padSizeM);
-            room.padGapM = node.GetFloat("padGapM", room.padGapM);
-            room.padForwardM = node.GetFloat("padForwardM", room.padForwardM);
-            room.marginM = node.GetFloat("marginM", room.marginM);
-            return room;
-        }
 
         private static LevelEntry ParseLevel(LevelJsonNode node, int index, List<string> errors)
         {

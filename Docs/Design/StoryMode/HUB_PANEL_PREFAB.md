@@ -13,7 +13,7 @@
 
 | 项 | 值 |
 |---|---|
-| Prefab 路径 | `Assets/VRC_Katamari/Prefabs/Hub/HubBoard_Levels.prefab`、`HubBoard_Help.prefab`、`HubBoard_Settings.prefab` |
+| Prefab 路径 | `Assets/VRC_Katamari/Prefabs/Hub/HubBoard_Levels.prefab`（南墙大面板没有 Prefab） |
 | 单位 | Prefab 内一律用「画布单位」= 毫米。根缩放由装配器写成 0.001（Prefab 资产里根缩放写 0.001 也可，装配器每次覆盖） |
 | 坐标 | 所有子物体 Anchor Min/Max = (0.5, 0.5)、Pivot = (0.5, 0.5)；下表 pos = Anchored Position（相对父物体中心，x 向读者右、y 向上），size = Width × Height；Pos Z = 0；旋转 0；缩放 1 |
 | 层 | 根和所有子物体都在 **Default** 层（0） |
@@ -26,7 +26,7 @@
 
 ## 方向一外观（配色、精灵、两种面板）
 
-owner 2026-11-21 定方向一「暖木纸屋」：低饱和、有主次；面板分两种。**纸面板**（选关、设置、怎么玩）用浅纸面，能点的按钮有厚度和落影；**只看的屏**（以后的对战状态屏）用深板岩色平面，没有厚度和落影，上面不放可点的东西。「怎么玩」和设置共用中庭南墙一个外框，所以板面和标题牌与设置板一致（owner 2026-11-27）。设计稿：`.work/hub_design_v3/board_levels.png`、`board_states.png`、`screen_view.png`（不进仓库）。
+owner 2026-11-21 定方向一「暖木纸屋」：低饱和、有主次；面板分两种。**纸面板**（选关板、南墙大面板）用浅纸面，能点的按钮有厚度和落影；**只看的屏**（以后的对战状态屏）用深板岩色平面，没有厚度和落影，上面不放可点的东西。设计稿：`.work/hub_design_v3/board_levels.png`、`board_states.png`、`screen_view.png`（不进仓库）。
 
 颜色（sRGB）：
 
@@ -50,7 +50,7 @@ owner 2026-11-21 定方向一「暖木纸屋」：低饱和、有主次；面板
 | 精灵 | 用途 | 边框 (左,下,右,上) px |
 |---|---|---|
 | `HubCard_{Normal,Highlighted,Pressed,Disabled}` | 关卡卡片 Button 的四态：常态纸面加落影；悬停多一圈金黄；按下落影几乎消失、下沉；禁用变灰 | 40,40,40,40 |
-| `HubButtonGo_*`、`HubButtonVersus_*`、`HubButtonPlain_*`（各四态） | 有厚度的胶囊按钮：番茄（开始）、砖红（对战）、燕麦（设置箭头、翻页） | 56,40,56,40 |
+| `HubButtonGo_*`、`HubButtonPlain_*`（各四态）、`HubButtonVersus_Normal` | 有厚度的胶囊按钮：番茄（开始、再来一次）、燕麦（设置按钮、翻页、回大厅）；砖红对战胶囊只做卡片上的标签，只有常态一张 | 56,40,56,40 |
 | `HubRounded` | 白色圆角块，用 Image 颜色染色：板面、标题牌、标签签、设置行条纹 | 48,48,48,48 |
 | `HubStrip_Story` / `HubStrip_Versus` | 卡片左侧条：鼠尾草实色 / 砖红斜纹（不靠颜色也能区分） | 0 |
 | `HubBadge_Versus` | 对战卡的盾形章，上面叠 TMP「对战」 | 0 |

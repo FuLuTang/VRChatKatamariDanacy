@@ -208,8 +208,6 @@ namespace VRCKatamari.Editor.Hub
         /// </summary>
         public float UnityLightScale = 1f;
 
-        /// <summary>Board id -> its <c>frameGroup</c> (boards sharing one outer frame), when it has one.</summary>
-        public readonly Dictionary<string, string> BoardFrameGroups = new Dictionary<string, string>();
         /// <summary>Every prop model the hall places (props, then windows, then beams).</summary>
         public readonly List<PropPlacement> Props = new List<PropPlacement>();
 
@@ -315,8 +313,6 @@ namespace VRCKatamari.Editor.Hub
                     errors.Add("hub layout board '" + board.Id + "' frame '" + board.Frame
                         + "' is not one of the surfaces");
                 }
-                string group = b.GetString("frameGroup", "");
-                if (group.Length > 0) l.BoardFrameGroups[board.Id] = group;
                 l.Boards[board.Id] = board;
             }
 
@@ -865,8 +861,7 @@ namespace VRCKatamari.Editor.Hub
         /// The wall rectangles of this layout: <paramref name="openings"/> = each window model's
         /// opening (its model scaled to the window width); <paramref name="hung"/> = each prop
         /// hung on a wall (within 0.15 m of an inner face, its pivot above 0.3 m) and each wall
-        /// board's frame, boards sharing a frameGroup merged into one frame. Props without a size
-        /// are named in <paramref name="errors"/>.
+        /// board's frame. Props without a size are named in <paramref name="errors"/>.
         /// </summary>
         public void WallRects(Dictionary<string, Vector3> sizes, List<WallRect> hung, List<WallRect> openings,
             List<string> errors)
@@ -899,30 +894,15 @@ namespace VRCKatamari.Editor.Hub
                     along + width / 2f, p.Position.y, p.Position.y + size.y * p.Scale.y));
             }
 
-            var frames = new Dictionary<string, WallRect>(StringComparer.Ordinal);
             foreach (Board b in Boards.Values)
             {
                 string wall = WallAt(InnerHalf, b.Center.x, b.Center.z, 0.3f);
                 if (wall == null) continue;
                 float along = wall == "north" || wall == "south" ? b.Center.x : b.Center.z;
-                var r = new WallRect("board " + b.Id, wall, along - b.Size.x / 2f - BoardFrameMarginM,
+                hung.Add(new WallRect("board " + b.Id, wall, along - b.Size.x / 2f - BoardFrameMarginM,
                     along + b.Size.x / 2f + BoardFrameMarginM, b.Center.y - b.Size.y / 2f - BoardFrameMarginM,
-                    b.Center.y + b.Size.y / 2f + BoardFrameMarginM);
-                string group;
-                string key = BoardFrameGroups.TryGetValue(b.Id, out group) ? "frame " + group : r.Label;
-                WallRect have;
-                if (frames.TryGetValue(key, out have))
-                {
-                    r = new WallRect(key, wall, Math.Min(have.U0, r.U0), Math.Max(have.U1, r.U1),
-                        Math.Min(have.Y0, r.Y0), Math.Max(have.Y1, r.Y1));
-                }
-                else
-                {
-                    r.Label = key;
-                }
-                frames[key] = r;
+                    b.Center.y + b.Size.y / 2f + BoardFrameMarginM));
             }
-            hung.AddRange(frames.Values);
         }
 
         private static bool IsPowerOfTwo(int n)

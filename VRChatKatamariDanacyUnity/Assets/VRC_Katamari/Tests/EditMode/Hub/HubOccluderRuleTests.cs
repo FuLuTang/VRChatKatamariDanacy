@@ -207,13 +207,12 @@ namespace VRCKatamari.Tests
         }
 
         [Test]
-        public void PropsTheBallAndTheOldHubPadsAreNotFixedStructure()
+        public void PropsAndTheBallAreNotFixedStructure()
         {
             Assert.IsFalse(IsFixedGeometry("Island_story_01_bench_size/LevelContent/Props/basket"));
             Assert.IsFalse(IsFixedGeometry(
                 "Island_physics_test_field/LevelContent/C01/Props/beach_ball"));
             Assert.IsFalse(IsFixedGeometry("PlayerBall/BallPhysicsRoot/BallVisualRollRoot"));
-            Assert.IsFalse(IsFixedGeometry("HubPads/HubPad__ref_cancer"));
             Assert.IsFalse(IsFixedGeometry("LevelContent/hub/Structures"));
             Assert.IsFalse(IsFixedGeometry(""));
         }

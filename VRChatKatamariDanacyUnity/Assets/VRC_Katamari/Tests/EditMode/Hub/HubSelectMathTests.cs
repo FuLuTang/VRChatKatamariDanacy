@@ -1,13 +1,11 @@
 using NUnit.Framework;
-using UnityEngine;
 using VRCKatamari.Hub;
 
 namespace VRCKatamari.Tests
 {
     /// <summary>
     /// EditMode tests for the level-select list's rules: which catalogue entries a scene
-    /// offers and how they are renumbered, and where the pads stand. The expected pad
-    /// positions are hand-computed from "one row, centred on the room, one spacing apart".
+    /// offers and how they are renumbered.
     /// </summary>
     public class HubSelectMathTests
     {
@@ -96,98 +94,6 @@ namespace VRCKatamari.Tests
             // HubSpawn keeps the player in the hub.
             Assert.IsTrue(HubSelectMath.LevelMayOwnWorldSpawn(false));
             Assert.IsFalse(HubSelectMath.LevelMayOwnWorldSpawn(true));
-        }
-
-        // ------------------------------------------------------------------ pad layout
-
-        [Test]
-        public void OnePadStandsInTheMiddle()
-        {
-            Assert.AreEqual(0f, HubSelectMath.PadOffsetX(0, 1, 3.4f), 1e-6f);
-        }
-
-        [Test]
-        public void TwoPadsStandSymmetricallyHalfASpacingFromTheCentre()
-        {
-            // Spacing 3.4 m: the pads' centres are at -1.7 and +1.7.
-            Assert.AreEqual(-1.7f, HubSelectMath.PadOffsetX(0, 2, 3.4f), 1e-5f);
-            Assert.AreEqual(1.7f, HubSelectMath.PadOffsetX(1, 2, 3.4f), 1e-5f);
-        }
-
-        [Test]
-        public void ThreePadsPutTheMiddleOneAtTheCentre()
-        {
-            Assert.AreEqual(-3.4f, HubSelectMath.PadOffsetX(0, 3, 3.4f), 1e-5f);
-            Assert.AreEqual(0f, HubSelectMath.PadOffsetX(1, 3, 3.4f), 1e-5f);
-            Assert.AreEqual(3.4f, HubSelectMath.PadOffsetX(2, 3, 3.4f), 1e-5f);
-        }
-
-        [Test]
-        public void SpacingIsPadPlusGap()
-        {
-            Assert.AreEqual(3.4f, HubSelectMath.PadSpacing(2.8f, 0.6f), 1e-6f);
-        }
-
-        [Test]
-        public void PadCentreIsTheRoomCentreShiftedAlongTheRow()
-        {
-            // The hub room is centred on (1200, 0, 0); a pad sits 1.2 m toward +Z.
-            Vector3 center;
-
-            Assert.IsTrue(HubSelectMath.TryPadCenter(new Vector3(1200f, 0f, 0f), 1.2f, 1, 2,
-                2.8f, 0.6f, out center));
-
-            Assert.AreEqual(1201.7f, center.x, 1e-3f);
-            Assert.AreEqual(0f, center.y, 1e-6f);
-            Assert.AreEqual(1.2f, center.z, 1e-6f);
-        }
-
-        [Test]
-        public void PadCentreRefusesBadIndexAndBadNumbers()
-        {
-            Vector3 center;
-            Vector3 room = new Vector3(1200f, 0f, 0f);
-
-            Assert.IsFalse(HubSelectMath.TryPadCenter(room, 1.2f, 2, 2, 2.8f, 0.6f, out center));
-            Assert.IsFalse(HubSelectMath.TryPadCenter(room, 1.2f, -1, 2, 2.8f, 0.6f, out center));
-            Assert.IsFalse(HubSelectMath.TryPadCenter(room, 1.2f, 0, 0, 2.8f, 0.6f, out center));
-            Assert.IsFalse(HubSelectMath.TryPadCenter(room, 1.2f, 0, 1, 0f, 0.6f, out center));
-            Assert.IsFalse(HubSelectMath.TryPadCenter(room, 1.2f, 0, 1, 2.8f, -0.1f, out center));
-            Assert.IsFalse(HubSelectMath.TryPadCenter(room, float.NaN, 0, 1, 2.8f, 0.6f,
-                out center));
-            Assert.IsFalse(HubSelectMath.TryPadCenter(
-                new Vector3(float.PositiveInfinity, 0f, 0f), 1.2f, 0, 1, 2.8f, 0.6f, out center));
-        }
-
-        // ------------------------------------------------------------------ room width
-
-        [Test]
-        public void RoomWidthCountsPadsGapsAndBothMargins()
-        {
-            // 2 pads of 2.8, one 0.6 gap, 0.5 margin each side: 5.6 + 0.6 + 1.0 = 7.2.
-            Assert.AreEqual(7.2f, HubSelectMath.RoomWidthNeeded(2, 2.8f, 0.6f, 0.5f), 1e-5f);
-            // One pad has no gap: 2.8 + 1.0 = 3.8.
-            Assert.AreEqual(3.8f, HubSelectMath.RoomWidthNeeded(1, 2.8f, 0.6f, 0.5f), 1e-5f);
-        }
-
-        [Test]
-        public void TheEightMetreHubHoldsTwoPadsButNotThree()
-        {
-            Assert.IsTrue(HubSelectMath.PadsFit(2, 2.8f, 0.6f, 0.5f, 8f));
-            // 3 pads need 8.4 + 1.2 + 1.0 = 10.6 m.
-            Assert.IsFalse(HubSelectMath.PadsFit(3, 2.8f, 0.6f, 0.5f, 8f));
-            Assert.AreEqual(10.6f, HubSelectMath.RoomWidthNeeded(3, 2.8f, 0.6f, 0.5f), 1e-4f);
-        }
-
-        [Test]
-        public void RoomWidthOfNothingOrBadInputIsZeroAndNothingFits()
-        {
-            Assert.AreEqual(0f, HubSelectMath.RoomWidthNeeded(0, 2.8f, 0.6f, 0.5f));
-            Assert.AreEqual(0f, HubSelectMath.RoomWidthNeeded(1, 0f, 0.6f, 0.5f));
-            Assert.AreEqual(0f, HubSelectMath.RoomWidthNeeded(1, 2.8f, -1f, 0.5f));
-            Assert.AreEqual(0f, HubSelectMath.RoomWidthNeeded(1, 2.8f, 0.6f, float.NaN));
-            Assert.IsFalse(HubSelectMath.PadsFit(0, 2.8f, 0.6f, 0.5f, 100f));
-            Assert.IsFalse(HubSelectMath.PadsFit(1, 2.8f, 0.6f, 0.5f, float.NaN));
         }
     }
 }

@@ -49,6 +49,7 @@ namespace VRCKatamari.Versus
         private double returnedStart = -1.0;
         private float nextAttempt;
         private int attempts;
+        private string returnCause = "";
 
         private void Update()
         {
@@ -63,7 +64,12 @@ namespace VRCKatamari.Versus
             // Inside a round: go home when it is over.
             if (enteredStart >= 0.0 && returnedStart != enteredStart)
             {
-                if (VersusMatchMath.ShouldReturn(phase, now, enteredStart, start)) TryReturn();
+                if (VersusMatchMath.ShouldReturn(phase, now, enteredStart, start))
+                {
+                    returnCause = "phase=" + phase + " clockEnd=" + (now >= VersusMatchMath.PlayEnd(enteredStart))
+                        + " newRound=" + (start != enteredStart);
+                    TryReturn();
+                }
                 return;
             }
 
@@ -114,11 +120,11 @@ namespace VRCKatamari.Versus
         {
             if (Time.time < nextAttempt) return;
             int reason;
-            if (launcher.TryReturnToRoom(out reason))
+            if (launcher.TryReturnToRoomFor("versus", out reason))
             {
                 returnedStart = enteredStart;
                 attempts = 0;
-                Debug.Log("[versus] returned to the hub round=" + enteredStart);
+                Debug.Log("[versus] returned to the hub round=" + enteredStart + " cause: " + returnCause);
                 return;
             }
             attempts = attempts + 1;

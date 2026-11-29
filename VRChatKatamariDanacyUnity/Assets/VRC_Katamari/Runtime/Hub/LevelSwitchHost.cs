@@ -459,6 +459,8 @@ namespace VRCKatamari.Hub
                 + " obbs=" + motor.GetStaticObbCount() + "/" + motor.GetStaticObbCapacity()
                 + " obbOverflow=" + motor.GetStaticObbOverflowCount()
                 + " terrainTris=" + motor.GetTerrainMeshTriangleCount()
+                + " gridCellM=" + motor.GetTerrainGridCellM()
+                + " gridCells=" + motor.GetTerrainGridCellCount()
                 + " terrainOk=" + terrainOk
                 + " ground=" + groundOffset
                 + " startDiameter=" + motor.GetStartDiameterWorldM()

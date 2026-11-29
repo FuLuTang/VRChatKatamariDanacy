@@ -743,6 +743,17 @@ namespace VRCKatamari.Hub
         /// </remarks>
         public bool TryReturnToRoom(out int reason)
         {
+            return TryReturnToRoomFor("button", out reason);
+        }
+
+        /// <summary>
+        /// <see cref="TryReturnToRoom"/> with the name of who asks, which only labels the log
+        /// lines (a press says "button", the versus flow says "versus"). A separate method and
+        /// not an optional parameter, because UdonSharp's support for optional parameters is
+        /// not relied on here.
+        /// </summary>
+        public bool TryReturnToRoomFor(string cause, out int reason)
+        {
             reason = HubLoopMath.ReasonNone;
 
             if (controller == null)
@@ -778,13 +789,13 @@ namespace VRCKatamari.Hub
                     reason = HubLoopMath.ReasonRoundStillRunning;
                     return false;
                 }
-                Debug.Log("[hub] round aborted by return press level=" + controller.GetLevelId());
+                Debug.Log("[hub] round aborted by return cause=" + cause + " level=" + controller.GetLevelId());
             }
 
             automaticReturnArmed = false;
             automaticReturnInFlight = false;
             retryQueued = false;
-            BeginReturn("button");
+            BeginReturn(cause);
             return true;
         }
 

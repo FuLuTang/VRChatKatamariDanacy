@@ -164,6 +164,7 @@ namespace VRCKatamari.Story
                 + " terrain=" + motor.GetTerrainMeshTriangleCount() + "/"
                 + motor.GetTerrainMeshChunkCount()
                 + " grid=" + motor.GetTerrainGridCellCount()
+                + " gridCellM=" + motor.GetTerrainGridCellM()
                 + " overs=" + motor.GetTerrainOversizedTriangles()
                 // Candidate counts are PER QUERY, PER LAST STEP (not frame-accumulated):
                 // cands = support, candsContact = the contact sweep window.

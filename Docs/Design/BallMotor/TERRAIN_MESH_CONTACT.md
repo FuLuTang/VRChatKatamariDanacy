@@ -118,7 +118,10 @@ float GetLastTerrainQueryMicros();
 现在改成一个每步一次的候选集合：
 
 - **索引在 `SetTerrainMesh` 建一次**（`TerrainGridMath.TryBuild`，加载期，不在帧内）：
-  均匀 XZ 网格（默认 1 m，`terrainGridCellM` 可调 0.25–16 m），CSR 表
+  均匀 XZ 网格（格距**按每张图自动选**：`terrainGridCellM` 是目标/最小格距，默认 1 m；
+  `TerrainGridMath.ChooseCellM` 按该图地形的 XZ 外框把格距加大到「格数 ≤ 4096」的最小 0.25 m 档，
+  引用数/超大三角形表仍被拒时 `NextCellM` 再放大重试；实际值由 `GetTerrainGridCellM()`、
+  日志 `gridCellM=` 读出，vs_2 119.84×90.06 m 得 1.75 m，小图保持 1 m），CSR 表
   （`cellStart[]` + 扁平的 `cellTriangles[]`）、逐三角形 XZ 包围盒（4 个 float 数组）、
   逐三角形面 id（`2000+zone`，与全量扫描同一处铸造）。帧内零分配。
 - **每步**：按球心 ± 调用方给的**窗口**查格子，去重后得到一个候选表

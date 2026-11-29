@@ -24,12 +24,18 @@ namespace VRCKatamari.BallContact
     /// <see cref="CollectCandidates"/> writes into caller-owned buffers.
     /// </para>
     /// <para>
-    /// CELL SIZE. <see cref="DefaultCellM"/> is 1 m, the unit the v2 document's
-    /// <c>terrain.grid</c> describes. A smaller cell prunes more but makes each triangle span
-    /// more cells; a larger cell visits fewer cells but keeps more triangles in each. The
-    /// build REFUSES a grid that cannot fit the caps instead of silently dropping triangles
-    /// (see <see cref="RefusalReason"/>); the caller keeps the mesh and falls back to the
-    /// full scan, so collision never depends on the grid.
+    /// CELL SIZE IS PER MESH. <see cref="DefaultCellM"/> (1 m, the unit the v2 document's
+    /// <c>terrain.grid</c> describes) is only the TARGET and the lower bound: a smaller cell
+    /// prunes more but makes each triangle span more cells; a larger cell visits fewer cells
+    /// but keeps more triangles in each. <see cref="ChooseCellM"/> picks the smallest cell
+    /// (a multiple of <see cref="CellQuantumM"/>, at least the target) whose cell count fits
+    /// <see cref="MaxGridCells"/> for THIS mesh's extent, and <see cref="NextCellM"/> grows it
+    /// when the build still refuses on references or oversized triangles. So a hub that shares
+    /// one motor between maps gets 1 m on a small map and about 2 m on a 120 x 90 m one,
+    /// with no per-map tuning. The build still REFUSES a grid that cannot fit the caps even
+    /// at <see cref="MaxCellM"/> instead of silently dropping triangles (see
+    /// <see cref="RefusalReason"/>); the caller keeps the mesh and falls back to the full
+    /// scan, so collision never depends on the grid.
     /// </para>
     /// <para>
     /// THE CANDIDATE SET IS THE WINDOW, NOT THE CELL. <see cref="CollectCandidates"/> drops
@@ -57,8 +63,8 @@ namespace VRCKatamari.BallContact
         /// <summary>Most cells one grid may have (cellsX * cellsZ).</summary>
         /// <remarks>
         /// 4,096 at the 1 m default covers a 64 x 64 m terrain; the reference Cancer mesh
-        /// (3,456 triangles over roughly 40 x 40 m) is about 1,600. Past this the grid stops
-        /// paying for itself and the build refuses.
+        /// (3,456 triangles over roughly 40 x 40 m) is about 1,600. A bigger mesh does not
+        /// refuse: <see cref="ChooseCellM"/> grows the cell until the count fits.
         /// </remarks>
         public const int MaxGridCells = 4096;
 
@@ -95,11 +101,17 @@ namespace VRCKatamari.BallContact
         /// </remarks>
         public const int MaxOversizedTriangles = 256;
 
-        /// <summary>Default cell size, metres (matches the v2 <c>terrain.grid</c> unit).</summary>
+        /// <summary>
+        /// Default TARGET cell size, metres (matches the v2 <c>terrain.grid</c> unit); the
+        /// smallest cell a map is given, grown per map by <see cref="ChooseCellM"/>.
+        /// </summary>
         public const float DefaultCellM = 1f;
 
         public const float MinCellM = 0.25f;
         public const float MaxCellM = 16f;
+
+        /// <summary>Cell sizes are multiples of this, metres (the grown ladder's step).</summary>
+        public const float CellQuantumM = 0.25f;
 
         // Refusal codes. The MESH is never refused: the caller keeps it and runs the full
         // scan, so a grid refusal is a performance answer, never a collision answer.
@@ -131,14 +143,98 @@ namespace VRCKatamari.BallContact
             if (refusalCode == RefusalNone) return "";
             if (refusalCode == RefusalInvalidInput) return "grid input is not finite or in range";
             if (refusalCode == RefusalCellCount)
-                return "grid cells exceed the cap; raise the cell size (terrainGridCellM)";
+                return "grid cells exceed the cap even at the largest cell size";
             if (refusalCode == RefusalCellsPerTriangle)
-                return "a triangle spans more cells than the cap; raise the cell size";
+                return "a triangle spans more cells than the cap even at the largest cell size";
             if (refusalCode == RefusalReferences)
-                return "grid references exceed the cap; raise the cell size";
+                return "grid references exceed the cap even at the largest cell size";
             if (refusalCode == RefusalOversizedList)
-                return "more oversized triangles than the list holds; tessellate or raise the cell size";
+                return "more oversized triangles than the list holds even at the largest cell size; tessellate";
             return "unknown grid refusal";
+        }
+
+        /// <summary>
+        /// Cells <see cref="TryBuild"/> would make for this XZ extent at this cell size
+        /// (<c>(floor(ex/c)+1) * (floor(ez/c)+1)</c>), as a float so an absurd extent cannot
+        /// overflow an int; <c>float.MaxValue</c> for an unusable input.
+        /// </summary>
+        public static float CellCountFor(float extentX, float extentZ, float cellM)
+        {
+            if (!KatamariMath.IsFiniteFloat(extentX) || !KatamariMath.IsFiniteFloat(extentZ) ||
+                !KatamariMath.IsFiniteFloat(cellM) || cellM <= 0f || extentX < 0f ||
+                extentZ < 0f) return float.MaxValue;
+            return (Mathf.Floor(extentX / cellM) + 1f) * (Mathf.Floor(extentZ / cellM) + 1f);
+        }
+
+        /// <summary>
+        /// The cell size for one mesh: the smallest multiple of <see cref="CellQuantumM"/>
+        /// that is at least <paramref name="targetCellM"/> (clamped to the legal range) and
+        /// makes the cell count fit <paramref name="maxCells"/>.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// If the target already fits it is returned unchanged (a small map keeps its 1 m).
+        /// Otherwise it jumps to <c>sqrt(area / maxCells)</c>, which is a
+        /// LOWER bound of any fitting cell (the count is at least area / cell^2), rounds up to
+        /// the quantum, and steps by one quantum until the count fits, so the result is the
+        /// smallest fitting multiple and never larger than necessary by more than one quantum.
+        /// vs_2's 119.84 x 90.06 m gives 1.75 m (3,588 cells; 10,920 at 1 m).
+        /// </para>
+        /// <para>
+        /// Returns <see cref="MaxCellM"/> when even that does not fit (the build then refuses
+        /// and the motor keeps the full scan), and the clamped target for a non-finite or
+        /// negative extent (the build refuses that input itself).
+        /// </para>
+        /// <para>Pure and allocation-free; UdonSharp-safe.</para>
+        /// </remarks>
+        public static float ChooseCellM(float extentX, float extentZ, float targetCellM,
+            int maxCells)
+        {
+            float cell = targetCellM;
+            if (!KatamariMath.IsFiniteFloat(cell) || cell < MinCellM) cell = DefaultCellM;
+            if (cell > MaxCellM) cell = MaxCellM;
+            if (maxCells < 1) return cell;
+            if (!KatamariMath.IsFiniteFloat(extentX) || !KatamariMath.IsFiniteFloat(extentZ) ||
+                extentX < 0f || extentZ < 0f) return cell;
+            if (CellCountFor(extentX, extentZ, cell) <= (float)maxCells) return cell;
+
+            float estimate = Mathf.Sqrt(extentX * extentZ / (float)maxCells);
+            if (estimate < cell) estimate = cell;
+            cell = Mathf.Ceil(estimate / CellQuantumM) * CellQuantumM;
+            // 256 quanta is 64 m: far past MaxCellM, so the loop always ends at a fit or the cap.
+            for (int attempt = 0; attempt < 256; attempt++)
+            {
+                if (cell >= MaxCellM) return MaxCellM;
+                if (CellCountFor(extentX, extentZ, cell) <= (float)maxCells) return cell;
+                cell = cell + CellQuantumM;
+            }
+            return MaxCellM;
+        }
+
+        /// <summary>
+        /// The next, coarser cell size to retry with after a refusal that a coarser grid can
+        /// cure: 25% larger, rounded up to <see cref="CellQuantumM"/>, capped at
+        /// <see cref="MaxCellM"/> (returned unchanged once there, so the caller stops).
+        /// </summary>
+        public static float NextCellM(float cellM)
+        {
+            if (!KatamariMath.IsFiniteFloat(cellM) || cellM < MinCellM) return DefaultCellM;
+            if (cellM >= MaxCellM) return MaxCellM;
+            float next = Mathf.Ceil(cellM * 1.25f / CellQuantumM) * CellQuantumM;
+            if (next <= cellM) next = cellM + CellQuantumM;
+            if (next > MaxCellM) next = MaxCellM;
+            return next;
+        }
+
+        /// <summary>
+        /// True for a refusal a coarser cell can cure (too many cells, a triangle spanning too
+        /// many cells, too many references, too many oversized triangles); false for none and
+        /// for invalid input, which no cell size fixes.
+        /// </summary>
+        public static bool RefusalGrowsWithCoarserCell(int refusalCode)
+        {
+            return refusalCode == RefusalCellCount || refusalCode == RefusalCellsPerTriangle ||
+                   refusalCode == RefusalReferences || refusalCode == RefusalOversizedList;
         }
 
         /// <summary>

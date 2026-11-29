@@ -190,6 +190,16 @@ namespace VRCKatamari.BallLayers
                                  ": " + motor.GetTerrainGridRefusalReason() +
                                  "); support queries use the full chunk scan");
             }
+
+            // One line per registration (setup cadence, never per frame): which cell size and
+            // how many cells THIS terrain got, so an operator can check each map's grid.
+            Debug.Log("[TerrainFieldHost] terrain '" + terrainId + "' registered: tris=" +
+                      motor.GetTerrainMeshTriangleCount() + " chunks=" +
+                      motor.GetTerrainMeshChunkCount() + " gridCellM=" +
+                      motor.GetTerrainGridCellM() + " (target " +
+                      motor.GetTerrainGridTargetCellM() + ") gridCells=" +
+                      motor.GetTerrainGridCellCount() + " overs=" +
+                      motor.GetTerrainOversizedTriangles() + " refusal=" + gridRefusal);
             return true;
         }
     }

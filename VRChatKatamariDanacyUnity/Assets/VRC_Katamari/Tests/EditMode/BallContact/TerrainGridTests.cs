@@ -102,7 +102,7 @@ namespace VRCKatamari.Tests
                 "the detail names the cell count that broke the cap");
             Assert.AreEqual(0, cellCount);
             Assert.AreEqual(0, references);
-            Assert.AreEqual("grid cells exceed the cap; raise the cell size (terrainGridCellM)",
+            Assert.AreEqual("grid cells exceed the cap even at the largest cell size",
                 TerrainGridMath.RefusalReason(code));
         }
 

@@ -192,6 +192,66 @@ namespace VRCKatamari.Tests
                 "the grid at least halves the per-step triangle iterations on this fixture");
         }
 
+        /// <summary>A flat nx x nz mesh of 10 m quads from the origin, in one chunk.</summary>
+        private void RegisterWideFlatMesh(int nx, int nz)
+        {
+            int sideX = nx + 1;
+            Vector3[] vertices = new Vector3[sideX * (nz + 1)];
+            for (int z = 0; z <= nz; z++)
+            {
+                for (int x = 0; x <= nx; x++)
+                {
+                    vertices[z * sideX + x] = new Vector3(10f * x, 0f, 10f * z);
+                }
+            }
+            int[] indices = new int[nx * nz * 6];
+            int at = 0;
+            for (int z = 0; z < nz; z++)
+            {
+                for (int x = 0; x < nx; x++)
+                {
+                    int corner = z * sideX + x;
+                    indices[at] = corner;
+                    indices[at + 1] = corner + sideX;
+                    indices[at + 2] = corner + sideX + 1;
+                    indices[at + 3] = corner;
+                    indices[at + 4] = corner + sideX + 1;
+                    indices[at + 5] = corner + 1;
+                    at = at + 6;
+                }
+            }
+            int[] starts = { 0 };
+            int[] counts = { indices.Length / 3 };
+            int[] zones = { 0 };
+            RegisterMesh(vertices, indices, starts, counts, zones, 1);
+        }
+
+        [Test]
+        public void TheGridCellIsChosenPerMeshAndDoesNotLeakIntoTheNextMap()
+        {
+            // A 120 x 90 m mesh (the vs_2 size: 121 x 91 = 11,011 cells at 1 m) gets a coarser
+            // cell instead of falling back to the full scan; the serialized target stays 1 m.
+            RegisterWideFlatMesh(12, 9);
+            Assert.IsTrue((bool)Invoke("IsTerrainGridReady"), "the big map still has a grid");
+            Assert.AreEqual(0, (int)Invoke("GetTerrainGridRefusalCode"));
+            float bigCell = (float)Invoke("GetTerrainGridCellM");
+            Assert.That(bigCell, Is.GreaterThan(1f).And.LessThanOrEqualTo(2.25f),
+                "about 2 m for a 120 x 90 m map");
+            Assert.That((int)Invoke("GetTerrainGridCellCount"),
+                Is.GreaterThan(0).And.LessThanOrEqualTo(4096));
+            Assert.AreEqual(1f, (float)Invoke("GetTerrainGridTargetCellM"), 1e-6f,
+                "the target is never overwritten");
+            Assert.AreEqual(1f, (float)GetField("terrainGridCellM"), 1e-6f);
+
+            // The same motor switched to a small map goes back to the 1 m target.
+            Invoke("ClearTerrainMesh");
+            Assert.AreEqual(0f, (float)Invoke("GetTerrainGridCellM"), 1e-6f, "cleared with the mesh");
+            RegisterWideFlatMesh(2, 2);
+            Assert.IsTrue((bool)Invoke("IsTerrainGridReady"));
+            Assert.AreEqual(1f, (float)Invoke("GetTerrainGridCellM"), 1e-6f,
+                "a 20 x 20 m map is not left at the previous map's coarser cell");
+        }
+
         [Test]
         public void TheV2SolverReadsTheContactListItCollectedLast()
         {

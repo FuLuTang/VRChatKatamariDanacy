@@ -98,10 +98,13 @@ namespace VRCKatamari.BallMotor
         // ---- Terrain support (static box tops, the step rule, gravity fall) ----
         // PROVISIONAL values, all from Docs/Design/BallMotor/README.md「关卡几何宿主 LevelArenaHost」节.
         //
-        // Cell size of the uniform XZ grid the motor builds over the terrain mesh at
-        // SetTerrainMesh time (TerrainGridMath). 1 m matches the v2 document's terrain.grid
-        // unit; a refused grid is reported and the query falls back to the full scan, so
-        // this is a speed knob only.
+        // TARGET (= minimum) cell size of the uniform XZ grid the motor builds over each
+        // terrain mesh at SetTerrainMesh time (TerrainGridMath). 1 m matches the v2
+        // document's terrain.grid unit. The cell actually used is chosen PER MESH and is never
+        // smaller than this: a mesh whose cell count would exceed TerrainGridMath.MaxGridCells
+        // at the target gets the smallest coarser cell that fits (terrainGridBuiltCellM below),
+        // so a hub that shares this motor between maps needs no per-map value. A refused grid
+        // is reported and the query falls back to the full scan; this is a speed knob only.
         [SerializeField] private float terrainGridCellM = 1f;
 
         // Terrain mesh contact (LEVEL_FORMAT_V2 §13). Default FALSE: with it off no terrain
@@ -472,8 +475,10 @@ namespace VRCKatamari.BallMotor
         private int[] terrainCellCursor;
         private float terrainGridOriginX;
         private float terrainGridOriginZ;
-        // terrainGridCellM (the built cell size) IS the serialized knob above: the build
-        // clamps it in place, so a reader sees what was actually used.
+        // The cell size THIS mesh's grid was built with (0 while no grid). Separate from the
+        // serialized target terrainGridCellM, which is never written at runtime, so one
+        // map's coarser cell cannot leak into the next map's build.
+        private float terrainGridBuiltCellM;
         private int terrainGridCellsX;
         private int terrainGridCellsZ;
         private int terrainGridCellCount;
@@ -3198,7 +3203,7 @@ namespace VRCKatamari.BallMotor
             // queries read the negative count as the full scan, and the diagnostic shows -1
             // rather than a partial set that would silently change which surface supports.
             terrainCandidateCount = TerrainGridMath.CollectCandidates(center.x, center.z,
-                halfExtent, terrainGridCellM, terrainGridOriginX,
+                halfExtent, terrainGridBuiltCellM, terrainGridOriginX,
                 terrainGridOriginZ, terrainGridCellsX, terrainGridCellsZ,
                 terrainGridCellCount, terrainCellStart, terrainCellTriangles,
                 terrainTriangleMinX, terrainTriangleMaxX, terrainTriangleMinZ,
@@ -4295,9 +4300,13 @@ namespace VRCKatamari.BallMotor
         /// silent performance cliff cannot happen.
         /// </para>
         /// <para>
-        /// The cell size is the serialized <c>terrainGridCellM</c> clamped to the grid's
-        /// range; the origin and cell counts come from the chunk AABBs' union, which is the
-        /// mesh's true XZ extent.
+        /// The cell size is chosen per mesh: <see cref="TerrainGridMath.ChooseCellM"/> starts
+        /// from the serialized target <c>terrainGridCellM</c> and grows it until the cell
+        /// count fits; if the build still refuses on references or oversized triangles the
+        /// cell grows again (<see cref="TerrainGridMath.NextCellM"/>) up to the largest
+        /// legal size. The origin and extent come from the chunk AABBs' union, which is
+        /// the mesh's true XZ extent. The built size and count are readable through
+        /// <see cref="GetTerrainGridCellM"/> / <see cref="GetTerrainGridCellCount"/>.
         /// </para>
         /// </remarks>
         private void BuildTerrainGrid(int chunkCount)
@@ -4329,28 +4338,40 @@ namespace VRCKatamari.BallMotor
                 if (chunkHigh.z > maxZ) maxZ = chunkHigh.z;
             }
 
-            float cellM = terrainGridCellM;
-            if (!KatamariMath.IsFiniteFloat(cellM) || cellM < TerrainGridMath.MinCellM)
-                cellM = TerrainGridMath.DefaultCellM;
-            if (cellM > TerrainGridMath.MaxCellM) cellM = TerrainGridMath.MaxCellM;
+            float cellM = TerrainGridMath.ChooseCellM(maxX - minX, maxZ - minZ,
+                terrainGridCellM, TerrainGridMath.MaxGridCells);
 
-            int refusalCode;
-            int refusalDetail;
-            int cellsX;
-            int cellsZ;
-            int cellCount;
-            int referenceCount;
-            int oversizedCount;
-            float originX;
-            float originZ;
-            if (!TerrainGridMath.TryBuild(minX, minZ, maxX, maxZ, cellM,
-                terrainVertices, terrainIndices, terrainTriangleCount, terrainChunkStarts,
-                terrainChunkTriangleCounts, terrainChunkZoneIds, chunkCount,
-                terrainTriangleMinX, terrainTriangleMaxX, terrainTriangleMinZ,
-                terrainTriangleMaxZ, terrainTriangleSurfaceId, terrainCellStart,
-                terrainCellTriangles, terrainCellCursor, terrainOversizedTriangles,
-                out originX, out originZ, out cellsX, out cellsZ, out cellCount,
-                out referenceCount, out oversizedCount, out refusalCode, out refusalDetail))
+            // Initialised: the compiler cannot prove the retry loop runs at least once.
+            int refusalCode = TerrainGridMath.RefusalNone;
+            int refusalDetail = 0;
+            int cellsX = 0;
+            int cellsZ = 0;
+            int cellCount = 0;
+            int referenceCount = 0;
+            int oversizedCount = 0;
+            float originX = 0f;
+            float originZ = 0f;
+            bool built = false;
+            // The first build normally succeeds. A refusal a coarser cell cures (too many
+            // references / oversized triangles on a dense mesh) retries with the next size; the
+            // loop ends at the largest legal cell, so it always terminates.
+            for (int attempt = 0; attempt < 64; attempt++)
+            {
+                built = TerrainGridMath.TryBuild(minX, minZ, maxX, maxZ, cellM,
+                    terrainVertices, terrainIndices, terrainTriangleCount, terrainChunkStarts,
+                    terrainChunkTriangleCounts, terrainChunkZoneIds, chunkCount,
+                    terrainTriangleMinX, terrainTriangleMaxX, terrainTriangleMinZ,
+                    terrainTriangleMaxZ, terrainTriangleSurfaceId, terrainCellStart,
+                    terrainCellTriangles, terrainCellCursor, terrainOversizedTriangles,
+                    out originX, out originZ, out cellsX, out cellsZ, out cellCount,
+                    out referenceCount, out oversizedCount, out refusalCode,
+                    out refusalDetail);
+                if (built) break;
+                if (!TerrainGridMath.RefusalGrowsWithCoarserCell(refusalCode)) break;
+                if (cellM >= TerrainGridMath.MaxCellM) break;
+                cellM = TerrainGridMath.NextCellM(cellM);
+            }
+            if (!built)
             {
                 // A refused grid leaves NO grid behind (the build zeroes its geometry outs):
                 // the mesh keeps its collision through the full scan and the code names why.
@@ -4358,13 +4379,14 @@ namespace VRCKatamari.BallMotor
                 terrainGridRefusalDetail = refusalDetail;
                 terrainGridReady = false;
                 terrainGridCellCount = 0;
+                terrainGridBuiltCellM = 0f;
                 terrainOversizedCount = 0;
                 return;
             }
 
             terrainGridOriginX = originX;
             terrainGridOriginZ = originZ;
-            terrainGridCellM = cellM;
+            terrainGridBuiltCellM = cellM;
             terrainGridCellsX = cellsX;
             terrainGridCellsZ = cellsZ;
             terrainGridCellCount = cellCount;
@@ -4393,6 +4415,7 @@ namespace VRCKatamari.BallMotor
             terrainMeshReady = false;
             terrainGridReady = false;
             terrainGridCellCount = 0;
+            terrainGridBuiltCellM = 0f;
             terrainGridRefusalCode = TerrainGridMath.RefusalNone;
             terrainGridRefusalDetail = 0;
             terrainCandidateCount = 0;
@@ -4491,10 +4514,19 @@ namespace VRCKatamari.BallMotor
             return terrainGridCellCount;
         }
 
-        /// <summary>The cell size the grid was actually built with, metres.</summary>
-        public float GetTerrainGridCellM()
+        /// <summary>The serialized target (minimum) cell size, metres; read-only at runtime.</summary>
+        public float GetTerrainGridTargetCellM()
         {
             return terrainGridCellM;
+        }
+
+        /// <summary>
+        /// The cell size the current terrain's grid was actually built with, metres (0 when
+        /// the grid was refused or no mesh is set). Chosen per mesh, never below the target.
+        /// </summary>
+        public float GetTerrainGridCellM()
+        {
+            return terrainGridBuiltCellM;
         }
 
         /// <summary>

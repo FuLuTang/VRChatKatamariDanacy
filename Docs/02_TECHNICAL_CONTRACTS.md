@@ -151,3 +151,4 @@ PC-only仍要限制CPU、Udon、Draw Call、音源、透明特效和网络开销
 90Hz头显整帧预算约11.1ms；其中还包括VRChat与玩家Avatar，不能全给这个游戏。
 性能报告必须列硬件、头显刷新率、分辨率、Avatar条件、4球同时高速吸附的P95帧时间。
 本包不声称达到任何FPS或既定联网延迟。
+已做的性能优化与实测数字见 [性能优化总览](Design/Performance/PERFORMANCE.md)。

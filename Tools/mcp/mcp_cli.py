@@ -410,8 +410,11 @@ def open_session(args: argparse.Namespace) -> McpSession:
     instance = getattr(args, "instance", None)
     if instance:
         result = session.call_tool("set_active_instance", {"instance": instance})
-        if result.get("isError"):
-            raise CliError(f"set_active_instance {instance} failed: {json.dumps(result, ensure_ascii=False)}")
+        # The server reports a missing instance as {"success": false} without isError and then
+        # keeps routing to whatever editor is left; never let a call reach another project.
+        text = json.dumps(result, ensure_ascii=False)
+        if result.get("isError") or '"success": false' in text or "not found" in text:
+            raise CliError(f"set_active_instance {instance} failed (editor gone?): {text}")
     return session
 
 

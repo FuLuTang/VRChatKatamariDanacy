@@ -126,6 +126,7 @@ namespace VRCKatamari.Pickup
         private const int HiddenReasonScaleInvalid = 2;
         private const int HiddenReasonNoRoot = 3;
         private const int HiddenReasonNoTransform = 4;
+        private const int HiddenReasonTakenByOther = 5;
 
         // The motor's queue is four slots today. This buffer bounds how many nearest props
         // one scan offers it; it is deliberately larger than the queue so a bigger motor
@@ -1868,6 +1869,97 @@ namespace VRCKatamari.Pickup
             seenEvents = total;
         }
 
+        // ------------------------------------------------------------------
+        // Versus support (additive): the shared ledger's owner decides who got an item;
+        // these let the match layer reconcile this host with that verdict.
+        // ------------------------------------------------------------------
+
+        /// <summary>Row of the prop with this item id, or -1 for an empty or unknown id.</summary>
+        public int GetPropRowOf(string itemId)
+        {
+            if (itemId == null || itemId.Length == 0) return -1;
+            if (itemIds == null) return -1;
+            return FindPropIndex(itemId);
+        }
+
+        /// <summary>True when the row's prop is currently attached to the ball.</summary>
+        public bool IsPropAttached(int row)
+        {
+            if (propStates == null || row < 0 || row >= propCount || row >= propStates.Length) return false;
+            return propStates[row] == StateAttached;
+        }
+
+        /// <summary>
+        /// Another player's absorb of this item was confirmed: takes it off the field here.
+        /// Acts only on a free row; returns false otherwise.
+        /// </summary>
+        public bool MarkTakenByOther(int row)
+        {
+            if (propStates == null || row < 0 || row >= propCount || row >= propStates.Length) return false;
+            if (propStates[row] != StateFree) return false;
+            if (motor != null) motor.WithdrawCandidateUnlessAccepted(itemIds[row]);
+            ForgetQueued(row);
+            HideProp(row, HiddenReasonTakenByOther);
+            if (arenaHost != null) arenaHost.RemoveSolidsOf(itemIds[row]);
+            if (fallHost != null) fallHost.OnPropAbsorbed(row);
+            return true;
+        }
+
+        /// <summary>
+        /// Undoes one locally predicted attach (the owner gave the item to someone else).
+        /// With hide true the prop ends hidden like <see cref="MarkTakenByOther"/>; with hide
+        /// false it returns to the field as a free prop. Returns false unless the row is attached.
+        /// </summary>
+        /// <remarks>
+        /// Known limit: the prop's arena static solid was removed at the original attach and
+        /// is not restored on the hide=false path (<c>RestoreRemovedSolids</c> can only restore
+        /// them all), so a returned prop has no arena collision until the next field reset.
+        /// </remarks>
+        public bool UndoAttach(int row, bool hide)
+        {
+            if (propStates == null || propTransforms == null) return false;
+            if (row < 0 || row >= propCount || row >= propStates.Length) return false;
+            if (propStates[row] != StateAttached) return false;
+            if (motor != null) motor.DetachRadialProxy(itemIds[row]);
+            Transform prop = propTransforms[row];
+            if (prop != null)
+            {
+                prop.SetParent(originalParents[row]);
+                prop.localPosition = originalLocalPositions[row];
+                prop.localRotation = originalLocalRotations[row];
+                prop.gameObject.SetActive(originalActiveStates[row]);
+            }
+            if (propColliders != null && row < propColliders.Length && propColliders[row] != null)
+                propColliders[row].enabled = true;
+            if (attachedCount > 0) attachedCount = attachedCount - 1;
+            if (DisplayRowReady(row))
+            {
+                // The row stays in the attach history but is marked buried, so the rebuilt
+                // groups no longer count it; its own renderers go back to their original flags.
+                AttachedDisplayMath.MarkBuried(row, displaySeq, displayBuried, displayBig,
+                    displayBigCount, displayRecent, displayRecentCount);
+                RebuildDisplay();
+                SetDisplayRenderers(row, true);
+            }
+            if (hide)
+            {
+                propStates[row] = StateHidden;
+                ForgetQueued(row);
+                nextBlockingScanTime = 0f;
+                if (propColliders != null && row < propColliders.Length && propColliders[row] != null)
+                    propColliders[row].enabled = false;
+                if (prop != null) prop.gameObject.SetActive(false);
+            }
+            else
+            {
+                // The arena static solid of this prop does not come back (known limit above).
+                propStates[row] = StateFree;
+                nextBlockingScanTime = 0f;
+                nextScanTime = 0f;
+            }
+            return true;
+        }
+
         /// <summary>Index of the prop with this item id, or -1 when it is not this host's.</summary>
         private int FindPropIndex(string itemId)
         {
@@ -2231,6 +2323,16 @@ namespace VRCKatamari.Pickup
             // Same reason as AttachProp: a hidden prop must lose its wall/floor role in
             // the scan that follows this event, not one scan interval later.
             nextBlockingScanTime = 0f;
+            if (reason == HiddenReasonTakenByOther)
+            {
+                // Not a fault: another player's confirmed absorb took it. No counters, no
+                // warning, no lastHiddenReason.
+                if (propColliders != null && index < propColliders.Length && propColliders[index] != null)
+                    propColliders[index].enabled = false;
+                Transform takenProp = propTransforms[index];
+                if (takenProp != null) takenProp.gameObject.SetActive(false);
+                return;
+            }
             hiddenCount = hiddenCount + 1;
             lastHiddenReason = reason;
             lastHiddenItemId = itemIds[index];
@@ -2254,6 +2356,7 @@ namespace VRCKatamari.Pickup
             if (reason == HiddenReasonScaleInvalid) return "non-positive or non-finite scale";
             if (reason == HiddenReasonNoRoot) return "attachmentRoot not wired";
             if (reason == HiddenReasonNoTransform) return "prop Transform not wired";
+            if (reason == HiddenReasonTakenByOther) return "taken by another player";
             return "unknown";
         }
 

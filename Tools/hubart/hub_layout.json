@@ -854,6 +854,25 @@
     "maxDeltaMps": 12.0
    },
    "proxyColor": "#C9B48C"
+  },
+  "ledger": {
+   "notes": "The shared ledger and the bank zones (VERSUS_MODE B4). Written to the VersusLedger / VersusLedgerClient / VersusAnchorBeams behaviours by VersusAssembler. anchorRadiusM / anchorHeightM = a ball centre this near a zone marker horizontally, and at most this far above it, banks (the zone's circle is as wide as the radius); claimBatchSeconds = absorption claims go to the owner at most this often (up to 8 per batch); resendSeconds = a claim or hop the owner has not answered is sent again after this; serializeMinSeconds = the owner sends the synced rows at most this often (24 waiting commits send at once); snapshotSeconds / snapshotEveryCommits = the full ownership table goes out after this many seconds with something new or this many commits; hopGraceSeconds = a hop for the zone that went out this long ago still counts; hopToleranceSeconds = how much sooner than 0.5 s a hop may follow the previous one (jitter); logIntervalSeconds = seconds between [versus-ledger] lines. The rules themselves (60 s per zone, a hop every 0.5 s, 10 per cent of the starting diameter, 10 points) are VersusBankMath constants, not tuning. beam = the lit zone's light: heightM tall, as wide as the zone, color / alpha translucent, ringWidthM = the ground ring's width.",
+   "anchorRadiusM": 3.0,
+   "anchorHeightM": 4.0,
+   "claimBatchSeconds": 0.25,
+   "resendSeconds": 1.0,
+   "serializeMinSeconds": 0.2,
+   "snapshotSeconds": 5.0,
+   "snapshotEveryCommits": 24,
+   "hopGraceSeconds": 0.5,
+   "hopToleranceSeconds": 0.1,
+   "logIntervalSeconds": 5.0,
+   "beam": {
+    "heightM": 40.0,
+    "color": "#FFE08A",
+    "alpha": 0.28,
+    "ringWidthM": 0.5
+   }
   }
  },
  "hall": {

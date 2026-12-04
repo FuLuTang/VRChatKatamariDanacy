@@ -49,6 +49,29 @@ namespace VRCKatamari.Editor.Hub
             public Color ProxyColor = new Color(0.79f, 0.71f, 0.55f, 1f);
         }
 
+        /// <summary>
+        /// The shared ledger and bank zone parameters of <c>versus.ledger</c> (VERSUS_MODE B4). The block is optional;
+        /// the rules themselves (zone period, hop interval, per-hop shrink, points) are
+        /// <see cref="VRCKatamari.Versus.VersusBankMath"/> constants and are not tuning.
+        /// </summary>
+        public sealed class LedgerSpec
+        {
+            public float AnchorRadiusM = VRCKatamari.Versus.VersusAnchorMath.FlatRadiusM;
+            public float AnchorHeightM = 4f;
+            public float ClaimBatchSeconds = 0.25f;
+            public float ResendSeconds = 1f;
+            public float SerializeMinSeconds = 0.2f;
+            public float SnapshotSeconds = 5f;
+            public int SnapshotEveryCommits = 24;
+            public float HopGraceSeconds = 0.5f;
+            public float HopToleranceSeconds = 0.1f;
+            public float LogIntervalSeconds = 5f;
+            public float BeamHeightM = 40f;
+            public Color BeamColor = new Color(1f, 0.878f, 0.541f, 1f);
+            public float BeamAlpha = 0.28f;
+            public float RingWidthM = 0.5f;
+        }
+
         /// <summary>A wall board a display sits on: where its canvas is, how it faces, how large it is in canvas units.</summary>
         public sealed class BoardSpec
         {
@@ -67,6 +90,7 @@ namespace VRCKatamari.Editor.Hub
         public BoardSpec North;
         public float CanvasMetresPerUnit = 0.001f;
         public BallSyncSpec BallSync = new BallSyncSpec();
+        public LedgerSpec Ledger = new LedgerSpec();
 
         /// <summary>The roster slot colours, slot 0-7.</summary>
         public readonly List<Color> SlotColors = new List<Color>();
@@ -183,6 +207,7 @@ namespace VRCKatamari.Editor.Hub
                     + VRCKatamari.Versus.VersusMatchMath.MaxPlayers);
 
             ReadBallSync(versus.Get("ballSync"), l.BallSync, errors);
+            ReadLedger(versus.Get("ledger"), l.Ledger, errors);
 
             layout = l;
             return errors.Count == before;
@@ -240,6 +265,61 @@ namespace VRCKatamari.Editor.Hub
                 errors.Add(at + "bounce.separationGain " + b.BounceSeparationGain + " is not in 0-50");
             if (!(b.BounceMaxDeltaMps > 0f && b.BounceMaxDeltaMps <= 100f))
                 errors.Add(at + "bounce.maxDeltaMps " + b.BounceMaxDeltaMps + " is not in (0, 100]");
+        }
+
+        // Absent block: the defaults. Present: every number must be sound together.
+        private static void ReadLedger(LevelJsonNode node, LedgerSpec b, List<string> errors)
+        {
+            if (node == null || !node.IsObject) return;
+            b.AnchorRadiusM = node.GetFloat("anchorRadiusM", b.AnchorRadiusM);
+            b.AnchorHeightM = node.GetFloat("anchorHeightM", b.AnchorHeightM);
+            b.ClaimBatchSeconds = node.GetFloat("claimBatchSeconds", b.ClaimBatchSeconds);
+            b.ResendSeconds = node.GetFloat("resendSeconds", b.ResendSeconds);
+            b.SerializeMinSeconds = node.GetFloat("serializeMinSeconds", b.SerializeMinSeconds);
+            b.SnapshotSeconds = node.GetFloat("snapshotSeconds", b.SnapshotSeconds);
+            b.SnapshotEveryCommits = node.GetInt("snapshotEveryCommits", b.SnapshotEveryCommits);
+            b.HopGraceSeconds = node.GetFloat("hopGraceSeconds", b.HopGraceSeconds);
+            b.HopToleranceSeconds = node.GetFloat("hopToleranceSeconds", b.HopToleranceSeconds);
+            b.LogIntervalSeconds = node.GetFloat("logIntervalSeconds", b.LogIntervalSeconds);
+            LevelJsonNode beam = node.Get("beam");
+            if (beam != null && beam.IsObject)
+            {
+                b.BeamHeightM = beam.GetFloat("heightM", b.BeamHeightM);
+                b.BeamAlpha = beam.GetFloat("alpha", b.BeamAlpha);
+                b.RingWidthM = beam.GetFloat("ringWidthM", b.RingWidthM);
+                string color = beam.GetString("color", "");
+                if (color.Length > 0 && !TryParseHex(color, out b.BeamColor))
+                    errors.Add("hub layout versus.ledger.beam.color '" + color + "' is not a #RRGGBB colour");
+            }
+
+            const string at = "hub layout versus.ledger.";
+            if (!(b.AnchorRadiusM >= 0.5f && b.AnchorRadiusM <= 30f))
+                errors.Add(at + "anchorRadiusM " + b.AnchorRadiusM + " is not in 0.5-30");
+            if (!(b.AnchorHeightM >= 1f && b.AnchorHeightM <= 50f))
+                errors.Add(at + "anchorHeightM " + b.AnchorHeightM + " is not in 1-50");
+            if (!(b.ClaimBatchSeconds >= 0.05f && b.ClaimBatchSeconds <= 1f))
+                errors.Add(at + "claimBatchSeconds " + b.ClaimBatchSeconds + " is not in 0.05-1");
+            if (!(b.ResendSeconds > b.ClaimBatchSeconds && b.ResendSeconds <= 10f))
+                errors.Add(at + "resendSeconds " + b.ResendSeconds + " must exceed claimBatchSeconds (and be at most 10)");
+            if (!(b.SerializeMinSeconds >= 0.05f && b.SerializeMinSeconds <= 1f))
+                errors.Add(at + "serializeMinSeconds " + b.SerializeMinSeconds + " is not in 0.05-1");
+            if (!(b.SnapshotSeconds >= 1f && b.SnapshotSeconds <= 60f))
+                errors.Add(at + "snapshotSeconds " + b.SnapshotSeconds + " is not in 1-60");
+            if (b.SnapshotEveryCommits < 1 || b.SnapshotEveryCommits > VRCKatamari.Versus.VersusLedgerMath.DeltaCapacity - 4)
+                errors.Add(at + "snapshotEveryCommits " + b.SnapshotEveryCommits + " is not in 1-"
+                    + (VRCKatamari.Versus.VersusLedgerMath.DeltaCapacity - 4)
+                    + " (the increment ring holds " + VRCKatamari.Versus.VersusLedgerMath.DeltaCapacity + ")");
+            if (!(b.HopGraceSeconds >= 0f && b.HopGraceSeconds <= 2f))
+                errors.Add(at + "hopGraceSeconds " + b.HopGraceSeconds + " is not in 0-2");
+            if (!(b.HopToleranceSeconds >= 0f && b.HopToleranceSeconds < VRCKatamari.Versus.VersusBankMath.HopIntervalSeconds))
+                errors.Add(at + "hopToleranceSeconds " + b.HopToleranceSeconds + " must be in 0 and below the hop interval");
+            if (!(b.LogIntervalSeconds >= 1f && b.LogIntervalSeconds <= 600f))
+                errors.Add(at + "logIntervalSeconds " + b.LogIntervalSeconds + " is not in 1-600");
+            if (!(b.BeamHeightM >= 1f && b.BeamHeightM <= 200f))
+                errors.Add(at + "beam.heightM " + b.BeamHeightM + " is not in 1-200");
+            if (!(b.BeamAlpha > 0f && b.BeamAlpha <= 1f)) errors.Add(at + "beam.alpha " + b.BeamAlpha + " is not in (0, 1]");
+            if (!(b.RingWidthM > 0f && b.RingWidthM < b.AnchorRadiusM))
+                errors.Add(at + "beam.ringWidthM " + b.RingWidthM + " must be positive and less than anchorRadiusM");
         }
 
         /// <summary>#RRGGBB to a colour (by hand: <c>ColorUtility</c> is an engine native the plain test run cannot call).</summary>

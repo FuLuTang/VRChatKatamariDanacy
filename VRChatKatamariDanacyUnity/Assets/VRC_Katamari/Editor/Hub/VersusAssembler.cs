@@ -141,6 +141,7 @@ namespace VRCKatamari.Editor.Hub
             var recommended = new List<int>();
             var diameters = new List<float>();
             var playable = new List<bool>();
+            var mapSources = new List<MapSource>();
             var markers = new List<Object>();
             var thumbnails = new List<Color>();
             for (int i = 0; i < layout.Maps.Count; i++)
@@ -168,6 +169,7 @@ namespace VRCKatamari.Editor.Hub
                 HubLevelCatalog.LevelEntry entry = HubLevelCatalog.FindLevel(catalog, spec.LevelId);
                 float diameter = entry != null && entry.start != null ? entry.start.diameterM : 0f;
                 levelIds.Add(spec.LevelId);
+                mapSources.Add(source);
                 names.Add(spec.Name);
                 hubIndices.Add(source.HubIndex);
                 recommended.Add(spec.RecommendedMax);
@@ -218,6 +220,9 @@ namespace VRCKatamari.Editor.Hub
             // ---- the ball pool: the eight ball objects and the pool manager (B3) ----
             AssembleBalls(layout, match, flow, levelSwitch, hubIndices, scene, c, lines);
 
+            // ---- the shared ledger, the bank zones and their beams (B4) ----
+            AssembleLedger(layout, match, flow, levelSwitch, mapSources, hubIndices, round, c, lines);
+
             // ---- the two boards ----
             var kit = new Kit { C = c };
             kit.Font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(HubAssembler.PanelFontPath);
@@ -247,13 +252,14 @@ namespace VRCKatamari.Editor.Hub
             HubAssembler.VerifyTable(match, new[]
             {
                 "mapLevelIds", "mapLabels", "mapDiameterM", "mapHubIndices", "mapRecommended", "mapPlayable",
-                "spawnMarkers", "returnPoints"
+                "spawnMarkers", "returnPoints", "ledger"
                 // The synced match state (phase, roster, votes, scores, the last round…) is private
                 // run-time state: UdonSharp exports no editor variable for it, so it is not checked here.
             }, c);
             VersusLocalFlow flow = HubAssembler.FindOptional<VersusLocalFlow>();
             if (flow != null) HubAssembler.VerifyTable(flow, new[] { "match", "launcher", "levelSwitch" }, c);
             VerifyBalls(match, c);
+            VerifyLedger(match, c);
 
             VersusBoardDisplay display = HubAssembler.FindOptional<VersusBoardDisplay>();
             if (display != null)

@@ -676,8 +676,8 @@ namespace VRCKatamari.BallMotor
         // or a rebuild can re-derive the table. EVERY attached prop registers (original-first:
         // the original's rolling model is 16 pins that any absorbed prop lengthens); the table
         // is a max over the corners, so one attach is an incremental merge, never a rescan.
-        // Capacity: ProxyItemCapacity props (256: the 0.80 m ball of the offline estimate
-        // carries about 190); a prop past it is refused and counted (ProxySkipPoolFull).
+        // Capacity: AttachmentStepMath.ProxyItemCapacity props (sized for the largest level's
+        // prop count); a prop past it is refused and counted (ProxySkipPoolFull).
         private const int ProxyItemCapacity = AttachmentStepMath.ProxyItemCapacity;
         private const int ProxyEndpointCapacity = AttachmentStepMath.ProxyEndpointCapacity;
 
@@ -1009,6 +1009,7 @@ namespace VRCKatamari.BallMotor
             absorbedEventPoseValid = new bool[AbsorbedEventCapacity];
             absorbedEventCount = 0;
             absorbedEventRingCount = 0;
+            EnsurePredictedOutBuffers();
 
             traceLinesLogged = 0;
 
@@ -3477,6 +3478,11 @@ namespace VRCKatamari.BallMotor
         /// </remarks>
         private void CommitAcceptedAbsorbs(Vector3 contactCenter, Vector3 supportNormal)
         {
+            if (predictMode)
+            {
+                PredictAbsorbs(contactCenter, supportNormal);
+                return;
+            }
             if (!PickupAbsorbStepMath.CommitAcceptedAbsorbs(hasLocalRow, pendingAccepted,
                 pendingItemIds, pendingGenerations, pendingGrowthMm3, pendingCandidateCount,
                 roundState, playerIds, confirmedVolumes, bankedScores, lifeStates,
@@ -3505,6 +3511,137 @@ namespace VRCKatamari.BallMotor
                 ref pendingCandidateCount, pendingAbsorbable, pendingKinds, pendingSizes,
                 pendingRotations, pendingPositions, pendingGrowthMm3, pendingVolumeK,
                 pendingItemIds, pendingGenerations, pendingAccepted, pendingSubmitTimes);
+        }
+
+        // ---- Versus prediction mode (additive; off by default, single-player never enters) ----
+
+        private const int PredictedOutCapacity = 64;
+
+        /// <summary>True in a versus match: absorbs are predicted locally and judged by the shared ledger's owner.</summary>
+        private bool predictMode;
+
+        // Outbound ring of (itemId, gain) for absorbs predicted locally. Absolute monotonic
+        // count; slot = count % capacity. The count never rewinds on a round reset: a reader
+        // aligns its own cursor to the current count at round start.
+        private string[] predictedOutItemIds;
+        private long[] predictedOutGains;
+        private int predictedOutCount;
+
+        /// <summary>Switches local prediction on or off. Default off, which keeps the single-player ledger path.</summary>
+        public void SetPredictMode(bool on)
+        {
+            predictMode = on;
+        }
+
+        /// <summary>True when local prediction mode is on.</summary>
+        public bool IsPredictMode()
+        {
+            return predictMode;
+        }
+
+        private void EnsurePredictedOutBuffers()
+        {
+            if (predictedOutItemIds == null) predictedOutItemIds = new string[PredictedOutCapacity];
+            if (predictedOutGains == null) predictedOutGains = new long[PredictedOutCapacity];
+        }
+
+        /// <summary>
+        /// Prediction-mode commit stage: counts the absorb locally and queues (itemId, gain)
+        /// for the owner's judgement, without touching the local growth ledger.
+        /// </summary>
+        /// <remarks>
+        /// The local ledger is the single-player record and is never written in a round
+        /// (the owner's ledger decides). The confirmed result comes back through
+        /// <see cref="SetVersusGrowthMm3"/>. Failed candidates stay queued, as in the ledger path.
+        /// </remarks>
+        private void PredictAbsorbs(Vector3 contactCenter, Vector3 supportNormal)
+        {
+            if (!hasLocalRow) return;
+            EnsurePredictedOutBuffers();
+            for (int i = 0; i < pendingCandidateCount; i++)
+            {
+                pendingCommitted[i] = false;
+                pendingCommitGains[i] = 0L;
+                pendingCommitLogFailures[i] = false;
+                pendingClaimFailures[i] = 0;
+                pendingResolveFailures[i] = 0;
+                pendingClaimCountsAtFailure[i] = 0;
+                if (!pendingAccepted[i]) continue;
+                long gain;
+                if (!PickupAbsorbMath.TryAbsorbGrowthToLedgerGain(pendingGrowthMm3[i], out gain))
+                    continue;
+                if (gain < 0L || unbankedVolumeUnits > long.MaxValue - gain) continue;
+                pendingCommitted[i] = true;
+                pendingCommitGains[i] = gain;
+                absorbedCount = absorbedCount + 1;
+                unbankedVolumeUnits = unbankedVolumeUnits + gain;
+                int slot = predictedOutCount % PredictedOutCapacity;
+                predictedOutItemIds[slot] = pendingItemIds[i];
+                predictedOutGains[slot] = gain;
+                predictedOutCount = predictedOutCount + 1;
+            }
+            for (int i = 0; i < pendingCandidateCount; i++)
+            {
+                if (pendingCommitted[i]) RecordAbsorbedEvent(i, contactCenter, supportNormal);
+            }
+            PickupAbsorbStepMath.CompactPendingCandidates(pendingCommitted,
+                ref pendingCandidateCount, pendingAbsorbable, pendingKinds, pendingSizes,
+                pendingRotations, pendingPositions, pendingGrowthMm3, pendingVolumeK,
+                pendingItemIds, pendingGenerations, pendingAccepted, pendingSubmitTimes);
+        }
+
+        /// <summary>Absolute count of predicted absorbs queued for the owner. Never rewinds.</summary>
+        public int GetPredictedOutCount()
+        {
+            return predictedOutCount;
+        }
+
+        /// <summary>Capacity of the predicted-out ring.</summary>
+        public int GetPredictedOutCapacity()
+        {
+            return PredictedOutCapacity;
+        }
+
+        /// <summary>Item id at an absolute index; "" when out of range or already overwritten.</summary>
+        public string GetPredictedOutItemId(int absoluteIndex)
+        {
+            if (predictedOutItemIds == null) return "";
+            if (absoluteIndex < 0 || absoluteIndex >= predictedOutCount) return "";
+            if (absoluteIndex < predictedOutCount - PredictedOutCapacity) return "";
+            string id = predictedOutItemIds[absoluteIndex % PredictedOutCapacity];
+            return id == null ? "" : id;
+        }
+
+        /// <summary>Ledger gain (mm^3) at an absolute index; 0 when out of range or overwritten.</summary>
+        public long GetPredictedOutGainMm3(int absoluteIndex)
+        {
+            if (predictedOutGains == null) return 0L;
+            if (absoluteIndex < 0 || absoluteIndex >= predictedOutCount) return 0L;
+            if (absoluteIndex < predictedOutCount - PredictedOutCapacity) return 0L;
+            return predictedOutGains[absoluteIndex % PredictedOutCapacity];
+        }
+
+        /// <summary>
+        /// Applies the shared ledger's confirmed growth: sets the ball's confirmed growth
+        /// (volume above the start ball, the <see cref="GetConfirmedVolumeMm3"/> reading) to
+        /// growthMm3 and re-derives the size.
+        /// </summary>
+        /// <remarks>
+        /// This executes the shared ledger's verdict, so it is only valid in prediction mode
+        /// with a local row; elsewhere it returns false and changes nothing. A negative value
+        /// is refused.
+        /// </remarks>
+        public bool SetVersusGrowthMm3(long growthMm3)
+        {
+            if (!predictMode || !hasLocalRow) return false;
+            if (growthMm3 < 0L) return false;
+            unbankedVolumeUnits = 0L;
+            carriedVolumeMm3 = growthMm3;
+            if (confirmedVolumes != null && localRow >= 0 && localRow < confirmedVolumes.Length)
+                confirmedVolumes[localRow] = 0L;
+            RecomputeConfirmedAndSize();
+            RebuildRadialProxies();
+            return true;
         }
 
         /// <summary>

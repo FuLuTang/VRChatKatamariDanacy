@@ -67,6 +67,9 @@ namespace VRCKatamari.Versus
         // Where a player stands when the round is over (and when it was cancelled), by roster cell.
         [SerializeField] private Transform[] returnPoints;
 
+        // The shared ledger on the same object: the live scores and the numbers the bonuses judge come from it.
+        [SerializeField] private VersusLedger ledger;
+
         // ---- Synced (owner writes) ----
         [UdonSynced] private int phase;
         [UdonSynced] private int epoch;
@@ -88,9 +91,8 @@ namespace VRCKatamari.Versus
         [UdonSynced] private byte[] votes = new byte[8];
         [UdonSynced] private int[] spawnSlots = new int[8];
 
-        // ---- Scores and the last round (the north board reads them; 4 B + 8 B + 3 x 32 B + 3 B + 96 B) ----
-        // Live score per roster cell while a match runs. Written by the scoring (B4); zeros until then.
-        [UdonSynced] private int[] scores = new int[8];
+        // ---- The last round (the north board reads it; 32 B + 32 B + 4 B + 8 B + 3 B + 96 B) ----
+        // The live scores are not here: they are the ledger's confirmed values (GetScore).
         // Copied when a round ends and kept until the next one ends: who played, their scores, the map
         // and when it ended (server time, 0 = no round has finished yet).
         [UdonSynced] private int[] lastRosterIds = new int[8];
@@ -209,8 +211,8 @@ namespace VRCKatamari.Versus
                 lockNote = (byte)note;
                 firstGroup = VersusMatchMath.DrawFirstGroup(seed);
                 VersusMatchMath.AssignSlots(spawnSlots, VersusMatchMath.IdCount(rosterIds), firstGroup);
-                // A new match: the live scores start from nothing.
-                for (int i = 0; i < scores.Length; i++) scores[i] = 0;
+                // A new match: the ledger starts from nothing (scores, ball sizes, which props are taken).
+                if (ledger != null) ledger.BeginRound(startTime, mapIndex);
             }
             else if (next == VersusMatchMath.PhaseResults)
             {
@@ -233,21 +235,47 @@ namespace VRCKatamari.Versus
                 + " start=" + startTime + " group=" + firstGroup + " map=" + mapIndex);
         }
 
-        // The round is over: keep who played and how it went for the north board, and draw the three items
-        // the bonuses judge. The per-player item values are the scoring's to fill (B5); they start at zero.
+        // The round is over: keep who played and how it went for the north board. The three items the bonuses judge
+        // are drawn here; each player's value for them and the live score come from the ledger (confirmed values
+        // only), and the bonus points (50 for each tier a player won, VersusAwardMath) are added to the stored score.
         private void StoreLastRound()
         {
-            for (int i = 0; i < lastRosterIds.Length; i++)
-            {
-                lastRosterIds[i] = rosterIds[i];
-                lastScores[i] = scores[i];
-            }
-            lastMapIndex = mapIndex;
-            lastEndTime = resultStamp;
             int[] items = new int[VersusAwardMath.TierCount];
             VersusAwardMath.DrawItems(Networking.GetServerTimeInMilliseconds(), items);
             for (int t = 0; t < items.Length; t++) awardMetric[t] = (byte)items[t];
-            for (int i = 0; i < awardValue.Length; i++) awardValue[i] = 0;
+
+            int[] ledgerScores = new int[8];
+            int[] objects = new int[8];
+            int[] diameters = new int[8];
+            int[] dashes = new int[8];
+            if (ledger != null && ledger.IsCurrent())
+            {
+                ledger.CopyScores(ledgerScores);
+                ledger.CopyObjectCounts(objects);
+                ledger.CopyMaxDiameters(diameters);
+                ledger.CopyDashCounts(dashes);
+            }
+            // Opponents rolled up arrive with the swallow rule (B5): zero until then.
+            int[] values = new int[awardValue.Length];
+            VersusLedgerMath.BuildAwardValues(items, objects, diameters, dashes, null, 8, values);
+            bool[] judged = new bool[8];
+            for (int i = 0; i < 8; i++) judged[i] = rosterIds[i] > 0;
+            int[] finalScores = new int[8];
+            VersusLedgerMath.FinalScores(ledgerScores, values, judged, 8, VersusAwardMath.TierCount, finalScores);
+
+            for (int i = 0; i < lastRosterIds.Length; i++)
+            {
+                lastRosterIds[i] = rosterIds[i];
+                lastScores[i] = finalScores[i];
+            }
+            lastMapIndex = mapIndex;
+            lastEndTime = resultStamp;
+            for (int i = 0; i < awardValue.Length; i++) awardValue[i] = values[i];
+            Debug.Log("[versus-ledger] round stored scores=" + finalScores[0] + "," + finalScores[1] + "," + finalScores[2] + ","
+                + finalScores[3] + "," + finalScores[4] + "," + finalScores[5] + "," + finalScores[6] + "," + finalScores[7]
+                + " ledger=" + ledgerScores[0] + "," + ledgerScores[1] + "," + ledgerScores[2] + "," + ledgerScores[3] + ","
+                + ledgerScores[4] + "," + ledgerScores[5] + "," + ledgerScores[6] + "," + ledgerScores[7]
+                + " items=" + items[0] + "," + items[1] + "," + items[2]);
         }
 
         // ------------------------------------------------------------------ events
@@ -463,11 +491,11 @@ namespace VRCKatamari.Versus
 
         // ---- scores and the last round ----
 
-        /// <summary>The live score of a roster cell (0 until the scoring writes it).</summary>
+        /// <summary>The live score of a roster cell: the ledger's confirmed value, 0 when the ledger is not of this round.</summary>
         public int GetScore(int cell)
         {
-            if (cell < 0 || cell >= scores.Length) return 0;
-            return scores[cell];
+            if (ledger == null || !ledger.IsCurrent()) return 0;
+            return ledger.GetScore(cell);
         }
 
         /// <summary>True once a round has finished (the north board shows its result).</summary>

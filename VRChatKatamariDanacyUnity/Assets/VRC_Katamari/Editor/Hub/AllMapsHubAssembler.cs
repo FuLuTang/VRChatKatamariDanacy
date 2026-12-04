@@ -226,6 +226,10 @@ namespace VRCKatamari.Editor.Hub
             }
             if (problems.Count > 0) return Finish(lines, problems, hc, output);
 
+            // ---- every level's hosts get the hub's shared objects (motor, attachment root) ----
+            WireLevelHosts(data, output, IslandImport.FirstIn<KatamariBallMotor>(output), hc, lines, problems);
+            if (problems.Count > 0) return Finish(lines, problems, hc, output);
+
             // ---- the level switch ----
             LevelSwitchHost levelSwitch = AssembleLevelSwitch(output, data, hc, problems);
             if (levelSwitch == null || problems.Count > 0) return Finish(lines, problems, hc, output);
@@ -301,6 +305,7 @@ namespace VRCKatamari.Editor.Hub
             var diagLines = new List<string>();
             HubAssembler.CopyAllToUdon(hc);
             VerifyAllTables(outcome, levelSwitch, data, hc, diagLines);
+            VerifyLevelHosts(IslandImport.FirstIn<KatamariBallMotor>(output), data, hc, diagLines);
             VersusAssembler.Verify(hc);
             VerifyGlobalBallCap(IslandImport.FirstIn<KatamariBallMotor>(output), hc, diagLines);
             ReportLocalWiring(output, hc, diagLines);
@@ -1148,6 +1153,271 @@ namespace VRCKatamari.Editor.Hub
                 hc.Proxies.Add(host);
             }
             return host;
+        }
+
+        // ------------------------------------------------------------ level host wiring ---
+
+        // What each host inside a level's island needs from the hub's shared objects, and where it comes from:
+        //  - the hub's motor: PickupFieldHost, MotionHost, TerrainFieldHost, LevelArenaHost (field "motor");
+        //  - the ball's attachment root (PlayerBall/BallPhysicsRoot/BallVisualRollRoot/AttachmentRoot): PickupFieldHost
+        //    ("attachmentRoot"; without it the host does not submit candidates);
+        //  - the performance diagnostics, the catch-name HUD and the absorb feedback: wired by their own assembly steps
+        //    (every host in the scene / every level's pickup host), only checked here;
+        //  - fallHost: the level's own PropFallHost (the placement import links it inside the level); arenaHost: linked
+        //    by the placement import only for a level whose static boxes are twins of props (so a level without twin
+        //    boxes, the versus levels, has none by design, and it is not checked).
+        // A level whose source scene has the shared objects (the lab levels) gets them remapped by the island import. A
+        // level that was made by the placement import alone (the versus levels) has no such source, so they are written
+        // here. A reference that is already right is not touched; one that points at another object is a problem. A
+        // decorative host (the hub room's) takes none by design.
+        private static void WireLevelHosts(List<LevelData> data, Scene output, KatamariBallMotor motor,
+            HubAssembler.Counters hc, List<string> lines, List<string> problems)
+        {
+            if (motor == null)
+            {
+                problems.Add("the hub scene has no KatamariBallMotor, so the levels' hosts cannot be wired to it");
+                return;
+            }
+            Transform attachmentRoot = FindAttachmentRoot(motor);
+            if (attachmentRoot == null)
+                problems.Add("the hub's ball has no AttachmentRoot under its BallVisualRollRoot, so the levels' pickup hosts"
+                    + " cannot be wired to it");
+
+            int[] hosts = new int[4];
+            int[] motorsWritten = new int[4];
+            int rootsWritten = 0;
+            int decorative = 0;
+            for (int i = 0; i < data.Count; i++)
+            {
+                Transform shell = data[i].Shell;
+                if (shell == null) continue;
+                string level = "level '" + data[i].Entry.id + "'";
+                WireHostsOfType<PickupFieldHost>(shell, level, 0, motor, hc, hosts, motorsWritten, problems, ref decorative,
+                    delegate (PickupFieldHost host, SerializedObject so)
+                    {
+                        if (attachmentRoot == null) return false;
+                        SerializedProperty link = so.FindProperty("attachmentRoot");
+                        if (link == null)
+                        {
+                            problems.Add("PickupFieldHost of " + level + " has no 'attachmentRoot' field (renamed?)");
+                            return false;
+                        }
+                        Object current = link.objectReferenceValue;
+                        if (current != null && current != attachmentRoot)
+                        {
+                            problems.Add("PickupFieldHost of " + level + " at " + IslandImport.PathOf(host.transform)
+                                + " has an attachmentRoot other than the hub ball's AttachmentRoot");
+                            return false;
+                        }
+                        if (current != null) return false;
+                        link.objectReferenceValue = attachmentRoot;
+                        rootsWritten++;
+                        return true;
+                    });
+                WireHostsOfType<MotionHost>(shell, level, 1, motor, hc, hosts, motorsWritten, problems, ref decorative, null);
+                WireHostsOfType<TerrainFieldHost>(shell, level, 2, motor, hc, hosts, motorsWritten, problems, ref decorative, null);
+                WireHostsOfType<LevelArenaHost>(shell, level, 3, motor, hc, hosts, motorsWritten, problems, ref decorative, null);
+            }
+            Line(lines, "level hosts: PickupFieldHost " + hosts[0] + " (motor written on " + motorsWritten[0]
+                + ", attachmentRoot written on " + rootsWritten + "), MotionHost " + hosts[1] + " (motor written on "
+                + motorsWritten[1] + "), TerrainFieldHost " + hosts[2] + " (motor written on " + motorsWritten[2]
+                + "), LevelArenaHost " + hosts[3] + " (motor written on " + motorsWritten[3] + "); " + decorative
+                + " decorative host(s) skipped; arenaHost is linked by the placement import only for levels with prop-twin"
+                + " boxes (exempt)");
+        }
+
+        private delegate bool ExtraWire<T>(T host, SerializedObject so);
+
+        // Writes the motor of every host of one type under a level's island (when empty) and, for the pickup host, the
+        // extra references too; the host is queued for the Udon copy whether or not it changed (the table may be behind).
+        private static void WireHostsOfType<T>(Transform shell, string level, int slot, KatamariBallMotor motor,
+            HubAssembler.Counters hc, int[] hosts, int[] motorsWritten, List<string> problems, ref int decorative,
+            ExtraWire<T> extra) where T : UdonSharpBehaviour
+        {
+            T[] found = shell.GetComponentsInChildren<T>(true);
+            for (int k = 0; k < found.Length; k++)
+            {
+                var so = new SerializedObject(found[k]);
+                SerializedProperty decorativeOnly = so.FindProperty("decorativeOnly");
+                if (decorativeOnly != null && decorativeOnly.boolValue)
+                {
+                    decorative++;
+                    continue;
+                }
+                string where = typeof(T).Name + " of " + level + " at " + IslandImport.PathOf(found[k].transform);
+                SerializedProperty link = so.FindProperty("motor");
+                if (link == null)
+                {
+                    problems.Add(where + " has no 'motor' field (renamed?)");
+                    continue;
+                }
+                hosts[slot]++;
+                Object current = link.objectReferenceValue;
+                if (current != null && current != motor)
+                {
+                    problems.Add(where + " points at a motor other than the hub's one");
+                    continue;
+                }
+                bool changed = false;
+                if (current == null)
+                {
+                    link.objectReferenceValue = motor;
+                    motorsWritten[slot]++;
+                    changed = true;
+                }
+                if (extra != null && extra(found[k], so)) changed = true;
+                if (changed)
+                {
+                    so.ApplyModifiedPropertiesWithoutUndo();
+                    hc.Changed++;
+                }
+                // Also when the proxy was already right: the Udon table may still be behind.
+                hc.Proxies.Add(found[k]);
+            }
+        }
+
+        // The ball's attachment root: the child "AttachmentRoot" of the motor's visual roll root.
+        private static Transform FindAttachmentRoot(KatamariBallMotor motor)
+        {
+            SerializedProperty roll = new SerializedObject(motor).FindProperty("ballVisualRollRoot");
+            var rollRoot = roll == null ? null : roll.objectReferenceValue as Transform;
+            return rollRoot == null ? null : rollRoot.Find("AttachmentRoot");
+        }
+
+        // After CopyProxyToUdon, field by field: every non-decorative host of a level has its shared references in the
+        // proxy AND in the Udon table, and a missing one is named (it would log in Play and the host would do nothing).
+        private static void VerifyLevelHosts(KatamariBallMotor motor, List<LevelData> data, HubAssembler.Counters hc,
+            List<string> diag)
+        {
+            Transform attachmentRoot = motor == null ? null : FindAttachmentRoot(motor);
+            var pickupTotals = new int[8];
+            int pickupHosts = 0;
+            int fallRequired = 0;
+            int fallLinked = 0;
+            int arenaLinked = 0;
+            int kindsOk = 0;
+            var otherTotals = new int[3];
+            var otherOk = new int[3];
+            for (int i = 0; i < data.Count; i++)
+            {
+                Transform shell = data[i].Shell;
+                if (shell == null) continue;
+                string level = data[i].Entry.id;
+                PickupFieldHost[] pickups = shell.GetComponentsInChildren<PickupFieldHost>(true);
+                bool shellHasFall = shell.GetComponentInChildren<PropFallHost>(true) != null;
+                for (int k = 0; k < pickups.Length; k++)
+                {
+                    if (IsDecorative(pickups[k])) continue;
+                    pickupHosts++;
+                    string where = "PickupFieldHost of level '" + level + "' at " + IslandImport.PathOf(pickups[k].transform);
+                    if (CheckHostField(pickups[k], "motor", motor, where, hc)) pickupTotals[0]++;
+                    if (CheckHostField(pickups[k], "attachmentRoot", attachmentRoot, where, hc)) pickupTotals[1]++;
+                    if (CheckHostField(pickups[k], "performanceDiagnostics", null, where, hc)) pickupTotals[2]++;
+                    if (CheckHostField(pickups[k], "absorbFeedback", null, where, hc)) pickupTotals[3]++;
+                    if (CheckHostField(pickups[k], "catchNameDisplay", null, where, hc)) pickupTotals[4]++;
+                    if (shellHasFall)
+                    {
+                        fallRequired++;
+                        if (CheckHostField(pickups[k], "fallHost", null, where, hc)) fallLinked++;
+                    }
+                    if (new SerializedObject(pickups[k]).FindProperty("arenaHost").objectReferenceValue != null) arenaLinked++;
+                    if (CheckKindWhitelist(data[i], pickups[k], where, hc)) kindsOk++;
+                }
+                CheckOtherHosts<MotionHost>(shell, level, 0, motor, hc, otherTotals, otherOk);
+                CheckOtherHosts<TerrainFieldHost>(shell, level, 1, motor, hc, otherTotals, otherOk);
+                CheckOtherHosts<LevelArenaHost>(shell, level, 2, motor, hc, otherTotals, otherOk);
+            }
+            diag.Add("diag level host wiring (proxy and Udon table): PickupFieldHost " + pickupHosts + ": motor "
+                + pickupTotals[0] + "/" + pickupHosts + ", attachmentRoot " + pickupTotals[1] + "/" + pickupHosts
+                + ", performanceDiagnostics " + pickupTotals[2] + "/" + pickupHosts + ", absorbFeedback " + pickupTotals[3]
+                + "/" + pickupHosts + ", catchNameDisplay " + pickupTotals[4] + "/" + pickupHosts + ", fallHost "
+                + fallLinked + "/" + fallRequired + " (required where the level has a PropFallHost), arenaHost "
+                + arenaLinked + "/" + pickupHosts + " (exempt: only levels with prop-twin boxes link it), kinds in the motor's"
+                + " whitelist " + kindsOk + "/" + pickupHosts + "; MotionHost motor "
+                + otherOk[0] + "/" + otherTotals[0] + ", TerrainFieldHost motor " + otherOk[1] + "/" + otherTotals[1]
+                + ", LevelArenaHost motor " + otherOk[2] + "/" + otherTotals[2]);
+        }
+
+        // The motor refuses a candidate whose kind is not on its whitelist (AbsorbOutcome.RejectKindNotAllowed), and the
+        // candidate then waits in the queue for ever: the whitelist a level ends up with (the level switch's own list when
+        // it has one, else what its arena hosts hand over) must hold every kind its pickup host submits. Reported as a note
+        // (not a problem): the whitelist rule has exceptions the assembler cannot know, so the operator reads it.
+        private static bool CheckKindWhitelist(LevelData d, PickupFieldHost host, string where, HubAssembler.Counters hc)
+        {
+            var allowed = new HashSet<string>(StringComparer.Ordinal);
+            if (d.Kinds.Length > 0)
+            {
+                for (int i = 0; i < d.Kinds.Length; i++) allowed.Add(d.Kinds[i]);
+            }
+            else
+            {
+                for (int a = 0; a < d.Arenas.Count; a++)
+                {
+                    SerializedProperty list = new SerializedObject(d.Arenas[a]).FindProperty("allowedKinds");
+                    for (int i = 0; list != null && i < list.arraySize; i++) allowed.Add(list.GetArrayElementAtIndex(i).stringValue);
+                }
+            }
+            SerializedProperty kinds = new SerializedObject(host).FindProperty("kinds");
+            var missing = new List<string>();
+            for (int i = 0; kinds != null && i < kinds.arraySize; i++)
+            {
+                string kind = kinds.GetArrayElementAtIndex(i).stringValue;
+                if (!string.IsNullOrEmpty(kind) && !allowed.Contains(kind) && !missing.Contains(kind)) missing.Add(kind);
+            }
+            if (allowed.Count == 0)
+            {
+                hc.Notes.Add("KIND WHITELIST: " + where + ": the level's kind whitelist is empty, so the motor would reject every candidate");
+                return false;
+            }
+            if (missing.Count == 0) return true;
+            hc.Notes.Add("KIND WHITELIST: " + where + ": kind(s) " + string.Join(", ", missing.ToArray())
+                + " are not on the level's whitelist (" + string.Join(", ", new List<string>(allowed).ToArray())
+                + "), so the motor would reject those props");
+            return false;
+        }
+
+        private static bool IsDecorative(UdonSharpBehaviour host)
+        {
+            SerializedProperty flag = new SerializedObject(host).FindProperty("decorativeOnly");
+            return flag != null && flag.boolValue;
+        }
+
+        private static void CheckOtherHosts<T>(Transform shell, string level, int slot, KatamariBallMotor motor,
+            HubAssembler.Counters hc, int[] totals, int[] ok) where T : UdonSharpBehaviour
+        {
+            T[] found = shell.GetComponentsInChildren<T>(true);
+            for (int k = 0; k < found.Length; k++)
+            {
+                if (IsDecorative(found[k])) continue;
+                totals[slot]++;
+                string where = typeof(T).Name + " of level '" + level + "' at " + IslandImport.PathOf(found[k].transform);
+                if (CheckHostField(found[k], "motor", motor, where, hc)) ok[slot]++;
+            }
+        }
+
+        // One reference of one host: set in the proxy (and equal to <expected> when one is given) and in the Udon table.
+        // Otherwise a problem naming the host and the field.
+        private static bool CheckHostField(UdonSharpBehaviour host, string field, Object expected, string where,
+            HubAssembler.Counters hc)
+        {
+            SerializedProperty property = new SerializedObject(host).FindProperty(field);
+            string reason = null;
+            if (property == null) reason = "no such field (renamed?)";
+            else if (property.objectReferenceValue == null) reason = "empty in the proxy";
+            else if (expected != null && property.objectReferenceValue != expected) reason = "points at another object in the proxy";
+            else
+            {
+                object table;
+                if (!UdonVariableAccess.TryRead(host, field, out table) || table == null) reason = "empty in the Udon table";
+                else if (expected is UdonSharpBehaviour
+                    && !UdonVariableAccess.ReferenceIsBacking(host, field, (UdonSharpBehaviour)expected))
+                    reason = "differs in the Udon table";
+                else if (expected != null && !(expected is UdonSharpBehaviour) && (table as Object) != expected)
+                    reason = "differs in the Udon table";
+            }
+            if (reason == null) return true;
+            hc.Problems.Add(where + ": " + field + " is " + reason);
+            return false;
         }
 
         // ------------------------------------------------------------ table read-back ---

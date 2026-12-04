@@ -212,6 +212,43 @@ namespace VRCKatamari.Tests.EditMode.Versus
             Assert.That(string.Join(" | ", errors.ToArray()), Does.Contain(word));
         }
 
+        [Test]
+        public void TheCommittedLedgerBlockIsSoundAndFitsTheIncrementRing()
+        {
+            object layout = ParseOk(text);
+            object ledger = layoutType.GetField("Ledger").GetValue(layout);
+            Assert.AreEqual(3f, (float)Field(ledger, "AnchorRadiusM"), 1e-6f);
+            Assert.AreEqual(0.25f, (float)Field(ledger, "ClaimBatchSeconds"), 1e-6f);
+            Assert.Greater((float)Field(ledger, "ResendSeconds"), (float)Field(ledger, "ClaimBatchSeconds"));
+            Assert.LessOrEqual((int)Field(ledger, "SnapshotEveryCommits"), VersusLedgerMath.DeltaCapacity - 4,
+                "a snapshot is published before the ring can be overrun");
+            Assert.Less((float)Field(ledger, "HopToleranceSeconds"), VersusBankMath.HopIntervalSeconds);
+        }
+
+        [Test]
+        public void ALayoutWithoutTheLedgerBlockKeepsTheDefaults()
+        {
+            Assert.GreaterOrEqual(text.IndexOf("\"ledger\"", StringComparison.Ordinal), 0, "the committed layout has the block");
+            object layout = ParseOk(text.Replace("\"ledger\"", "\"ledgerX\""));
+            object ledger = layoutType.GetField("Ledger").GetValue(layout);
+            Assert.AreEqual(VersusAnchorMath.FlatRadiusM, (float)Field(ledger, "AnchorRadiusM"), 1e-6f);
+            Assert.AreEqual(24, (int)Field(ledger, "SnapshotEveryCommits"));
+        }
+
+        [TestCase("\"resendSeconds\": 1.0", "\"resendSeconds\": 0.1", "resendSeconds")]
+        [TestCase("\"snapshotEveryCommits\": 24", "\"snapshotEveryCommits\": 40", "snapshotEveryCommits")]
+        [TestCase("\"anchorRadiusM\": 3.0", "\"anchorRadiusM\": 0.1", "anchorRadiusM")]
+        [TestCase("\"hopToleranceSeconds\": 0.1", "\"hopToleranceSeconds\": 0.6", "hopToleranceSeconds")]
+        [TestCase("\"alpha\": 0.28", "\"alpha\": 0.0", "alpha")]
+        [TestCase("\"ringWidthM\": 0.5", "\"ringWidthM\": 5.0", "ringWidthM")]
+        [TestCase("\"color\": \"#FFE08A\"", "\"color\": \"gold\"", "color")]
+        public void ALedgerNumberThatContradictsTheOthersIsRefused(string from, string to, string word)
+        {
+            Assert.That(text, Does.Contain(from));
+            List<string> errors = ParseFail(text.Replace(from, to));
+            Assert.That(string.Join(" | ", errors.ToArray()), Does.Contain(word));
+        }
+
         // ------------------------------------------------------------------ helpers
 
         private object ParseOk(string json)

@@ -39,15 +39,7 @@ namespace VRCKatamari.Editor.Hub
                 c.Problems.Add("versus balls: the level switch has no motor to read the local ball from");
                 return;
             }
-            var pickups = new Object[hubIndices.Count];
-            SerializedProperty hosts = switchSo.FindProperty("pickupHosts");
-            for (int i = 0; i < hubIndices.Count; i++)
-            {
-                if (hosts != null && hubIndices[i] >= 0 && hubIndices[i] < hosts.arraySize)
-                    pickups[i] = hosts.GetArrayElementAtIndex(hubIndices[i]).objectReferenceValue as PickupFieldHost;
-                if (pickups[i] == null)
-                    c.Notes.Add("versus balls: map row " + i + " has no pickup host; its remote balls show no props");
-            }
+            Object[] pickups = MapPickupHosts(levelSwitch, hubIndices, c, "versus balls");
 
             BallView view = CoreSkinAssembler.FindBallView(scene);
             var skinObjects = new List<GameObject>();
@@ -163,6 +155,24 @@ namespace VRCKatamari.Editor.Hub
                 + (skinNumbers.Count == 0 ? "none (white spheres)" : string.Join(",", skinNumbers.ConvertAll(n => n.ToString()).ToArray()))
                 + ", " + VersusBallAttachMath.MaxEntries + " prop stand-ins each, pickup hosts "
                 + CountNonNull(pickups) + "/" + pickups.Length + ", payload " + VersusBallSyncMath.PayloadBytes + " B");
+        }
+
+        // The pickup host of every map row of the arbiter, in the row order: the level switch's own (by hub index).
+        // A row without one is a note: the versus code that needs a host for that map says so itself.
+        private static Object[] MapPickupHosts(LevelSwitchHost levelSwitch, List<int> hubIndices,
+            HubAssembler.Counters c, string who)
+        {
+            var switchSo = new SerializedObject(levelSwitch);
+            var pickups = new Object[hubIndices.Count];
+            SerializedProperty hosts = switchSo.FindProperty("pickupHosts");
+            for (int i = 0; i < hubIndices.Count; i++)
+            {
+                if (hosts != null && hubIndices[i] >= 0 && hubIndices[i] < hosts.arraySize)
+                    pickups[i] = hosts.GetArrayElementAtIndex(hubIndices[i]).objectReferenceValue as PickupFieldHost;
+                if (pickups[i] == null)
+                    c.Notes.Add(who + ": map row " + i + " has no pickup host");
+            }
+            return pickups;
         }
 
         // The drawn ball: a copy of the n-th core skin (cell n), or a unit sphere when the scene has no skin.

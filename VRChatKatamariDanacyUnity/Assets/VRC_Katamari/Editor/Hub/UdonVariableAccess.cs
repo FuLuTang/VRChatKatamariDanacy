@@ -52,6 +52,18 @@ namespace VRCKatamari.Editor.Hub
         }
 
         /// <summary>
+        /// True when the owner's Udon table holds <paramref name="target"/>'s backing UdonBehaviour under
+        /// <paramref name="field"/> (a reference to another UdonSharp behaviour is stored as its backing behaviour).
+        /// </summary>
+        public static bool ReferenceIsBacking(UdonSharpBehaviour owner, string field, UdonSharpBehaviour target)
+        {
+            if (target == null) return false;
+            UdonBehaviour backing = UdonSharpEditorUtility.GetBackingUdonBehaviour(target);
+            object value;
+            return backing != null && TryRead(owner, field, out value) && (value as UdonBehaviour) == backing;
+        }
+
+        /// <summary>
         /// 数组字段回读是否与期望一致（纯函数）。<paramref name="found"/> 是变量表里有没有这个名字，
         /// <paramref name="read"/> 是读到的值。期望非空：必须找到、是数组、长度与逐项都相等；
         /// 期望为空：没找到、null、空数组都算一致（Udon 会把空的序列化数组表现为缺名或 null），

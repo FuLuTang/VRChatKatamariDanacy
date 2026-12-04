@@ -574,9 +574,9 @@ namespace VRCKatamari.Editor.Hub
         }
 
         /// <summary>
-        /// Writes one surface onto its material (shader, colour, smoothness, metal 0, texture
-        /// and metre tiling, normal map and its strength); true when anything changed. A surface
-        /// without a texture or normal map clears it.
+        /// Writes one surface onto its material (shader, colour, smoothness, metal 0, probe
+        /// reflections on or off, texture and metre tiling, normal map and its strength); true when
+        /// anything changed. A surface without a texture or normal map clears it.
         /// </summary>
         internal static bool ApplySurface(Material m, Shader shader, HubRoomLayout.Surface surface,
             Texture2D texture, Texture2D normal)
@@ -594,6 +594,18 @@ namespace VRCKatamari.Editor.Hub
             {
                 m.SetFloat("_Metallic", 0f);
                 changed = true;
+            }
+            if (m.HasProperty("_GlossyReflections"))
+            {
+                // Standard: the float drives its editor, the keyword the shader variant
+                float on = surface.Reflections ? 1f : 0f;
+                if (m.GetFloat("_GlossyReflections") != on) { m.SetFloat("_GlossyReflections", on); changed = true; }
+                if (m.IsKeywordEnabled("_GLOSSYREFLECTIONS_OFF") == surface.Reflections)
+                {
+                    if (surface.Reflections) m.DisableKeyword("_GLOSSYREFLECTIONS_OFF");
+                    else m.EnableKeyword("_GLOSSYREFLECTIONS_OFF");
+                    changed = true;
+                }
             }
             if (m.mainTexture != texture) { m.mainTexture = texture; changed = true; }
             Vector2 tiling = texture != null ? surface.Tiling : Vector2.one;

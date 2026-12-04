@@ -217,6 +217,11 @@ namespace VRCKatamari.Tests
             Assert.IsFalse((bool)Field(Entry(layout, "Textures", "HubBackdrop_Far"), "Alpha"), "the far layer is opaque");
             Assert.AreEqual("HubWall_Limewash", Field(Entry(layout, "Surfaces", "Hub_WallPlaster"), "Texture"));
             Assert.AreEqual("HubWall_Wainscot_N", Field(Entry(layout, "Surfaces", "Hub_Wainscot"), "Normal"));
+            // The floors reflect no reflection probe (owner 2026-12-04: the north blackboard showed
+            // as a dark slab on the versus floor); the glass and the walls still do.
+            foreach (string floor in new[] { "Hub_Terrazzo", "Hub_FloorWood", "Hub_RugFelt" })
+                Assert.IsFalse((bool)Field(Entry(layout, "Surfaces", floor), "Reflections"), floor);
+            Assert.IsTrue((bool)Field(Entry(layout, "Surfaces", "Hub_WallPlaster"), "Reflections"));
             Assert.AreEqual("HubFloor_SageFelt_N", Field(Entry(layout, "Surfaces", "Hub_RugFelt"), "Normal"),
                 "the felt is the owner's checker rug (option B) with its normal map");
             Assert.AreEqual("HubFloor_HoneyWood_N", Field(Entry(layout, "Surfaces", "Hub_FloorWood"), "Normal"));

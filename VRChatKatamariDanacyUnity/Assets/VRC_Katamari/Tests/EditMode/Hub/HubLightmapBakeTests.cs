@@ -442,6 +442,45 @@ namespace VRCKatamari.Tests
         }
 
         [Test]
+        public void RemappingWritesOnlyEachObjectsOwnChartsWhereRectanglesOverlap()
+        {
+            // owner 2026-12-04: a remapped floor's edge was overwritten by the felt floor's
+            // rectangle, which Unity had packed over the empty corner of the floor's rectangle.
+            Type move = bakeType.GetNestedType("Move");
+            var moves = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(move));
+            // B: a square chart in the upper right quarter of an 8 x 8 lightmap, baked at x 8-11 of a 16 x 8 one
+            object b = Activator.CreateInstance(move);
+            move.GetField("Object").SetValue(b, "B");
+            move.GetField("Source").SetValue(b, new Vector4(0.25f, 0.5f, 0.5f, 0f));
+            move.GetField("Dest").SetValue(b, new Vector4(0.5f, 0.5f, 0.5f, 0.5f));
+            move.GetField("Uv").SetValue(b, new[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(1, 1), new Vector2(0, 1) });
+            move.GetField("Triangles").SetValue(b, new[] { 0, 1, 2, 0, 2, 3 });
+            moves.Add(b);
+            // A: the whole lightmap is its rectangle, but its chart is the lower-left triangle only
+            object a = Activator.CreateInstance(move);
+            move.GetField("Object").SetValue(a, "A");
+            move.GetField("Source").SetValue(a, new Vector4(0.5f, 1f, 0f, 0f));
+            move.GetField("Dest").SetValue(a, new Vector4(1f, 1f, 0f, 0f));
+            move.GetField("Uv").SetValue(a, new[] { new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 1) });
+            move.GetField("Triangles").SetValue(a, new[] { 0, 1, 2 });
+            moves.Add(a);
+            var source = new float[16 * 8 * 4];
+            for (int y = 0; y < 8; y++)
+                for (int x = 0; x < 16; x++)
+                    source[(y * 16 + x) * 4] = x < 8 ? 1f : 2f; // A baked as 1, B as 2
+            var dest = new float[8 * 8 * 4];
+            bakeType.GetMethod("Remap").Invoke(null, new object[] { source, 16, 8, dest, 8, 8, moves, 0 });
+            Assert.AreEqual(2f, dest[(6 * 8 + 6) * 4], 1e-5f, "B's texels inside A's rectangle stay B's");
+            Assert.AreEqual(1f, dest[(1 * 8 + 1) * 4], 1e-5f, "A's chart is A's");
+            // texel (7, 3): centre 2.1 texels beyond A's triangle, outside B's square
+            Assert.AreEqual(0f, dest[(3 * 8 + 7) * 4], 1e-5f, "beyond A's chart and padding: untouched");
+
+            var charts = (bool[])bakeType.GetMethod("ChartTexels").Invoke(null, new object[] { a, 8, 8, 0f });
+            Assert.IsTrue(charts[0 * 8 + 0]);
+            Assert.IsFalse(charts[7 * 8 + 7], "the triangle leaves the upper right corner out");
+        }
+
+        [Test]
         public void TheManifestRoundTripsAndFlagsStaleInputsOrAnotherAoStrength()
         {
             Type entryType = bakeType.GetNestedType("ManifestEntry");

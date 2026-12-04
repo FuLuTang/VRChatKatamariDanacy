@@ -669,14 +669,18 @@ namespace VRCKatamari.Editor.Hub
             MarkLightingChanged();
             string scene = SceneManager.GetActiveScene().path;
             var manifest = HubLightmapBake.ParseManifest(ReadRepoFile(ManifestRepoPath), errors);
+            HubLightmapBake.ManifestEntry previous;
+            manifest.TryGetValue(scene, out previous);
             manifest[scene] = new HubLightmapBake.ManifestEntry
             {
                 Scene = scene,
                 InputHash = input,
                 AoStrength = result.AoStrength,
                 AppliedUtc = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture),
-                // the light probes are written by their own menu, after this one (see ApplyBlenderLightProbes)
-                ProbesHash = "",
+                // The light probes are written by their own menu (ApplyBlenderLightProbes); a lightmap
+                // apply leaves them as they are, so what they were stays recorded (the Check compares
+                // it with the scene's probes).
+                ProbesHash = previous.ProbesHash ?? "",
             };
             File.WriteAllText(Path.Combine(LevelPaths.RepoRoot(), ManifestRepoPath), HubLightmapBake.ManifestJson(manifest),
                 new UTF8Encoding(false));
@@ -704,6 +708,31 @@ namespace VRCKatamari.Editor.Hub
             {
                 Fail("apply", "an object changed lightmap: export the layout again and rebake");
                 return false;
+            }
+            // each object's own charts: rectangles overlap, an object writes only its own texels
+            var meshes = new Dictionary<string, Mesh>(StringComparer.Ordinal);
+            Transform art = HubAssembler.FindRoot(SceneManager.GetActiveScene(), HubAssembler.RoomArtName);
+            if (art != null)
+            {
+                foreach (MeshRenderer r in art.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    MeshFilter f = r.GetComponent<MeshFilter>();
+                    if (f != null && f.sharedMesh != null) meshes[r.gameObject.name] = f.sharedMesh;
+                }
+            }
+            for (int k = 0; k < mine.Count; k++)
+            {
+                Mesh mesh;
+                if (!meshes.TryGetValue(mine[k].Object, out mesh))
+                {
+                    Fail("apply", mine[k].Object + " has no mesh to read its lightmap charts from");
+                    return false;
+                }
+                HubLightmapBake.Move m = mine[k];
+                // Unity lightmaps with the second UV set, the first when there is none
+                m.Uv = mesh.uv2 != null && mesh.uv2.Length == mesh.vertexCount ? mesh.uv2 : mesh.uv;
+                m.Triangles = mesh.triangles;
+                mine[k] = m;
             }
             if (!AssetDatabase.IsValidFolder(RemapTempFolder)) AssetDatabase.CreateFolder("Assets", Path.GetFileName(RemapTempFolder));
             string temp = RemapTempFolder + "/blender_lightmap_" + index + ".exr";

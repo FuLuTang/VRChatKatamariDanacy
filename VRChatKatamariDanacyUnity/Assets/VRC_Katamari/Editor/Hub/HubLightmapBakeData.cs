@@ -692,6 +692,15 @@ namespace VRCKatamari.Editor.Hub
             public string Object;
             public int SourceIndex, DestIndex;
             public Vector4 Source, Dest;
+            /// <summary>
+            /// The object's lightmap UVs (its own 0-1 space) and triangles, or null: then the whole
+            /// rectangle is the object's. Packed rectangles overlap (Unity fits one object's charts
+            /// into the empty corners of another's rectangle), so with the charts only the object's
+            /// own texels are written (owner 2026-12-04: a remapped floor's edge was overwritten by
+            /// the felt floor's rectangle, a blue-grey strip along the versus area's north wall).
+            /// </summary>
+            public Vector2[] Uv;
+            public int[] Triangles;
         }
 
         /// <summary>Two scaleOffset sizes count as the same rectangle within this (UV units).</summary>
@@ -768,35 +777,129 @@ namespace VRCKatamari.Editor.Hub
         }
 
         /// <summary>
+        /// The texels of a width x height lightmap whose centre lies on one of the move's charts
+        /// (its triangles through the Dest scaleOffset), each triangle grown by growTexels (0: the
+        /// centre must be inside; 0.5: a thin sliver still owns the texels it crosses); null when
+        /// the move carries no charts.
+        /// </summary>
+        public static bool[] ChartTexels(Move m, int width, int height, float growTexels)
+        {
+            if (m.Uv == null || m.Triangles == null) return null;
+            var covered = new bool[width * height];
+            for (int t = 0; t + 2 < m.Triangles.Length; t += 3)
+            {
+                Vector2 a = ToTexels(m.Uv[m.Triangles[t]], m.Dest, width, height);
+                Vector2 b = ToTexels(m.Uv[m.Triangles[t + 1]], m.Dest, width, height);
+                Vector2 c = ToTexels(m.Uv[m.Triangles[t + 2]], m.Dest, width, height);
+                float area = (b.x - a.x) * (c.y - a.y) - (b.y - a.y) * (c.x - a.x);
+                if (Mathf.Abs(area) < 1e-12f) continue;
+                if (area < 0f) { Vector2 tmp = b; b = c; c = tmp; }
+                int x0 = Mathf.Max(0, Mathf.FloorToInt(Mathf.Min(a.x, Mathf.Min(b.x, c.x)) - 1f));
+                int x1 = Mathf.Min(width - 1, Mathf.CeilToInt(Mathf.Max(a.x, Mathf.Max(b.x, c.x)) + 1f));
+                int y0 = Mathf.Max(0, Mathf.FloorToInt(Mathf.Min(a.y, Mathf.Min(b.y, c.y)) - 1f));
+                int y1 = Mathf.Min(height - 1, Mathf.CeilToInt(Mathf.Max(a.y, Mathf.Max(b.y, c.y)) + 1f));
+                for (int y = y0; y <= y1; y++)
+                {
+                    for (int x = x0; x <= x1; x++)
+                    {
+                        var p = new Vector2(x + 0.5f, y + 0.5f);
+                        if (EdgeDistance(a, b, p) >= -growTexels && EdgeDistance(b, c, p) >= -growTexels
+                            && EdgeDistance(c, a, p) >= -growTexels)
+                            covered[y * width + x] = true;
+                    }
+                }
+            }
+            return covered;
+        }
+
+        private static Vector2 ToTexels(Vector2 uv, Vector4 so, int width, int height)
+        {
+            return new Vector2((uv.x * so.x + so.z) * width, (uv.y * so.y + so.w) * height);
+        }
+
+        // signed distance of p from the edge a -> b, positive inside a counter-clockwise triangle
+        private static float EdgeDistance(Vector2 a, Vector2 b, Vector2 p)
+        {
+            Vector2 e = b - a;
+            float len = e.magnitude;
+            if (len < 1e-12f) return 0f;
+            return (e.x * (p.y - a.y) - e.y * (p.x - a.x)) / len;
+        }
+
+        /// <summary>
         /// Writes every move into dest (RGBA floats, width x height, rows bottom to top as
         /// Texture2D.GetPixels) from source (sourceWidth x sourceHeight), bilinear: the packing
-        /// offsets are not whole texels apart. Texels no move covers are left as they are.
+        /// offsets are not whole texels apart. Moves with their charts write in three passes, each
+        /// only where no earlier pass wrote: the texels whose centre is on a chart, then those a
+        /// chart grown by half a texel reaches, then the padding ring around the charts. An object
+        /// never overwrites another one's texels, whatever their rectangles share. A move without
+        /// charts writes its whole rectangle plus padding. Texels no move covers are left as they are.
         /// </summary>
         public static void Remap(float[] source, int sourceWidth, int sourceHeight, float[] dest, int width, int height,
             List<Move> moves, int padding)
         {
-            foreach (Move m in moves)
+            var owned = new bool[width * height];
+            var strict = new bool[moves.Count][];
+            var grown = new bool[moves.Count][];
+            for (int k = 0; k < moves.Count; k++)
             {
-                int[] r = DestTexels(m.Dest, width, height, padding);
-                for (int y = r[1]; y < r[3]; y++)
+                strict[k] = ChartTexels(moves[k], width, height, 0f);
+                grown[k] = ChartTexels(moves[k], width, height, 0.5f);
+            }
+            for (int pass = 0; pass < 3; pass++)
+            {
+                for (int k = 0; k < moves.Count; k++)
                 {
-                    for (int x = r[0]; x < r[2]; x++)
+                    Move m = moves[k];
+                    if (strict[k] == null && pass > 0) continue;
+                    int[] r = DestTexels(m.Dest, width, height, padding);
+                    for (int y = r[1]; y < r[3]; y++)
                     {
-                        Vector2 s = SourceTexel(m, x, y, width, height, sourceWidth, sourceHeight);
-                        float fx = s.x - 0.5f, fy = s.y - 0.5f;
-                        int ix = Mathf.FloorToInt(fx), iy = Mathf.FloorToInt(fy);
-                        float tx = fx - ix, ty = fy - iy;
-                        int o = (y * width + x) * 4;
-                        for (int ch = 0; ch < 4; ch++)
+                        for (int x = r[0]; x < r[2]; x++)
                         {
-                            float a = Texel(source, sourceWidth, sourceHeight, ix, iy, ch);
-                            float b = Texel(source, sourceWidth, sourceHeight, ix + 1, iy, ch);
-                            float c = Texel(source, sourceWidth, sourceHeight, ix, iy + 1, ch);
-                            float d = Texel(source, sourceWidth, sourceHeight, ix + 1, iy + 1, ch);
-                            dest[o + ch] = (a * (1 - tx) + b * tx) * (1 - ty) + (c * (1 - tx) + d * tx) * ty;
+                            int i = y * width + x;
+                            if (owned[i]) continue;
+                            bool mine = strict[k] == null
+                                || (pass == 0 ? strict[k][i] : pass == 1 ? grown[k][i] : Near(grown[k], width, height, x, y, padding));
+                            if (!mine) continue;
+                            WriteTexel(source, sourceWidth, sourceHeight, dest, width, height, m, x, y);
+                            owned[i] = true; // the first move to reach a texel keeps it
                         }
                     }
                 }
+            }
+        }
+
+        private static bool Near(bool[] covered, int width, int height, int x, int y, int radius)
+        {
+            for (int dy = -radius; dy <= radius; dy++)
+            {
+                int yy = y + dy;
+                if (yy < 0 || yy >= height) continue;
+                for (int dx = -radius; dx <= radius; dx++)
+                {
+                    int xx = x + dx;
+                    if (xx >= 0 && xx < width && covered[yy * width + xx]) return true;
+                }
+            }
+            return false;
+        }
+
+        private static void WriteTexel(float[] source, int sourceWidth, int sourceHeight, float[] dest, int width, int height,
+            Move m, int x, int y)
+        {
+            Vector2 s = SourceTexel(m, x, y, width, height, sourceWidth, sourceHeight);
+            float fx = s.x - 0.5f, fy = s.y - 0.5f;
+            int ix = Mathf.FloorToInt(fx), iy = Mathf.FloorToInt(fy);
+            float tx = fx - ix, ty = fy - iy;
+            int o = (y * width + x) * 4;
+            for (int ch = 0; ch < 4; ch++)
+            {
+                float a = Texel(source, sourceWidth, sourceHeight, ix, iy, ch);
+                float b = Texel(source, sourceWidth, sourceHeight, ix + 1, iy, ch);
+                float c = Texel(source, sourceWidth, sourceHeight, ix, iy + 1, ch);
+                float d = Texel(source, sourceWidth, sourceHeight, ix + 1, iy + 1, ch);
+                dest[o + ch] = (a * (1 - tx) + b * tx) * (1 - ty) + (c * (1 - tx) + d * tx) * ty;
             }
         }
 

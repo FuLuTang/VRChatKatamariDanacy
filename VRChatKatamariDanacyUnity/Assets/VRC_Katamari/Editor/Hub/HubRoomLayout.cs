@@ -111,6 +111,13 @@ namespace VRCKatamari.Editor.Hub
             public bool Picture;
             /// <summary>A fixed render queue (the alpha-blended backdrop layers: 2501, 2502), or -1 for the shader's.</summary>
             public int RenderQueue = -1;
+            /// <summary>
+            /// False: the material reflects no reflection probe (Standard's Reflections off; it keeps
+            /// the flat ambient sheen). For floors: a probe captured at eye height in the middle of a
+            /// zone puts what it saw on the walls into the floor at the wrong place (owner 2026-12-04:
+            /// the north blackboard showed as a dark slab on the versus floor once the probes saw the room).
+            /// </summary>
+            public bool Reflections = true;
 
             /// <summary>Material tiling: one texture copy per <see cref="MetresPerTile"/> on metre UVs, 1 for a picture.</summary>
             public Vector2 Tiling
@@ -414,6 +421,7 @@ namespace VRCKatamari.Editor.Hub
                     NormalScale = e.GetFloat("normalScale", 1f),
                     Shader = e.GetString("shader", ""),
                     Picture = e.GetBool("picture", false),
+                    Reflections = e.GetBool("reflections", true),
                     RenderQueue = e.GetInt("renderQueue", -1),
                 };
                 if (s.RenderQueue != -1 && !(s.RenderQueue >= 1000 && s.RenderQueue <= 5000))

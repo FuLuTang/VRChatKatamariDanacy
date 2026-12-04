@@ -31,7 +31,7 @@ Station 可能阻止传送，因此必须先退座；Disable Station Exit 不禁
 3. 手动回大厅允许Presenting/Result，不等8秒；Running中仅CanAbortRunning为真时AbortRound后回。自由练习没有结果卡，走手动出口。
 4. PressRetryCurrentLevel取消尚未触发的计时；自动返回已在飞时，取消returnPending，并等待已请求的退座回调和本次传送冷却，再走同一个PressStart。手动返回不被重试抢占；已重新Running时旧返回不得触发。
 5. BeginReturn → rideSeat.RequestExit（没有seat时才直接VRCStation.ExitStation）→ 等seated=false → 空一帧 → TeleportTo(HubSpawn+lift)。10帧仍seated则结果卡提示请先下车，每1秒复查；骑乘组件IsExitPending期间自己每秒重发ExitStation，launcher只观察不重复发。
-6. 到达测距成功（含已经在落点的分支）→ FinishReturn清pending/计时/重试与冷却 → ParkActiveIsland。面板立即可以选择；回合仍保留Result及冻结事实，同关下次RequestRetry，换关SelectLevel。
+6. 到达大厅后由 `HubLevelLauncher.LeaveLevel()` 统一收尾；岛开关按玩家位置决定，大厅时全关。面板立即可以选择。详见 [ALL_MAPS_HUB §3.1/§3.2](<ALL_MAPS_HUB.md>)。
 
 ## 失败处理
 
@@ -47,4 +47,4 @@ Station 可能阻止传送，因此必须先退座；Disable Station Exit 不禁
 
 [HubResultFlowTests](<../../../VRChatKatamariDanacyUnity/Assets/VRC_Katamari/Tests/EditMode/Hub/HubResultFlowTests.cs>) 覆盖8秒边界、手动提前回、重试取消、在飞互斥、非法时间与回到大厅后四索引立即可选；既有HubLoopMathTests覆盖开始/返回合法性、容差、座位纠偏等。纯规则测试不能证明TeleportTo、ExitStation回调、实际Collider射线与可读性，Unity操作员和owner的验收以[HUB_ROOM](<HUB_ROOM.md>)为准。
 
-菜单Respawn是显式放弃：本地事件先AbortRound并取消旧开始/入座请求，再走同一个退座返回路径；不经过Running越界纠偏。呈现器隐藏结果卡，回大厅测距成功后停岛并重置面板可选状态。详见[HUB_ROOM](<HUB_ROOM.md>)的Respawn验收与平台证据。
+菜单Respawn是显式放弃：本地事件先AbortRound并取消旧开始/入座请求，再走同一个退座返回路径；不经过Running越界纠偏。呈现器隐藏结果卡，回大厅后由统一收尾路径处理，岛开关按玩家位置决定。详见[ALL_MAPS_HUB §3.1/§3.2](<ALL_MAPS_HUB.md>)及[HUB_ROOM](<HUB_ROOM.md>)的Respawn验收与平台证据。

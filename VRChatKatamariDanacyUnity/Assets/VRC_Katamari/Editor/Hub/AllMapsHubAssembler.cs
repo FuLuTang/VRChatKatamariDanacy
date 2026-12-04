@@ -1080,9 +1080,27 @@ namespace VRCKatamari.Editor.Hub
             var centers = new Vector3[n];
             var headings = new float[n];
             var volumes = new long[n];
+            // The playable box of each island (the drawn backdrop excluded), for the position
+            // rule of LevelSwitchHost; world metres, so read with the shells in place.
+            var boxCenters = new Vector3[n];
+            var boxHalves = new Vector3[n];
+            Physics.SyncTransforms();
             for (int i = 0; i < n; i++)
             {
                 LevelData d = data[i];
+                float[] boxMin;
+                float[] boxMax;
+                if (d.Shell != null && IslandImport.TryBounds(d.Shell, out boxMin, out boxMax))
+                {
+                    var lo = new Vector3(boxMin[0], boxMin[1], boxMin[2]);
+                    var hi = new Vector3(boxMax[0], boxMax[1], boxMax[2]);
+                    boxCenters[i] = (lo + hi) * 0.5f;
+                    boxHalves[i] = (hi - lo) * 0.5f;
+                }
+                else
+                {
+                    problems.Add("island of level '" + d.Entry.id + "' has no bounds for the position rule");
+                }
                 pickups[i] = d.Pickup;
                 terrains[i] = d.Terrain;
                 islands[i] = d.Shell != null ? d.Shell.gameObject : null;
@@ -1110,6 +1128,9 @@ namespace VRCKatamari.Editor.Hub
                     + ids.Length + ")");
             }
             changed |= HubAssembler.SetObjectArray(so, "islandRoots", islands, hc);
+            changed |= HubAssembler.SetVector3Array(so, "islandCenters", boxCenters, hc);
+            changed |= HubAssembler.SetVector3Array(so, "islandHalfExtents", boxHalves, hc);
+            changed |= HubAssembler.SetObject(so, "rideSeat", IslandImport.FirstIn<BallRideStation>(output), hc);
             changed |= HubAssembler.SetStringArray(so, "levelIds", ids, hc);
             changed |= HubAssembler.SetFloatArray(so, "groundOffsets", grounds, hc);
             changed |= HubAssembler.SetObjectArray(so, "arenaHosts", arenaHosts.ToArray(), hc);
@@ -1133,7 +1154,7 @@ namespace VRCKatamari.Editor.Hub
 
         private static readonly string[] SwitchFields =
         {
-            "motor", "pickupHosts", "terrainHosts", "islandRoots", "levelIds", "groundOffsets", "arenaHosts",
+            "motor", "pickupHosts", "terrainHosts", "islandRoots", "islandCenters", "islandHalfExtents", "rideSeat", "levelIds", "groundOffsets", "arenaHosts",
             "arenaStarts", "arenaCounts", "kindsFlat", "kindsStarts", "kindsCounts",
             "startCenters", "startHeadingDegrees", "startVolumesMm3",
         };
@@ -1415,6 +1436,12 @@ namespace VRCKatamari.Editor.Hub
                 problems.Add("'" + names[a] + "' and '" + names[b] + "' are "
                     + IslandMath.Num(gap) + " m apart; islands must be at least "
                     + IslandMath.Num(IslandMath.MinIslandGapM) + " m apart to be out of sight");
+            }
+            if (!IslandPresenceMath.MarginsFitGap(IslandMath.MinIslandGapM, IslandPresenceMath.DefaultStayMarginM))
+            {
+                problems.Add("the island stay margin (" + IslandMath.Num(IslandPresenceMath.DefaultStayMarginM)
+                    + " m) does not fit the minimum island gap (" + IslandMath.Num(IslandMath.MinIslandGapM)
+                    + " m): neighbouring islands' position bands could touch");
             }
         }
 

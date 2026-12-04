@@ -5,14 +5,14 @@
 ## 根因
 
 1. **站区自动加入是原本的代码路径，不是碰撞体误触。** 修改前[HubRoomHost.Update](https://github.com/FuLuTang/VRChatKatamariDanacy/blob/dc13e7a/VRChatKatamariDanacyUnity/Assets/VRC_Katamari/Runtime/Story/Hub/HubRoomHost.cs#L227-L279)先PickZone，再NextArmed累加dwell，CanAutoStart为真就直接TryStartLevel。原[HubAssembler.AssemblePads](https://github.com/FuLuTang/VRChatKatamariDanacy/blob/dc13e7a/VRChatKatamariDanacyUnity/Assets/VRC_Katamari/Editor/Hub/HubAssembler.cs#L458-L533)生成无Collider地垫，host按距离判圈，所以站进去就开局。
-2. **自然结束没有任何返回请求。** [StoryRoundController.SettleRound](<../../../VRChatKatamariDanacyUnity/Assets/VRC_Katamari/Runtime/Story/StoryRoundController.cs#L793-L802>)只设置Presenting、冻结并更新显隐；修改前[HubLevelLauncher.OnStateEntered](https://github.com/FuLuTang/VRChatKatamariDanacy/blob/dc13e7a/VRChatKatamariDanacyUnity/Assets/VRC_Katamari/Runtime/Hub/HubLevelLauncher.cs#L698-L706)只写状态/日志。HubReturnButton是手动入口，LevelSwitchHost.ParkActiveIsland只有返回测距成功才执行。因此自然结算后会留在关卡/座位，岛也不会自动停放。
+2. **自然结束没有任何返回请求。** [StoryRoundController.SettleRound](<../../../VRChatKatamariDanacyUnity/Assets/VRC_Katamari/Runtime/Story/StoryRoundController.cs#L793-L802>)只设置Presenting、冻结并更新显隐；修改前[HubLevelLauncher.OnStateEntered](https://github.com/FuLuTang/VRChatKatamariDanacy/blob/dc13e7a/VRChatKatamariDanacyUnity/Assets/VRC_Katamari/Runtime/Hub/HubLevelLauncher.cs#L698-L706)只写状态/日志。HubReturnButton是手动入口。当前返回与岛开关机制见[ALL_MAPS_HUB §3.1/§3.2](<ALL_MAPS_HUB.md>)。
 3. **Respawn没有被导航层当作放弃。** 修改前launcher没有OnPlayerRespawn，Running越界纠偏会把已经重生到大厅的玩家送回关卡。旧[BallRideStation.OnPlayerRespawn](https://github.com/FuLuTang/VRChatKatamariDanacy/blob/dc13e7a/VRChatKatamariDanacyUnity/Assets/VRC_Katamari/Runtime/Riding/BallRideStation.cs#L316-L338)又先清seated缓存，再单次ExitStation，没有等待真实退座确认。Riding代理本轮独立把确认改为OnStationExited清除，并提供IsExitPending；本代理只调用接口。
 
 ## 改动范围
 
 - [HubRoomHost](<../../../VRChatKatamariDanacyUnity/Assets/VRC_Katamari/Runtime/Story/Hub/HubRoomHost.cs>)：纯显示，不再有站区/dwell/开局调用；字段levelButtons。
 - [HubRoomMath](<../../../VRChatKatamariDanacyUnity/Assets/VRC_Katamari/Runtime/Story/Hub/HubRoomMath.cs>)、[HubRoomMathTests](<../../../VRChatKatamariDanacyUnity/Assets/VRC_Katamari/Tests/EditMode/Story/HubRoomMathTests.cs>)：删除站区选择/武装/停留算法与旧测试，替换为面板显示相位规则。
-- [HubLevelLauncher](<../../../VRChatKatamariDanacyUnity/Assets/VRC_Katamari/Runtime/Hub/HubLevelLauncher.cs#L365-L379>)：本地Respawn先AbortRound、取消旧导航/入座、隐藏结果，再统一退座返回；Result默认8秒自动返回；重试可取消自动返回/失败恢复；返回成功清传送与冷却并停岛。
+- [HubLevelLauncher](<../../../VRChatKatamariDanacyUnity/Assets/VRC_Katamari/Runtime/Hub/HubLevelLauncher.cs#L365-L379>)：本地Respawn先AbortRound、取消旧导航/入座、隐藏结果，再统一退座返回；Result默认8秒自动返回；重试可取消自动返回/失败恢复；返回成功后由统一收尾路径处理；岛开关与收尾细节见[ALL_MAPS_HUB §3.1/§3.2](<ALL_MAPS_HUB.md>)。
 - [HubLoopMath](<../../../VRChatKatamariDanacyUnity/Assets/VRC_Katamari/Runtime/Hub/HubLoopMath.cs>)、新增[HubResultFlowTests](<../../../VRChatKatamariDanacyUnity/Assets/VRC_Katamari/Tests/EditMode/Hub/HubResultFlowTests.cs>)：8秒边界、手动提前回、重试取消、1秒恢复检查、Respawn放弃/关纠偏、返回后四索引立即可选、无效时间。
 - [StoryRetryButton](<../../../VRChatKatamariDanacyUnity/Assets/VRC_Katamari/Runtime/Story/StoryRetryButton.cs>)：有launcher时走PressRetryCurrentLevel，保留无大厅lab直接重试后备。
 - [StoryResultPresenter](<../../../VRChatKatamariDanacyUnity/Assets/VRC_Katamari/Runtime/Story/StoryResultPresenter.cs#L139-L160>)：结果卡恢复提示与Respawn隐藏，不改评分事实；回合运行后清提示/隐藏标记。
@@ -24,7 +24,7 @@
 
 完整Result卡8秒（resultReturnSeconds可配，不含Presenting）。使用实体Collider+Udon Interact；不是uGUI Button，不要求VRC_UiShape。面板文字44unit、0.0025m/unit，em约11cm；出生点距面板约2.9m，2–3m真实可读仍要头显判。
 
-退座只调用RequestExit/IsLocalPlayerSeated/IsExitPending。IsExitPending为真时Riding自己每秒重发，launcher不重复发；10帧仍在座时显示请先下车，并每1秒检查。拿不到有效RequestExit时用已有VRCStation.ExitStation后备。确认seated=false再空帧移动，测距成功才停岛。再来一次取消返回链，若退出尚未确认则等退出再开，不和迟到回调抢座。
+退座只调用RequestExit/IsLocalPlayerSeated/IsExitPending。IsExitPending为真时Riding自己每秒重发，launcher不重复发；10帧仍在座时显示请先下车，并每1秒检查。拿不到有效RequestExit时用已有VRCStation.ExitStation后备。确认seated=false再空帧移动，测距成功后由`HubLevelLauncher.LeaveLevel()`统一收尾；岛开关按玩家位置决定。详见[ALL_MAPS_HUB §3.1/§3.2](<ALL_MAPS_HUB.md>)。再来一次取消返回链，若退出尚未确认则等退出再开，不和迟到回调抢座。
 
 关于FormerlySerializedAs：目标安装包在Linux不可见，不能确认其对backing变量迁移有效；上游固定commit的UdonVariableStorageInterface按当前字段名读写，没有在该层做旧名回退。采用明确重装配，不声称整个U#都不支持属性。装配器直接写levelButtons并验证，必须重建，不能仅刷新脚本。详细来源与操作见[HUB_ROOM](<HUB_ROOM.md>)末节。
 

@@ -619,9 +619,10 @@ namespace VRCKatamari.Hub
                 switchedThisPress = true;
             }
 
-            // Same level again after a trip to the room: its island was switched off while
-            // the player was away; the round's own reset runs below.
-            if (levelSwitch != null && !switchedThisPress) levelSwitch.WakeActiveIsland();
+            // The level is still loaded (no trip to the room in between): hold its island open
+            // for the transfer; the round's own reset runs below. After a trip to the room the
+            // level is no longer active (LeaveLevel), so that start went through TryActivate.
+            if (levelSwitch != null && !switchedThisPress) levelSwitch.PinIsland(levelIndex);
 
             // Where the player is sent (HubLoopMath.ChooseArrival). The level's authored
             // entry is its player start: on the floor, behind the ball, facing it, and it
@@ -1117,7 +1118,7 @@ namespace VRCKatamari.Hub
                     Debug.Log("[hub] return skipped: the local player already is at the room"
                         + " point; no teleport. frames=" + returnFramesWaited);
                     FinishReturn();
-                    if (levelSwitch != null) levelSwitch.ParkActiveIsland();
+                    LeaveLevel();
                     return;
                 }
 
@@ -1139,7 +1140,7 @@ namespace VRCKatamari.Hub
                 Debug.Log("[hub] return arrived frames=" + returnFramesWaited
                     + " distance=" + distance);
                 FinishReturn();
-                if (levelSwitch != null) levelSwitch.ParkActiveIsland();
+                LeaveLevel();
             }
             else
             {
@@ -1153,6 +1154,22 @@ namespace VRCKatamari.Hub
                 return;
             }
             returnPending = false;
+        }
+
+        /// <summary>
+        /// The one tail of leaving a level, run when the local player is back in the room
+        /// whichever way they came (result timeout, the return button, respawn, a versus round
+        /// ending, a rolled-back start): the switch host releases the level (pickups reset,
+        /// the motor's world dropped, no active level, the island handed to the position
+        /// rule) and the round goes back to Idle. Every return path ends in
+        /// <see cref="UpdateReturn"/>'s two arrival branches, so this is called from nowhere else.
+        /// </summary>
+        private void LeaveLevel()
+        {
+            bool released = levelSwitch != null && levelSwitch.LeaveLevel();
+            bool idle = controller != null && controller.ReturnToIdle();
+            Debug.Log("[hub] level left released=" + released + " roundIdle=" + idle
+                + " level=" + ActiveLevelLabel());
         }
 
         private void FinishReturn()
@@ -1304,6 +1321,8 @@ namespace VRCKatamari.Hub
             Vector3 before = player.GetPosition();
             player.TeleportTo(arrival, rotation,
                 VRC_SceneDescriptor.SpawnOrientation.AlignPlayerWithSpawnPoint, false);
+            // The island the player now stands on is read again a few frames from now.
+            if (levelSwitch != null) levelSwitch.NotifyTeleported();
             Debug.Log("[hub] teleport cause=" + cause
                 + " from=" + before
                 + " arrival=" + arrival);

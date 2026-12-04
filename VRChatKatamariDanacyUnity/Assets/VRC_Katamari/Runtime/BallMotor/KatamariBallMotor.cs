@@ -4370,6 +4370,29 @@ namespace VRCKatamari.BallMotor
             ClearObbs();
         }
 
+        /// <summary>
+        /// Drops everything the motor holds about a level's world: static planes, boxes and
+        /// ramps, the terrain mesh and its grid, the pickup host's prop proxies, the ball's
+        /// own radial proxy shell and the candidate queue. The one call a level switch and a
+        /// level exit share, so "the motor knows no world" has one definition.
+        /// </summary>
+        /// <remarks>
+        /// <see cref="ClearObstacles"/> alone leaves the terrain and the prop proxies behind
+        /// (see LevelSwitchHost.TryActivate), and a motor that keeps a level's terrain keeps
+        /// paying for its contact solve every fixed step even with nobody in that level. The
+        /// ground plane, the kind whitelist and the start size are not world geometry and
+        /// stay; the next switch sets them. Absorbed props are the pickup host's concern
+        /// (<c>ResetField</c> puts them back first), so this does not touch the ledger.
+        /// </remarks>
+        public void ClearWorld()
+        {
+            ClearObstacles();
+            ClearTerrainMesh();
+            ClearPropProxies();
+            ClearRadialProxies();
+            ClearCandidates();
+        }
+
         // ------------------------------------------------------------------
         // Terrain mesh (T0/T1; LEVEL_FORMAT_V2 §13)
         // ------------------------------------------------------------------

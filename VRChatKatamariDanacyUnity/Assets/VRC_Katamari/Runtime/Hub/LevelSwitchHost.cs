@@ -5,7 +5,9 @@ using VRCKatamari.BallMotor;
 using VRCKatamari.Core;
 using VRCKatamari.Motion;
 using VRCKatamari.Pickup;
+using VRCKatamari.Riding;
 using VRCKatamari.Story;
+using VRC.SDKBase;
 
 namespace VRCKatamari.Hub
 {
@@ -38,6 +40,17 @@ namespace VRCKatamari.Hub
     /// dozen of them would fill the plane table in the first frame). Nothing is
     /// registered until the first switch; until then the ball sits where the scene put it.
     /// </para>
+    /// <para>
+    /// Islands. Which island is switched on is decided by where the local player is, not by
+    /// the interaction state machine (<see cref="IslandActivationMath"/>,
+    /// <see cref="IslandPresenceMath"/>): a read of the player's position (the ball's, while
+    /// riding) every <c>presenceIntervalSeconds</c> picks the island whose box holds it, all
+    /// islands are off while the player is in the room, and the state machine only asks: a
+    /// switch pins its island open until the player is seen in it, a spectator holds one open
+    /// with <see cref="SetForcedLevel"/>. Leaving a level (<see cref="LeaveLevel"/>) is the one
+    /// tail every way back to the room goes through: pickups reset, the motor's world dropped,
+    /// no active level. Every client sees only its own island state; nothing here is synced.
+    /// </para>
     /// </remarks>
     [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
     public class LevelSwitchHost : UdonSharpBehaviour
@@ -58,14 +71,34 @@ namespace VRCKatamari.Hub
         [SerializeField] private TerrainFieldHost[] terrainHosts;
 
         // The island shell of each level (null = that level is not switched on and off,
-        // which is how a scene without island management behaves). Only the active
-        // level's island is on; see IslandActivationMath.
+        // which is how a scene without island management behaves). Which one is on is
+        // decided by IslandActivationMath: where the local player is, plus the pin and the
+        // forced level below.
         [Header("Islands (optional; index = level index)")]
         [SerializeField] private GameObject[] islandRoots;
 
-        // Default false: the active island is switched off when the player is back in the
-        // room, and switched on again by the next start. True keeps it on.
-        [SerializeField] private bool keepIslandOnReturn = false;
+        // The playable area of each island, world metres: box centre and half extents, written
+        // by the assembler from the island's renderers and colliders (the drawn backdrop is
+        // not included). Missing or the wrong length = no position rule; a pinned island then
+        // stays on until LeaveLevel.
+        [SerializeField] private Vector3[] islandCenters;
+        [SerializeField] private Vector3[] islandHalfExtents;
+
+        // The ball's station: while the player is seated the ball's centre is the probe point.
+        [SerializeField] private BallRideStation rideSeat;
+
+        [Header("Island presence")]
+        [Tooltip("How often the local player's position is read to decide which island is on.")]
+        [SerializeField] private float presenceIntervalSeconds = 0.5f;
+        [Tooltip("A point enters an island inside its box grown by this many metres (X and Z).")]
+        [SerializeField] private float presenceEnterMarginM = 25f;
+        [Tooltip("An island stays on until the point is this far outside its box (hysteresis); >= enter margin.")]
+        [SerializeField] private float presenceStayMarginM = 100f;
+        [SerializeField] private float presenceVerticalMarginM = 200f;
+        [Tooltip("A move farther than this between two reads is a teleport: the old island is not held open.")]
+        [SerializeField] private float presenceJumpMeters = 50f;
+        [Tooltip("A started level keeps its island on this long while the player has not been seen in it.")]
+        [SerializeField] private float entryPinSeconds = 10f;
 
         [Header("Per level (index = level index)")]
         [SerializeField] private string[] levelIds;
@@ -97,21 +130,31 @@ namespace VRCKatamari.Hub
         // centre would be below it.
         [SerializeField] private float groundLiftMeters = 0.02f;
 
-        // -1 = no level has been activated yet.
+        // -1 = no level has been activated yet, or the player left it (LeaveLevel).
         private int activeLevel = -1;
         private int switchCounter;
         private int lastFailure;
         private Vector3 lastStartTop;
-        private bool parked;
         // One-shot start for the next switch (a versus spawn slot); see SetStartOverride.
         private bool startOverridden;
         private Vector3 startOverrideCenter;
         private float startOverrideHeading;
-        // False from Start until the first park pass: islands are left on for two frames
+        // False from Start until the first island pass: islands are left on for two frames
         // so every behaviour inside runs its Start (an Udon behaviour on an object that was
-        // never active has not initialised, and calling it is not safe), then all are
-        // switched off.
+        // never active has not initialised, and calling it is not safe), then the position
+        // rule takes over.
         private bool islandsReady = true;
+
+        // The three inputs of IslandActivationMath (-1 = none).
+        private int presenceLevel = -1;
+        private int pinnedLevel = -1;
+        private float pinUntilSeconds;
+        private int forcedLevel = -1;
+        private bool hasProbe;
+        private Vector3 lastProbe;
+        private bool presenceLoopStarted;
+        private bool warnedBounds;
+        private string lastIslandSummary = "";
 
         private void Start()
         {
@@ -127,8 +170,8 @@ namespace VRCKatamari.Hub
                 }
             }
 
-            // Islands: make sure each is on for its behaviours' Start, then park them all
-            // once those have run.
+            // Islands: make sure each is on for its behaviours' Start, then hand them to the
+            // position rule once those have run.
             int islands = 0;
             if (islandRoots != null)
             {
@@ -142,22 +185,50 @@ namespace VRCKatamari.Hub
             if (islands > 0)
             {
                 islandsReady = false;
-                SendCustomEventDelayedFrames(nameof(ParkIdleIslands), 2);
+                SendCustomEventDelayedFrames(nameof(FinishIslandStartup), 2);
             }
             Debug.Log("[switch] ready levels=" + LevelCount() + " arenaHosts=" + suspended
-                + " islands=" + islands);
+                + " islands=" + islands + " presenceBounds=" + BoundsReady());
         }
 
         /// <summary>
-        /// Switches every island to the state <see cref="IslandActivationMath"/> gives for
-        /// the current level. Public only because it is a delayed custom event.
+        /// The start-up pass is over: every island's behaviours have run Start, so from here
+        /// the position rule decides which islands are on and the periodic read begins. Public
+        /// only because it is a delayed custom event.
         /// </summary>
-        public void ParkIdleIslands()
+        public void FinishIslandStartup()
         {
             islandsReady = true;
-            ApplyIslandStates();
-            Debug.Log("[switch] islands parked active=" + IslandActivationMath.ActiveCount(
-                IslandCount(), activeLevel, parked) + " of " + IslandCount());
+            EvaluatePresence();
+            if (!presenceLoopStarted)
+            {
+                presenceLoopStarted = true;
+                SendCustomEventDelayedSeconds(nameof(PollPresence), PresenceInterval());
+            }
+        }
+
+        /// <summary>The periodic position read. Public only because it is a delayed custom event.</summary>
+        public void PollPresence()
+        {
+            EvaluatePresence();
+            SendCustomEventDelayedSeconds(nameof(PollPresence), PresenceInterval());
+        }
+
+        /// <summary>One position read now (a delayed custom event; does not start another loop).</summary>
+        public void PollPresenceOnce()
+        {
+            EvaluatePresence();
+        }
+
+        /// <summary>
+        /// The player was just teleported (the hub launcher calls this right after the move):
+        /// reads the position again a few frames later instead of waiting out the interval, so
+        /// an island the player left is not held open for up to half a second.
+        /// </summary>
+        public void NotifyTeleported()
+        {
+            if (!islandsReady) return;
+            SendCustomEventDelayedFrames(nameof(PollPresenceOnce), 6);
         }
 
         /// <summary>True once the start-up island pass is done (always true with no islands).</summary>
@@ -167,35 +238,83 @@ namespace VRCKatamari.Hub
         }
 
         /// <summary>
-        /// The active level's island is off because the player is in the room. The ball
-        /// and the active level stay as they were; the next start of that level wakes it.
-        /// No-op when <c>keepIslandOnReturn</c> is set or there is no island.
+        /// Holds island <paramref name="levelIndex"/> open regardless of where the local player
+        /// is (a versus spectator watches the arena from the room, and the island must be loaded
+        /// there). Replaces any earlier forced level; -1 or an out-of-range index clears it.
+        /// Local to this client, like every island state.
         /// </summary>
-        public void ParkActiveIsland()
+        public void SetForcedLevel(int levelIndex)
         {
-            if (keepIslandOnReturn || activeLevel < 0 || parked) return;
-            parked = true;
-            ApplyIslandStates();
-            Debug.Log("[switch] island parked level=" + activeLevel);
+            if (levelIndex < 0 || levelIndex >= IslandCount()) levelIndex = -1;
+            if (forcedLevel == levelIndex) return;
+            forcedLevel = levelIndex;
+            if (islandsReady) ApplyIslandStates();
         }
 
-        /// <summary>Switches the active level's island back on if it was parked.</summary>
-        public void WakeActiveIsland()
+        /// <summary>Lets the position rule decide again for the island a spectator held open.</summary>
+        public void ClearForcedLevel()
         {
-            if (!parked) return;
-            parked = false;
-            ApplyIslandStates();
-            Debug.Log("[switch] island woken level=" + activeLevel);
+            SetForcedLevel(-1);
         }
 
-        public bool IsParked()
+        public int GetForcedLevel()
         {
-            return parked;
+            return forcedLevel;
+        }
+
+        /// <summary>The island the local player was last read inside, -1 in the room.</summary>
+        public int GetPresenceLevel()
+        {
+            return presenceLevel;
+        }
+
+        /// <summary>How many islands are switched on right now (the number the log reports).</summary>
+        public int GetActiveIslandCount()
+        {
+            int n = 0;
+            for (int i = 0; i < IslandCount(); i++)
+            {
+                if (islandRoots[i] != null && islandRoots[i].activeSelf) n = n + 1;
+            }
+            return n;
+        }
+
+        /// <summary>
+        /// Asks for island <paramref name="levelIndex"/> to be on now and keeps it on until the
+        /// player is read inside it or <c>entryPinSeconds</c> run out. The start flow needs it
+        /// because the player is still in the room for the frames between the request and the
+        /// teleport; the island's hosts must be awake before they are asked to register.
+        /// </summary>
+        public void PinIsland(int levelIndex)
+        {
+            if (levelIndex < 0 || levelIndex >= IslandCount()) return;
+            pinnedLevel = levelIndex;
+            pinUntilSeconds = Time.time + entryPinSeconds;
+            SetIsland(levelIndex, true);
+            if (islandsReady) ApplyIslandStates();
+        }
+
+        private float PresenceInterval()
+        {
+            if (!KatamariMath.IsFiniteFloat(presenceIntervalSeconds) || presenceIntervalSeconds < 0.1f)
+            {
+                return 0.5f;
+            }
+            return presenceIntervalSeconds;
         }
 
         private int IslandCount()
         {
             return islandRoots == null ? 0 : islandRoots.Length;
+        }
+
+        // The boxes exist for every island: the position rule can run.
+        private bool BoundsReady()
+        {
+            int n = IslandCount();
+            if (n <= 0) return false;
+            return islandCenters != null && islandHalfExtents != null
+                && islandCenters.Length == n && islandHalfExtents.Length == n;
         }
 
         private void SetIsland(int levelIndex, bool active)
@@ -206,11 +325,73 @@ namespace VRCKatamari.Hub
             if (root.activeSelf != active) root.SetActive(active);
         }
 
+        // Reads the probe point (the ball while riding, the player otherwise), updates the
+        // island the player is in, drops a pin that has done its job, and applies the result.
+        private void EvaluatePresence()
+        {
+            if (!islandsReady) return;
+
+            bool presenceKnown = BoundsReady();
+            if (!presenceKnown && !warnedBounds && IslandCount() > 0)
+            {
+                warnedBounds = true;
+                Debug.LogWarning("[switch] island boxes missing (centers=" + (islandCenters == null ? 0
+                    : islandCenters.Length) + " halfExtents=" + (islandHalfExtents == null ? 0
+                    : islandHalfExtents.Length) + " islands=" + IslandCount()
+                    + "): the position rule is off, a started level's island stays on until it is left");
+            }
+
+            Vector3 probe;
+            if (presenceKnown && TryReadProbe(out probe))
+            {
+                int current = IslandPresenceMath.CurrentForResolve(presenceLevel, hasProbe, lastProbe,
+                    probe, presenceJumpMeters);
+                presenceLevel = IslandPresenceMath.Resolve(probe, islandCenters, islandHalfExtents,
+                    IslandCount(), current, presenceEnterMarginM, presenceStayMarginM,
+                    presenceVerticalMarginM);
+                lastProbe = probe;
+                hasProbe = true;
+                if (IslandActivationMath.ShouldDropPin(pinnedLevel, presenceLevel, true, Time.time,
+                    pinUntilSeconds))
+                {
+                    if (presenceLevel != pinnedLevel)
+                    {
+                        Debug.LogWarning("[switch] pin on level " + pinnedLevel + " expired; the player"
+                            + " was not read inside its island (probe=" + probe + ")");
+                    }
+                    pinnedLevel = -1;
+                }
+            }
+            ApplyIslandStates();
+        }
+
+        private bool TryReadProbe(out Vector3 probe)
+        {
+            probe = Vector3.zero;
+            VRCPlayerApi player = Networking.LocalPlayer;
+            if (!Utilities.IsValid(player)) return false;
+            Vector3 playerPosition = player.GetPosition();
+            bool seated = rideSeat != null && rideSeat.IsLocalPlayerSeated();
+            Vector3 ballCenter = playerPosition;
+            if (seated && motor != null) ballCenter = motor.GetCenterWorld();
+            probe = IslandPresenceMath.ProbePoint(seated, ballCenter, playerPosition);
+            return true;
+        }
+
         private void ApplyIslandStates()
         {
             for (int i = 0; i < IslandCount(); i++)
             {
-                SetIsland(i, IslandActivationMath.ShouldBeActive(i, activeLevel, parked));
+                SetIsland(i, IslandActivationMath.ShouldBeActive(i, presenceLevel, pinnedLevel,
+                    forcedLevel));
+            }
+            // One line per change, never per read: a poll that finds nothing new is silent.
+            string summary = "active=" + GetActiveIslandCount() + " of " + IslandCount()
+                + " presence=" + presenceLevel + " pinned=" + pinnedLevel + " forced=" + forcedLevel;
+            if (summary != lastIslandSummary)
+            {
+                lastIslandSummary = summary;
+                Debug.Log("[switch] islands " + summary);
             }
         }
 
@@ -220,7 +401,10 @@ namespace VRCKatamari.Hub
             return levelIds == null ? 0 : levelIds.Length;
         }
 
-        /// <summary>The level last activated successfully; -1 before the first switch.</summary>
+        /// <summary>
+        /// The level whose world the motor holds: the one last activated successfully; -1 before the
+        /// first switch and after <see cref="LeaveLevel"/>.
+        /// </summary>
         public int GetActiveLevel()
         {
             return activeLevel;
@@ -268,14 +452,65 @@ namespace VRCKatamari.Hub
         }
 
         /// <summary>
+        /// The one tail of leaving a level, run when the local player is back in the room, whichever
+        /// way they came (result timeout, the return button, respawn, a versus round ending): the
+        /// level's pickups are reset (absorbed props back under the island, the ball's proxy shell
+        /// emptied), the motor forgets the level's world (obstacles, terrain, prop proxies), no
+        /// level is active, and the island is handed back to the position rule, which switches it
+        /// off because the player is in the room. The ball and its ledger stay as they were: the
+        /// next <see cref="TryActivate"/> resets them.
+        /// </summary>
+        /// <returns>True when a level was loaded and has been released; false when none was.</returns>
+        public bool LeaveLevel()
+        {
+            if (activeLevel < 0 && pinnedLevel < 0) return false;
+            int leaving = activeLevel;
+            if (leaving >= 0) ReleaseLevel(leaving);
+            if (motor != null) motor.ClearWorld();
+            activeLevel = -1;
+            pinnedLevel = -1;
+            Debug.Log("[switch] level left level=" + leaving + " obbs=" + MotorObbCount()
+                + " terrainTris=" + MotorTerrainTriangleCount());
+            // Re-read the position at once so the island goes off in this frame, not at the next
+            // poll (the player has just been read arriving in the room).
+            EvaluatePresence();
+            return true;
+        }
+
+        // Wakes the level's island (its hosts are asked to reset, and a behaviour on an inactive
+        // object is not guaranteed to run the call), stops collection and puts every absorbed
+        // prop back. Shared by LeaveLevel and the switch to another level.
+        private void ReleaseLevel(int levelIndex)
+        {
+            SetIsland(levelIndex, true);
+            PickupFieldHost leaving = PickupAt(levelIndex);
+            if (leaving != null)
+            {
+                leaving.SetCollecting(false);
+                leaving.ResetField();
+            }
+        }
+
+        private int MotorObbCount()
+        {
+            return motor == null ? 0 : motor.GetStaticObbCount();
+        }
+
+        private int MotorTerrainTriangleCount()
+        {
+            return motor == null ? 0 : motor.GetTerrainMeshTriangleCount();
+        }
+
+        /// <summary>
         /// Activates <paramref name="levelIndex"/>: the motor ends up knowing exactly that
         /// level's world and the ball stands on its start. Returns false with a
         /// <c>Fail*</c> code and changes nothing when it cannot start.
         /// </summary>
         /// <remarks>
         /// The order is the contract. The leaving level's pickups are reset first, so
-        /// coming back finds them clean; the three clears come next, because
-        /// <c>ClearObstacles</c> alone leaves the terrain and prop proxies behind; the
+        /// coming back finds them clean; the motor's world is dropped next
+        /// (<see cref="KatamariBallMotor.ClearWorld"/>, because <c>ClearObstacles</c> alone
+        /// leaves the terrain and prop proxies behind); the
         /// ground plane is set before the arenas (each arena sets it again with its own
         /// value); arenas register frame-first with growing surface-id offsets (the
         /// physics test field's sandbox order); the terrain, whitelist, size cap and start
@@ -318,33 +553,18 @@ namespace VRCKatamari.Hub
 
             // Switch the target island on before anything is registered or asked of its
             // hosts. They already ran Start (the start-up pass), so the calls below are
-            // valid; the previous island is switched off after its pickups are reset.
-            parked = false;
-            SetIsland(levelIndex, true);
+            // valid. The pin keeps it on while the player is still in the room; the position
+            // rule takes over once they are read inside it.
+            PinIsland(levelIndex);
 
-            // 2. Leave the previous level's pickups clean.
-            if (activeLevel >= 0)
-            {
-                // A parked island is woken first: its hosts are asked to reset, and a
-                // behaviour on an inactive object is not guaranteed to run the call.
-                SetIsland(activeLevel, true);
-                PickupFieldHost leaving = PickupAt(activeLevel);
-                if (leaving != null)
-                {
-                    leaving.SetCollecting(false);
-                    leaving.ResetField();
-                }
-            }
-
-            // The leaving island goes off only now: ResetField has returned every absorbed
-            // prop to its place under the island (props riding the ball live under the
-            // ball, outside the island, and would otherwise stay visible).
-            if (activeLevel >= 0 && activeLevel != levelIndex) SetIsland(activeLevel, false);
+            // 2. Leave the previous level's pickups clean. Its island is switched off by the
+            // position rule once the player is not in it; the reset runs first, so every
+            // absorbed prop is back under the island before it goes (props riding the ball
+            // live under the ball, outside the island, and would otherwise stay visible).
+            if (activeLevel >= 0) ReleaseLevel(activeLevel);
 
             // 3. Everything the motor holds about the world.
-            motor.ClearObstacles();
-            motor.ClearTerrainMesh();
-            motor.ClearPropProxies();
+            motor.ClearWorld();
 
             // 4. Ground plane first; an arena host sets it again with its own offset.
             float groundOffset = 0f;

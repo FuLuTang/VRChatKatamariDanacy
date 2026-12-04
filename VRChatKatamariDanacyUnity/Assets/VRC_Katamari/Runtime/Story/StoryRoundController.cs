@@ -815,6 +815,30 @@ namespace VRCKatamari.Story
         }
 
         /// <summary>
+        /// The player has left the level for the room: puts a finished or abandoned round
+        /// (Presenting, Result, aborted or settled) back in Idle, gates and collection closed,
+        /// so nothing in the room faces a round that is over but never cleared.
+        /// </summary>
+        /// <returns>
+        /// True when the round is Idle afterwards. False (nothing changed) while it is Running:
+        /// a running round must be settled or aborted first (<see cref="AbortRound"/>).
+        /// </returns>
+        /// <remarks>
+        /// The hub's leave-level tail calls this once the player has arrived in the room, after
+        /// the level switch host dropped the world. It does not reset the ball, the ledger or the
+        /// props: the next level start does that (<c>LevelSwitchHost.TryActivate</c>, then
+        /// <see cref="SelectLevel"/>). The result facts stay readable until then, and the record
+        /// book already took its entry when the round entered Result.
+        /// </remarks>
+        public bool ReturnToIdle()
+        {
+            if (state == StateRunning) return false;
+            if (state == StateIdle) return true;
+            EnterIdle();
+            return true;
+        }
+
+        /// <summary>
         /// Whether the selected level allows <see cref="AbortRound"/> mid-round. False
         /// when no per-level table exists (today's "Running refuses leaving" rule).
         /// </summary>

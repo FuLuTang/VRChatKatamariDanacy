@@ -53,7 +53,7 @@
 
 岛间距 ≥1000 m（大厅在 (1200,0,0)）；坐标绝对值 ≤1300，float 间距约 1.2e-4 m，对 0.005 m 接触皮够用。蟹座放原点因为它最挑精度。
 
-**岛边界只算可玩区**：上述两条规则量的是 `IslandImport.TryBounds`——岛壳下除 `TerrainVisual` 外的启用 Renderer 与 Collider（地形碰撞、结构、物件、标记）。`TerrainVisual` 下的远景/天空壳/海面是只画不碰的背景，不计入岛距和坐标范围，单独由 `TryBackdropBounds` 量出，装配日志里有 `island <id>: backdrop bounds …` 一行。理由：1000 m = 相机 far clip，1300 m = float 精度，二者都是工作值；背景随岛壳开关，任一时刻只有当前岛开着（`LevelSwitchHost.SetIsland`），不会和别的岛同时可见。
+**岛边界只算可玩区**：上述两条规则量的是 `IslandImport.TryBounds`——岛壳下除 `TerrainVisual` 外的启用 Renderer 与 Collider（地形碰撞、结构、物件、标记）。`TerrainVisual` 下的远景/天空壳/海面是只画不碰的背景，不计入岛距和坐标范围，单独由 `TryBackdropBounds` 量出，装配日志里有 `island <id>: backdrop bounds …` 一行。理由：1000 m = 相机 far clip，1300 m = float 精度，二者都是工作值；背景随岛壳开关，任一时刻只有玩家所在的岛开着（§3.1；观战强制打开的岛除外），不会和别的岛同时可见。
 
 ### 2.2 解析器与路径解析（`HubLevelCatalog.cs`）
 
@@ -70,17 +70,33 @@
 
 ## 3. 切关接口（运行时，批 A–C）
 
-墙面卡片是 uGUI Button（`onClick` → `SendCustomEvent("Press")` → `HubStartButton.Press`），经 `HubLevelLauncher.PressStart(i)` 调 `TryStartLevel(i)` 时先**切关**再进既有流程：清电机障碍表**和地形网格**、清道具代理 → 设该关地面高度 → 逐宿主登记（外框先清表，其余追加并加 id 偏移）→ 注册该关地形 → 设白名单并集 → 设起始球径、`TryResetForNewRound`、放球到 `start` → 回合控制器 `SelectLevel(i)`。球径上限**不再逐关写**：所有地图共用全局 400 m（`KatamariBallMotor.GlobalMaxBallDiameterM`），装配器把它写进共享电机并回读校验（owner 2026-11-18，`OPEN_DECISIONS` (n)）；切关只改起始球径。回大厅：计时关先 `AbortRound()`；自由练习没有结果卡，`HubReturnButton` 是唯一出口。结果卡对 `stars:false` 的关不画星，只显示球径与吸收件数。
+墙面卡片是 uGUI Button（`onClick` → `SendCustomEvent("Press")` → `HubStartButton.Press`），经 `HubLevelLauncher.PressStart(i)` 调 `TryStartLevel(i)` 时先**切关**再进既有流程：清电机障碍表**和地形网格**、清道具代理 → 设该关地面高度 → 逐宿主登记（外框先清表，其余追加并加 id 偏移）→ 注册该关地形 → 设白名单并集 → 设起始球径、`TryResetForNewRound`、放球到 `start` → 回合控制器 `SelectLevel(i)`。球径上限**不再逐关写**：所有地图共用全局 400 m（`KatamariBallMotor.GlobalMaxBallDiameterM`），装配器把它写进共享电机并回读校验（owner 2026-11-18，`OPEN_DECISIONS` (n)）；切关只改起始球径。回大厅：计时关先 `AbortRound()`，到达后走 §3.2 的统一收尾；自由练习没有结果卡，`HubReturnButton` 是唯一出口。结果卡对 `stars:false` 的关不画星，只显示球径与吸收件数。
 
-### 3.1 岛的开关（`LevelSwitchHost.islandRoots`）
+### 3.1 岛的开关：由玩家位置决定（`LevelSwitchHost`、`IslandActivationMath`、`IslandPresenceMath`）
 
-- 规则只有一条（`IslandActivationMath.ShouldBeActive`）：任一时刻至多一座岛开着，就是当前关的岛；回大厅后当前岛也关（`keepIslandOnReturn` 为 true 时保留）；尚无当前关时四岛全关。关掉的岛不渲染，岛内所有宿主（拾取场、运动、坠落、地形、竞技场）的 `Update` 都不跑。
-- `islandRoots[i]` 与 `levelIds[i]` 一一对应，由组装菜单写入 `Island_<id>`；为空 = 该关不参与开关（旧行为）。自检要求：根数 = 关数、不重复、保存时处于激活状态、岛内不含球/座位/回合/启动器/返回按钮/切关宿主。
-- 初始化：Udon 行为在所在物体首次激活之前没有跑过 `Start`，对它调方法不安全。所以 `LevelSwitchHost.Start` 先把所有岛打开，两帧之后（`ParkIdleIslands`）再按规则关掉，这样每个宿主都跑过一次 `Start`，之后的 `TryActivate` 是同步的。两帧内的 `TryActivate` 返回 `FailIslandsNotReady`。`TerrainFieldHost` 的 `deferRegistration` 路径在 `Start` 里不登记，所以首次激活不会覆盖当前关；`Start` 只跑一次，开关岛不会重复登记。
-- `TryActivate(i)` 顺序：先唤醒（若停放）并打开目标岛 → 离开关的 `ResetField`（吸附道具回到岛内原位）→ 关掉离开的岛 → 清表/登记/球就位。回大厅到达后 `ParkActiveIsland`；同一关再次开始时 `WakeActiveIsland`，随后走回合自己的重置。
-- 球、座位、`HubReturnButton_<id>`、`HubRoom` 都是场景根物体，不在岛内；结算卡是 `FollowRigRoot/RidePanels` 下的 `RideResultCard` Prefab 实例，随骑手，也不在岛内。岛关闭不影响它们。关闭期间球身上吸附的道具挂在球下，随球可见。
-- 关闭期间 `MotionHost`/`PropFallHost` 暂停：`MotionHost` 的运动状态是逐步积分的（`Time.time` 只决定步进何时到期），重新打开时从冻结的姿态继续、不跳相位（Update 间隔 > 0.5 s 时把时刻表重新锚到当前时刻，见 [MOTION_HOST](../PickupAbsorb/MOTION_HOST.md) §4）；`PropFallHost` 用 `deltaTime` 累加，无影响。重新打开后运动道具位置是上次关闭时的姿态，回合重置（`ResetField`）只还原被吸附的道具。
-- 多人：`SetActive` 只对本地客户端生效，各客户端各自开关自己的岛，别的玩家所在关的岛在本机是关着的，看不到对方的球和场景；本轮按单人测试，不解决。
+- **岛开不开只看本地玩家在哪**，不看交互状态机。`LevelSwitchHost` 每 `presenceIntervalSeconds`（0.5 s）读一次探测点——骑乘时取球心（座位报告的玩家位置不可靠，见 `HubLevelLauncher.UpdateHoldInLevel`），否则取玩家位置——落在哪座岛的包围盒里，哪座岛就开；在大厅（不在任何岛内）时六座岛全关。纯逻辑在 `IslandPresenceMath`（盒测试、滞回、传送、探测点），开关规则在 `IslandActivationMath.ShouldBeActive(level, presence, pinned, forced)`；宿主不持有逐岛标志。
+- **包围盒**：`islandCenters[i]` / `islandHalfExtents[i]`，世界米，由装配器用 `IslandImport.TryBounds` 写入（岛壳下除 `TerrainVisual` 背景外的启用 Renderer 与 Collider）；`islandCenters` 在 `IslandWorldFields` 里登记为 `AuthoredWithOffset`。缺失或长度不等 = 位置规则关闭，日志 `[switch] island boxes missing`，此时进关后岛一直开到离开关卡。
+- **滞回**：进入用盒 + 25 m（`presenceEnterMarginM`），已打开的岛到盒外 100 m（`presenceStayMarginM`）才关；竖直方向统一放 200 m，掉出岛的球在关卡自己的坠落/重生处理之前不算「离开」。装配自检要求最小岛距 > 2×停留边距。
+- **传送**：岛间距 ≥1000 m，换岛只靠传送。两次读数相距 > `presenceJumpMeters`（50 m）算传送，不带上一次的结果，目的地按进入边距重新分类（`CurrentForResolve`）；启动器每次 `TeleportPlayer` 后调 `NotifyTeleported()`，6 帧后立即补读一次，不等下一个 0.5 s 周期。
+- **状态机只「请求」**：`TryActivate`/同关再开始调 `PinIsland(i)`——立即打开该岛并保持，直到读到玩家在岛内或 `entryPinSeconds`（10 s）超时，因为请求到传送落地之间玩家仍在大厅，宿主必须先醒才能被调用。超时的 pin 记一行 warning。
+- **观战强制打开**：`SetForcedLevel(i)` 在玩家位置之外强制打开第 i 座岛（对战观战者在大厅里看对战岛，owner 已定），`ClearForcedLevel()` 取消。对战流程接入由 Lead 安排（本轮不动 `Runtime/Versus`）。各客户端只管自己的岛，不同步。
+- `islandRoots[i]` 与 `levelIds[i]` 一一对应，由组装菜单写入 `Island_<id>`；为空 = 该关不参与开关。自检要求：根数 = 关数、不重复、保存时处于激活状态、岛内不含球/座位/回合/启动器/返回按钮/切关宿主。
+- 初始化：Udon 行为在所在物体首次激活之前没有跑过 `Start`，对它调方法不安全。所以 `LevelSwitchHost.Start` 先把所有岛打开，两帧之后（`FinishIslandStartup`）才交给位置规则，并开始周期读取，这样每个宿主都跑过一次 `Start`，之后的 `TryActivate` 是同步的。两帧内的 `TryActivate` 返回 `FailIslandsNotReady`。`TerrainFieldHost` 的 `deferRegistration` 路径在 `Start` 里不登记，所以首次激活不会覆盖当前关；`Start` 只跑一次，开关岛不会重复登记。
+- `TryActivate(i)` 顺序：`PinIsland(i)` → 对上一关（若有）`ReleaseLevel`（唤醒其岛、`SetCollecting(false)`、`ResetField`，吸附道具回到岛内原位）→ `motor.ClearWorld()` → 地面/竞技场登记/地形/白名单/球径 → 球复位就位 → 本关 `ResetField`。
+- 球、座位、`HubReturnButton_<id>`、`HubRoom` 都是场景根物体，不在岛内；结算卡是 `FollowRigRoot/RidePanels` 下的 `RideResultCard` Prefab 实例，随骑手，也不在岛内。岛关闭不影响它们。吸附物在离开关卡时已被 `ResetField` 放回岛内再随岛关闭。
+- 关闭期间 `MotionHost`/`PropFallHost` 暂停：`MotionHost` 的运动状态是逐步积分的（`Time.time` 只决定步进何时到期），重新打开时从冻结的姿态继续、不跳相位（Update 间隔 > 0.5 s 时把时刻表重新锚到当前时刻，见 [MOTION_HOST](../PickupAbsorb/MOTION_HOST.md) §4）；`PropFallHost` 用 `deltaTime` 累加，无影响。重新打开后运动道具位置是上次关闭时的姿态，`ResetField` 只还原被吸附的道具。
+- 日志：每次开关状态变化一行 `[switch] islands active=N of 6 presence=P pinned=Q forced=F`（读取无变化时不打）。
+
+### 3.2 离开关卡：所有回大厅路径的同一个收尾
+
+回大厅的六条入口（结算后自动回、回大厅按钮、Respawn/掉出世界、对战 `TryReturnToRoomFor("versus")`、开局回滚）都经 `BeginReturn → UpdateReturn`，到达大厅后只走 `HubLevelLauncher.LeaveLevel()` 一个私有方法：
+
+1. `LevelSwitchHost.LeaveLevel()`：唤醒该关的岛 → `PickupFieldHost.SetCollecting(false)` + `ResetField()`（吸附物放回岛内、球的针壳清空）→ `KatamariBallMotor.ClearWorld()`（静态面/盒/斜坡、地形网格与格、道具代理、针壳、候选队列）→ `activeLevel = -1` → 立即按位置重读一次，玩家在大厅，岛随即关闭。球与账本保持原样，下一次 `TryActivate` 复位。
+2. `StoryRoundController.ReturnToIdle()`：Presenting/Result（含 aborted）回到 Idle，闸门与收集关闭；Running 返回 false（必须先 `AbortRound`）。
+
+因为离开后 `GetActiveLevel() == -1`，同一关再开始也一定走 `TryActivate`（重新登记世界、球复位），不再有「同关只唤醒岛」分支。电机不再带着上一关的地形和静态盒在大厅里每帧做接触求解。已知不覆盖：玩家没经过上述入口就离开（`roomSpawn` 未接线、无本地玩家）时世界不会被清；`AbortStart`（到达超时）也不清，因为玩家可能晚到而仍能玩。
+
+- 多人：`SetActive` 只对本地客户端生效，各客户端各自开关自己的岛，别的玩家所在关的岛在本机是关着的，看不到对方的球和场景；观战者用 `SetForcedLevel` 加载对战岛。
 
 ## 4. 世界坐标型序列化字段要补偏移
 

@@ -389,6 +389,10 @@ namespace VRCKatamari.Editor.Hub
 
             // Written by the assembler with the offset included.
             P("LevelSwitchHost.startCenters", WorldFieldClass.AuthoredWithOffset),
+            P("LevelSwitchHost.islandCenters", WorldFieldClass.AuthoredWithOffset),
+            P("LevelSwitchHost.islandHalfExtents", WorldFieldClass.SizeOrLocal),
+            // The versus join zone lives in the hub (its centre is the transform), not on an island.
+            P("VersusMatch.zoneHalfExtents", WorldFieldClass.SizeOrLocal),
         };
 
         /// <summary>

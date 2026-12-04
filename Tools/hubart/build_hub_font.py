@@ -32,8 +32,12 @@ TEXT_SOURCES = (
     ("Story/Hub/HubPanelTextMath.cs", STRING_LITERAL),
     ("Story/StoryResultPresenter.cs", STRING_LITERAL),
     ("Hub/HubLevelLauncher.cs", r"\bSetReturnHint\(\s*" + STRING_LITERAL + r"\s*\)"),
+    # The versus boards (west-wall signup board, north-wall blackboard): one text table, every literal.
+    ("Versus/VersusStatusText.cs", STRING_LITERAL),
 )
 LEVELS = os.path.join(REPO, "Docs", "Design", "StoryMode", "hub_levels.json")
+# The versus block of the hub layout: the maps' display names (versus.maps[].name) go on the west board.
+HUB_LAYOUT = os.path.join(HERE, "hub_layout.json")
 CHARSET = os.path.join(HERE, "hub_panel_charset.txt")
 FONT_DIR = os.path.join(REPO, "VRChatKatamariDanacyUnity", "Assets", "VRC_Katamari", "Art", "Hub",
                         "Fonts")
@@ -74,6 +78,11 @@ def collect():
                 walk(value)
 
     walk(levels)
+    with open(HUB_LAYOUT, encoding="utf-8") as fh:
+        layout = json.load(fh)
+    for entry in (layout.get("versus") or {}).get("maps") or []:
+        if isinstance(entry.get("name"), str):
+            chars.update(entry["name"])
     chars.update(SETTINGS_ARROWS)
     chars.update(REQUIRED_EXTRA)
     chars.update(LEGACY_EXTRA)

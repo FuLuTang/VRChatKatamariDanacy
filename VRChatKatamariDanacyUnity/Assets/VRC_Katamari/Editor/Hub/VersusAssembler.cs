@@ -17,34 +17,56 @@ namespace VRCKatamari.Editor.Hub
 {
     /// <summary>
     /// Builds the versus round's scene objects from <c>Tools/hubart/hub_layout.json</c>
-    /// (<see cref="VersusLayout"/>): the arbiter with the local flow (<c>VersusRound</c>) and the
-    /// temporary display on the west-wall board (<c>VersusBoard</c>): a world-space canvas with
-    /// VRC_UiShape, the join, give-up and start buttons, one vote button per map, and the status,
-    /// count and roster texts. The standing points of the way back (<c>VersusReturnSpot_n</c>, one per
-    /// roster cell) are plain empty transforms under <c>VersusRound</c>. Nothing is placed by hand; the board is destroyed and rebuilt on every
-    /// run, the round object is kept.
+    /// (<see cref="VersusLayout"/>): the arbiter with the local flow (<c>VersusRound</c>, with the eight
+    /// standing points of the way back), the signup and map-vote board on the west wall
+    /// (<c>VersusBoard</c>) and the blackboard on the north wall (<c>VersusNorthBoard</c>). Nothing is
+    /// placed by hand; both boards are destroyed and rebuilt on every run, the round object is kept.
     /// </summary>
     /// <remarks>
-    /// Called by <see cref="AllMapsHubAssembler"/> after the hub is wired (it needs the
-    /// launcher, the level switch and every island's spawn markers) and checked once the
-    /// Udon variables are copied (<see cref="Verify"/>). The display is a stand-in: the formal
-    /// panel (panel-design) replaces <c>VersusBoard</c> and calls the same three
-    /// <see cref="VersusMatch"/> methods and reads the same getters.
+    /// <para>
+    /// The pictures are panel-design's 1204 final layouts (<c>.work/notes/reports/vs_panel_design.md</c>
+    /// 1204-3 / 1204-4 / 1204-9), in canvas millimetres from the top-left like the hub's south panel. The
+    /// west board is an interactable canvas (World Space, GraphicRaycaster, VRC_UiShape, a trigger
+    /// BoxCollider): every button is a uGUI Button with a transparent raycast-target Image and one
+    /// persistent onClick, <c>SendCustomEvent("Press")</c> on its own <c>VersusBoardButton</c>; the looks
+    /// (card or dim card, tomato / oat / warn / grey button) are child skins that
+    /// <c>VersusBoardDisplay</c> switches on and off. The north board is only looked at: no collider, no
+    /// raycaster.
+    /// </para>
+    /// <para>
+    /// Called by <see cref="AllMapsHubAssembler"/> after the hub is wired (it needs the launcher, the level
+    /// switch and every island's spawn markers) and checked once the Udon variables are copied
+    /// (<see cref="Verify"/>).
+    /// </para>
     /// </remarks>
     internal static class VersusAssembler
     {
         public const string RoundName = "VersusRound";
+        private const int MapRowCount = 8;
         public const string BoardName = "VersusBoard";
+        public const string NorthBoardName = "VersusNorthBoard";
         public const string ReturnPointPrefix = "VersusReturnSpot_";
 
+        private const string SpriteFolder = "Assets/VRC_Katamari/Art/Hub/Sprites/";
+        private const string PanelSpriteFolder = "Assets/VRC_Katamari/Art/Hub/Panel/";
+
+        // Palette of the 1204 final (vs.css).
         private static readonly Color Paper = Hex("#ECE3CF");
-        private static readonly Color Ink = Hex("#3A2E22");
-        private static readonly Color Sage = Hex("#88A27E");
-        private static readonly Color SageHover = Hex("#A6BE9C");
-        private static readonly Color SagePressed = Hex("#6B8662");
-        private static readonly Color Oat = Hex("#E2D8C2");
-        private static readonly Color OatHover = Hex("#F1E7CF");
-        private static readonly Color Disabled = new Color(0.62f, 0.6f, 0.56f, 0.7f);
+        private static readonly Color Plaster = Hex("#E4DED0");
+        private static readonly Color Ink = Hex("#3D3F3B");
+        private static readonly Color Sub = Hex("#6A645A");
+        private static readonly Color Walnut = Hex("#6A4E36");
+        private static readonly Color Tomato = Hex("#D9503C");
+        private static readonly Color Gold = Hex("#E8C14C");
+        private static readonly Color Amber = Hex("#B07A12");
+        private static readonly Color Slate = Hex("#34362F");
+        private static readonly Color Slate2 = Hex("#2A2C26");
+        private static readonly Color Chalk = Hex("#E9E4D6");
+        private static readonly Color Chalk2 = Hex("#A9A496");
+        private static readonly Color Track = Hex("#DCD2BC");
+        private static readonly Color TagOver = Hex("#F3D9A6");
+        private static readonly Color TagOverInk = Hex("#6A3B1F");
+        private static readonly Color Clear = new Color(1f, 1f, 1f, 0f);
 
         private static Color Hex(string hex)
         {
@@ -60,6 +82,26 @@ namespace VRCKatamari.Editor.Hub
             public int HubIndex;
             public Transform Shell;
             public bool IsVersus;
+        }
+
+        // What the building code shares: the font, the sprites, the problem list.
+        private sealed class Kit
+        {
+            public HubAssembler.Counters C;
+            public TMP_FontAsset Font;
+            public readonly Dictionary<string, Sprite> Sprites = new Dictionary<string, Sprite>();
+            public readonly List<string> MissingSprites = new List<string>();
+
+            public Sprite Sprite(string name)
+            {
+                Sprite s;
+                if (Sprites.TryGetValue(name, out s)) return s;
+                s = AssetDatabase.LoadAssetAtPath<Sprite>(SpriteFolder + name + ".png");
+                if (s == null) s = AssetDatabase.LoadAssetAtPath<Sprite>(PanelSpriteFolder + name + ".png");
+                if (s == null && !MissingSprites.Contains(name)) MissingSprites.Add(name);
+                Sprites[name] = s;
+                return s;
+            }
         }
 
         internal static void Assemble(Scene scene, List<MapSource> sources,
@@ -87,13 +129,20 @@ namespace VRCKatamari.Editor.Hub
                 return;
             }
 
+            // The ball diameter of a map row is the level's own start diameter (hub_levels.json).
+            HubLevelCatalog.CatalogFile catalog;
+            var catalogErrors = new List<string>();
+            HubLevelCatalog.TryLoad(out catalog, catalogErrors);
+
             // ---- the maps ----
             var levelIds = new List<string>();
-            var labels = new List<string>();
+            var names = new List<string>();
             var hubIndices = new List<int>();
             var recommended = new List<int>();
+            var diameters = new List<float>();
             var playable = new List<bool>();
             var markers = new List<Object>();
+            var thumbnails = new List<Color>();
             for (int i = 0; i < layout.Maps.Count; i++)
             {
                 VersusLayout.MapSpec spec = layout.Maps[i];
@@ -116,24 +165,28 @@ namespace VRCKatamari.Editor.Hub
                     if (marker != null) found++;
                 }
                 bool complete = found == VersusSpawnMath.SlotCount;
+                HubLevelCatalog.LevelEntry entry = HubLevelCatalog.FindLevel(catalog, spec.LevelId);
+                float diameter = entry != null && entry.start != null ? entry.start.diameterM : 0f;
                 levelIds.Add(spec.LevelId);
-                labels.Add(spec.Label);
+                names.Add(spec.Name);
                 hubIndices.Add(source.HubIndex);
                 recommended.Add(spec.RecommendedMax);
+                diameters.Add(diameter);
                 playable.Add(complete);
-                lines.Add("versus: map " + spec.LevelId + " hubIndex=" + source.HubIndex
-                    + " recommendedMax=" + spec.RecommendedMax + " spawnMarkers=" + found + "/"
-                    + VersusSpawnMath.SlotCount + (complete ? "" : " (not playable)"));
+                thumbnails.Add(layout.Room.CardPreviewColor(spec.LevelId, true));
+                lines.Add("versus: map " + spec.LevelId + " '" + spec.Name + "' hubIndex=" + source.HubIndex
+                    + " recommendedMax=" + spec.RecommendedMax + " diameter=" + diameter + " m spawnMarkers="
+                    + found + "/" + VersusSpawnMath.SlotCount + (complete ? "" : " (not playable)"));
             }
             if (levelIds.Count == 0)
             {
-                c.Notes.Add("versus: no listed map is in this hub; the versus board was not built");
+                c.Notes.Add("versus: no listed map is in this hub; the versus boards were not built");
                 return;
             }
 
             // ---- the arbiter and the local flow ----
             Transform round = HubAssembler.EnsureChild(null, RoundName, c);
-            round.position = center.position + layout.CanvasCentre;
+            round.position = center.position + layout.West.CanvasCentre;
             round.rotation = Quaternion.identity;
             round.localScale = Vector3.one;
 
@@ -145,7 +198,8 @@ namespace VRCKatamari.Editor.Hub
 
             var matchSo = new SerializedObject(match);
             HubAssembler.SetStringArray(matchSo, "mapLevelIds", levelIds.ToArray(), c);
-            HubAssembler.SetStringArray(matchSo, "mapLabels", labels.ToArray(), c);
+            HubAssembler.SetStringArray(matchSo, "mapLabels", names.ToArray(), c);
+            HubAssembler.SetFloatArray(matchSo, "mapDiameterM", diameters.ToArray(), c);
             HubAssembler.SetIntArray(matchSo, "mapHubIndices", hubIndices.ToArray(), c);
             HubAssembler.SetIntArray(matchSo, "mapRecommended", recommended.ToArray(), c);
             HubAssembler.SetBoolArray(matchSo, "mapPlayable", playable.ToArray(), c);
@@ -161,68 +215,120 @@ namespace VRCKatamari.Editor.Hub
             flowSo.ApplyModifiedPropertiesWithoutUndo();
             c.Proxies.Add(flow);
 
-            // ---- the display on the west-wall board ----
-            Transform old = HubAssembler.FindRoot(scene, BoardName);
-            if (old != null)
+            // ---- the two boards ----
+            var kit = new Kit { C = c };
+            kit.Font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(HubAssembler.PanelFontPath);
+            if (kit.Font == null) c.Problems.Add("versus: no panel font asset at " + HubAssembler.PanelFontPath);
+
+            DestroyBoard(scene, BoardName, c);
+            DestroyBoard(scene, NorthBoardName, c);
+            BuildWestBoard(scene, kit, layout, center, match, names, thumbnails);
+            BuildNorthBoard(scene, kit, layout, center, match);
+            if (kit.MissingSprites.Count > 0)
             {
-                Undo.DestroyObjectImmediate(old.gameObject);
-                c.Changed++;
+                c.Problems.Add("versus: board sprites missing: " + string.Join(", ", kit.MissingSprites.ToArray())
+                    + " (Art/Hub/Sprites and Art/Hub/Panel)");
             }
-            BuildBoard(scene, layout, center, match, labels, c);
 
             HubAssembler.MarkDirty();
-            lines.Add("versus: board " + layout.BoardId + " canvas " + layout.CanvasPx.x + "x" + layout.CanvasPx.y
-                + " px at " + (center.position + layout.CanvasCentre) + ", maps=" + levelIds.Count
-                + ", round object at " + round.position);
+            lines.Add("versus: west board " + layout.West.Id + " " + layout.West.CanvasPx.x + "x" + layout.West.CanvasPx.y
+                + " px, north board " + layout.North.Id + " " + layout.North.CanvasPx.x + "x" + layout.North.CanvasPx.y
+                + " px, maps=" + levelIds.Count + ", 8 standing points, round object at " + round.position);
         }
 
-        /// <summary>Checks the Udon variables of the behaviours after CopyProxyToUdon.</summary>
+        /// <summary>Checks the Udon variables and the button contract after CopyProxyToUdon.</summary>
         internal static void Verify(HubAssembler.Counters c)
         {
             VersusMatch match = HubAssembler.FindOptional<VersusMatch>();
             if (match == null) return;
             HubAssembler.VerifyTable(match, new[]
             {
-                "mapLevelIds", "mapLabels", "mapHubIndices", "mapRecommended", "mapPlayable",
+                "mapLevelIds", "mapLabels", "mapDiameterM", "mapHubIndices", "mapRecommended", "mapPlayable",
                 "spawnMarkers", "returnPoints"
-                // The synced match state (phase, roster, votes, times…) is private run-time state:
-                // not serialized, never written by CopyProxyToUdon, absent from the editor table.
+                // The synced match state (phase, roster, votes, scores, the last round…) is private
+                // run-time state: UdonSharp exports no editor variable for it, so it is not checked here.
             }, c);
             VersusLocalFlow flow = HubAssembler.FindOptional<VersusLocalFlow>();
             if (flow != null) HubAssembler.VerifyTable(flow, new[] { "match", "launcher", "levelSwitch" }, c);
+
             VersusBoardDisplay display = HubAssembler.FindOptional<VersusBoardDisplay>();
             if (display != null)
             {
                 HubAssembler.VerifyTable(display, new[]
                 {
-                    "match", "statusText", "infoText", "rosterText", "mapTexts", "mapButtons",
-                    "joinButton", "leaveButton", "startButton"
+                    "match", "slotColors", "leftTitle", "leftHint", "rowObjects", "rowSkinNormal", "rowSkinDim",
+                    "rowFrame", "rowName", "rowDetail", "rowVotes", "rowMore", "rowTagBox", "rowTagBg",
+                    "rowTagText", "rowTagLongBox", "rowTagLongText", "chipObjects", "chipImages", "chipNumbers",
+                    "rowButtons", "rightTitle", "signupGroup", "noteText", "plainStatus", "headText", "subText",
+                    "countdownGroup", "bigNumber", "countLine1", "countLine2", "countLine3", "barGroup", "barFill",
+                    "barFillImage", "hintText", "slotObjects", "slotButtons", "slotLabels", "slotSkins",
+                    "rosterHeader", "rosterRowBg", "rosterDot", "rosterNumber", "rosterName", "rosterTag",
+                    "spectateGroup", "spectateClock", "followObjects", "followDot", "followNumber", "followName"
+                }, c);
+            }
+            VersusNorthDisplay north = HubAssembler.FindOptional<VersusNorthDisplay>();
+            if (north != null)
+            {
+                HubAssembler.VerifyTable(north, new[]
+                {
+                    "match", "slotColors", "idleGroup", "lastGroup", "playGroup", "lastTitle", "lastAgo", "lastRows",
+                    "lastDot", "lastDotNumber", "lastRank", "lastName", "lastScore", "awardTier", "awardItem",
+                    "awardWinners", "playClock", "playFooter", "playRows", "playDot", "playDotNumber", "playName",
+                    "playScore"
                 }, c);
             }
 
             // Every button: the panel button contract (a raycast-target Image, VRC_UiShape canvas,
             // onClick = SendCustomEvent("Press") on its own behaviour) and its own variables.
-            VersusBoardButton[] buttons = Object.FindObjectsOfType<VersusBoardButton>();
-            int voteButtons = 0;
+            // Inactive ones too: the slots and the spectator view are hidden outside their phase.
+            VersusBoardButton[] buttons = Object.FindObjectsOfType<VersusBoardButton>(true);
             for (int i = 0; i < buttons.Length; i++)
             {
                 string problem = HubAssembler.PanelButtonProblem(buttons[i]);
                 if (problem != null) c.Problems.Add("versus: button '" + buttons[i].name + "': " + problem);
-                HubAssembler.VerifyTable(buttons[i], new[] { "match", "kind", "value" }, c);
-                var so = new SerializedObject(buttons[i]);
-                if (so.FindProperty("kind").intValue == VersusBoardButton.KindVote) voteButtons++;
+                HubAssembler.VerifyTable(buttons[i], new[] { "match", "display", "kind", "value" }, c);
             }
-            int expected = 3 + (match.MapCount() > 0 ? match.MapCount() : 0);
+            // Eight map rows (the board always has eight; rows past the map list stay hidden), the two
+            // signup slots, three spectator controls, eight follow-who buttons.
+            int expected = MapRowCount + 2 + 3 + 8;
             if (buttons.Length != expected)
-                c.Problems.Add("versus: expected " + expected + " board buttons (join, give up, start, one per map), found "
-                    + buttons.Length);
+                c.Problems.Add("versus: expected " + expected + " board buttons (8 map rows, 2 slots, 3 spectator"
+                    + " controls, 8 follow buttons), found " + buttons.Length);
+
             GameObject board = GameObject.Find(BoardName);
-            if (board != null)
+            if (board == null) c.Problems.Add("versus: the board '" + BoardName + "' is missing");
+            else
             {
                 string boardProblem = HubAssembler.BoardCanvasProblem(board);
-                if (boardProblem != null) c.Problems.Add("versus: board canvas: " + boardProblem);
+                if (boardProblem != null) c.Problems.Add("versus: west board canvas: " + boardProblem);
             }
-            else c.Problems.Add("versus: the board '" + BoardName + "' is missing");
+            GameObject northBoard = GameObject.Find(NorthBoardName);
+            if (northBoard == null) c.Problems.Add("versus: the board '" + NorthBoardName + "' is missing");
+            else
+            {
+                foreach (TMP_Text text in northBoard.GetComponentsInChildren<TMP_Text>(true))
+                {
+                    if (text.raycastTarget) c.Problems.Add("versus: north board text '" + text.name + "' is a raycast target");
+                    if (text.font == null) c.Problems.Add("versus: north board text '" + text.name + "' has no font asset");
+                }
+            }
+        }
+
+        private static MapSource Find(List<MapSource> sources, string levelId)
+        {
+            for (int i = 0; i < sources.Count; i++)
+            {
+                if (sources[i].LevelId == levelId) return sources[i];
+            }
+            return null;
+        }
+
+        private static void DestroyBoard(Scene scene, string name, HubAssembler.Counters c)
+        {
+            Transform old = HubAssembler.FindRoot(scene, name);
+            if (old == null) return;
+            Undo.DestroyObjectImmediate(old.gameObject);
+            c.Changed++;
         }
 
         // The standing points of the way back, one empty child of the round object per roster cell
@@ -250,130 +356,45 @@ namespace VRCKatamari.Editor.Hub
             return points;
         }
 
-        private static MapSource Find(List<MapSource> sources, string levelId)
-        {
-            for (int i = 0; i < sources.Count; i++)
-            {
-                if (sources[i].LevelId == levelId) return sources[i];
-            }
-            return null;
-        }
+        // ------------------------------------------------------------ UI building blocks ---
 
-        // ------------------------------------------------------------ the board ---
-
-        private static void BuildBoard(Scene scene, VersusLayout layout, Transform center, VersusMatch match,
-            List<string> labels, HubAssembler.Counters c)
-        {
-            var font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(HubAssembler.PanelFontPath);
-            if (font == null) c.Problems.Add("versus: no panel font asset at " + HubAssembler.PanelFontPath);
-
-            // Root canvas (the same recipe as the hub's south panel: World Space, GraphicRaycaster,
-            // VRCUiShape, a trigger BoxCollider as the hit box).
-            Vector2 size = layout.CanvasPx;
-            var rootGo = new GameObject(BoardName, typeof(RectTransform));
-            rootGo.layer = 0;
-            SceneManager.MoveGameObjectToScene(rootGo, scene);
-            Undo.RegisterCreatedObjectUndo(rootGo, "Create " + BoardName);
-            c.Created++;
-            var root = (RectTransform)rootGo.transform;
-            root.sizeDelta = size;
-            root.position = center.position + layout.CanvasCentre;
-            root.rotation = layout.BoardRotation;
-            root.localScale = Vector3.one * layout.CanvasMetresPerUnit;
-
-            var canvas = rootGo.AddComponent<Canvas>();
-            canvas.renderMode = RenderMode.WorldSpace;
-            var scaler = rootGo.AddComponent<CanvasScaler>();
-            scaler.dynamicPixelsPerUnit = 1f;
-            scaler.referencePixelsPerUnit = 100f;
-            var raycaster = rootGo.AddComponent<GraphicRaycaster>();
-            raycaster.ignoreReversedGraphics = true;
-            var shape = rootGo.AddComponent<VRCUiShape>();
-            var shapeSo = new SerializedObject(shape);
-            SerializedProperty focus = shapeSo.FindProperty("AllowFocusView");
-            if (focus != null)
-            {
-                focus.boolValue = true;
-                shapeSo.ApplyModifiedPropertiesWithoutUndo();
-            }
-            var box = rootGo.AddComponent<BoxCollider>();
-            box.isTrigger = true;
-            box.center = Vector3.zero;
-            box.size = new Vector3(size.x, size.y, 20f);
-
-            // Plate: the board's paper (not a raycast target, so it never covers a button).
-            var plate = Node(root, "Plate", size, 0f, 0f, size.x, size.y);
-            var plateImage = plate.gameObject.AddComponent<Image>();
-            plateImage.color = Paper;
-            plateImage.raycastTarget = false;
-
-            float f = layout.FontSize;
-            const float m = 120f;
-            float leftW = 2000f;
-
-            TextMeshProUGUI status = MakeText(Node(root, "StatusText", size, m, m, leftW, 440f), font, f, Ink,
-                TextAlignmentOptions.TopLeft, VersusStatusText.Title);
-            TextMeshProUGUI info = MakeText(Node(root, "InfoText", size, m, 600f, leftW, 320f), font, f * 0.8f, Ink,
-                TextAlignmentOptions.TopLeft, "");
-            TextMeshProUGUI roster = MakeText(Node(root, "RosterText", size, 2300f, m, 1980f, 1280f), font, f * 0.8f,
-                Ink, TextAlignmentOptions.TopLeft, "");
-            roster.overflowMode = TextOverflowModes.Truncate;
-
-            Button join = MakeBoardButton(root, size, "JoinButton", m, 1000f, 640f, 340f, VersusStatusText.JoinLabel,
-                f * 1.3f, font, VersusBoardButton.KindJoin, 0, match, c);
-            Button leave = MakeBoardButton(root, size, "LeaveButton", 800f, 1000f, 640f, 340f,
-                VersusStatusText.LeaveLabel, f * 1.3f, font, VersusBoardButton.KindLeave, 0, match, c);
-            Button start = MakeBoardButton(root, size, "StartButton", 1480f, 1000f, 640f, 340f,
-                VersusStatusText.StartLabel, f * 1.3f, font, VersusBoardButton.KindStart, 0, match, c);
-
-            var mapTexts = new List<Object>();
-            var mapButtons = new List<Object>();
-            for (int i = 0; i < labels.Count; i++)
-            {
-                float x = m + (i % 2) * 2100f;
-                float y = 1500f + (i / 2) * 280f;
-                TextMeshProUGUI label;
-                Button b = MakeBoardButton(root, size, "MapButton" + i, x, y, 2000f, 240f, labels[i], f * 0.9f, font,
-                    VersusBoardButton.KindVote, i, match, c, out label);
-                mapButtons.Add(b);
-                mapTexts.Add(label);
-            }
-
-            // The display behaviour on the canvas root.
-            VersusBoardDisplay display = HubAssembler.AddUdon<VersusBoardDisplay>(rootGo, c);
-            if (display == null) return;
-            var so = new SerializedObject(display);
-            HubAssembler.SetObject(so, "match", match, c);
-            HubAssembler.SetObject(so, "statusText", status, c);
-            HubAssembler.SetObject(so, "infoText", info, c);
-            HubAssembler.SetObject(so, "rosterText", roster, c);
-            HubAssembler.SetObjectArray(so, "mapTexts", mapTexts.ToArray(), c);
-            HubAssembler.SetObjectArray(so, "mapButtons", mapButtons.ToArray(), c);
-            HubAssembler.SetObject(so, "joinButton", join, c);
-            HubAssembler.SetObject(so, "leaveButton", leave, c);
-            HubAssembler.SetObject(so, "startButton", start, c);
-            so.ApplyModifiedPropertiesWithoutUndo();
-            c.Proxies.Add(display);
-        }
-
-        // Top-left canvas rectangle (x, y down, w, h) -> centre-anchored RectTransform of a full-size canvas.
-        private static RectTransform Node(Transform parent, string name, Vector2 canvas, float x, float y,
-            float w, float h)
+        // A rectangle in canvas millimetres from the parent's top-left corner (y down).
+        private static RectTransform Node(Transform parent, string name, float x, float y, float w, float h)
         {
             var go = new GameObject(name, typeof(RectTransform));
             go.layer = 0;
             go.transform.SetParent(parent, false);
             var rt = (RectTransform)go.transform;
+            rt.anchorMin = new Vector2(0f, 1f);
+            rt.anchorMax = new Vector2(0f, 1f);
+            rt.pivot = new Vector2(0f, 1f);
+            rt.anchoredPosition = new Vector2(x, -y);
             rt.sizeDelta = new Vector2(w, h);
-            rt.anchoredPosition = new Vector2(x + w / 2f - canvas.x / 2f, canvas.y / 2f - (y + h / 2f));
             return rt;
         }
 
-        private static TextMeshProUGUI MakeText(RectTransform rt, TMP_FontAsset font, float size, Color color,
-            TextAlignmentOptions align, string literal)
+        private static Image Pic(Kit kit, Transform parent, string name, float x, float y, float w, float h,
+            string sprite, Color color, bool raycast)
         {
+            RectTransform rt = Node(parent, name, x, y, w, h);
+            var image = rt.gameObject.AddComponent<Image>();
+            if (sprite != null)
+            {
+                image.sprite = kit.Sprite(sprite);
+                image.type = Image.Type.Sliced;
+                image.pixelsPerUnitMultiplier = 1f;
+            }
+            image.color = color;
+            image.raycastTarget = raycast;
+            return image;
+        }
+
+        private static TextMeshProUGUI Label(Kit kit, Transform parent, string name, float x, float y, float w, float h,
+            float size, Color color, TextAlignmentOptions align, string literal)
+        {
+            RectTransform rt = Node(parent, name, x, y, w, h);
             var t = rt.gameObject.AddComponent<TextMeshProUGUI>();
-            t.font = font;
+            t.font = kit.Font;
             t.fontSize = size;
             t.color = color;
             t.alignment = align;
@@ -387,63 +408,502 @@ namespace VRCKatamari.Editor.Hub
             return t;
         }
 
-        private static Button MakeBoardButton(RectTransform root, Vector2 canvas, string name, float x, float y,
-            float w, float h, string label, float fontSize, TMP_FontAsset font, int kind, int value,
-            VersusMatch match, HubAssembler.Counters c)
+        // A uGUI Button: a transparent raycast-target Image (the hit box), no navigation, and a
+        // VersusBoardButton behaviour whose persistent onClick is SendCustomEvent("Press").
+        private static Button PressArea(Kit kit, RectTransform rt, VersusMatch match, VersusBoardDisplay display,
+            int kind, int value)
         {
-            TextMeshProUGUI unused;
-            return MakeBoardButton(root, canvas, name, x, y, w, h, label, fontSize, font, kind, value, match, c,
-                out unused);
-        }
-
-        // A uGUI Button (raycast-target Image, no navigation) with a VersusBoardButton behaviour whose
-        // persistent onClick is SendCustomEvent("Press"), and a centred label.
-        private static Button MakeBoardButton(RectTransform root, Vector2 canvas, string name, float x, float y,
-            float w, float h, string label, float fontSize, TMP_FontAsset font, int kind, int value,
-            VersusMatch match, HubAssembler.Counters c, out TextMeshProUGUI labelText)
-        {
-            RectTransform rt = Node(root, name, canvas, x, y, w, h);
             var image = rt.gameObject.AddComponent<Image>();
-            image.color = Color.white;
+            image.color = Clear;
             image.raycastTarget = true;
             var button = rt.gameObject.AddComponent<Button>();
             button.targetGraphic = image;
             button.navigation = new Navigation { mode = Navigation.Mode.None };
-            button.transition = Selectable.Transition.ColorTint;
-            bool vote = kind == VersusBoardButton.KindVote;
-            button.colors = new ColorBlock
-            {
-                normalColor = vote ? Oat : Sage,
-                highlightedColor = vote ? OatHover : SageHover,
-                pressedColor = SagePressed,
-                selectedColor = vote ? Oat : Sage,
-                disabledColor = Disabled,
-                colorMultiplier = 1f,
-                fadeDuration = 0.08f,
-            };
+            button.transition = Selectable.Transition.None;
 
-            RectTransform labelRt = Node(rt, "Label", new Vector2(w, h), 0f, 0f, w, h);
-            labelText = MakeText(labelRt, font, fontSize, Ink, TextAlignmentOptions.Center, label);
-
-            var proxy = HubAssembler.AddUdon<VersusBoardButton>(rt.gameObject, c);
+            var proxy = HubAssembler.AddUdon<VersusBoardButton>(rt.gameObject, kit.C);
             if (proxy == null) return button;
             var so = new SerializedObject(proxy);
-            HubAssembler.SetObject(so, "match", match, c);
-            HubAssembler.SetInt(so, "kind", kind, c);
-            HubAssembler.SetInt(so, "value", value, c);
+            HubAssembler.SetObject(so, "match", match, kit.C);
+            HubAssembler.SetObject(so, "display", display, kit.C);
+            HubAssembler.SetInt(so, "kind", kind, kit.C);
+            HubAssembler.SetInt(so, "value", value, kit.C);
             so.ApplyModifiedPropertiesWithoutUndo();
-            c.Proxies.Add(proxy);
+            kit.C.Proxies.Add(proxy);
 
             UdonBehaviour backing = UdonSharpEditorUtility.GetBackingUdonBehaviour(proxy);
             if (backing == null)
             {
-                c.Problems.Add("versus: " + name + " has no backing UdonBehaviour to bind onClick to");
+                kit.C.Problems.Add("versus: " + rt.name + " has no backing UdonBehaviour to bind onClick to");
                 return button;
             }
             button.onClick = new Button.ButtonClickedEvent();
             UnityEventTools.AddStringPersistentListener(button.onClick,
                 new UnityAction<string>(backing.SendCustomEvent), HubAssembler.PressEvent);
             return button;
+        }
+
+        private static RectTransform BoardRoot(Scene scene, Kit kit, string name, VersusLayout.BoardSpec spec,
+            Transform center, float metresPerUnit, bool interactive)
+        {
+            var rootGo = new GameObject(name, typeof(RectTransform));
+            rootGo.layer = 0;
+            SceneManager.MoveGameObjectToScene(rootGo, scene);
+            Undo.RegisterCreatedObjectUndo(rootGo, "Create " + name);
+            kit.C.Created++;
+            var root = (RectTransform)rootGo.transform;
+            root.sizeDelta = spec.CanvasPx;
+            root.position = center.position + spec.CanvasCentre;
+            root.rotation = spec.Rotation;
+            root.localScale = Vector3.one * metresPerUnit;
+
+            var canvas = rootGo.AddComponent<Canvas>();
+            canvas.renderMode = RenderMode.WorldSpace;
+            var scaler = rootGo.AddComponent<CanvasScaler>();
+            scaler.dynamicPixelsPerUnit = 1f;
+            scaler.referencePixelsPerUnit = 100f;
+            if (!interactive) return root;
+
+            var raycaster = rootGo.AddComponent<GraphicRaycaster>();
+            raycaster.ignoreReversedGraphics = true;
+            var shape = rootGo.AddComponent<VRCUiShape>();
+            var shapeSo = new SerializedObject(shape);
+            SerializedProperty focus = shapeSo.FindProperty("AllowFocusView");
+            if (focus != null)
+            {
+                focus.boolValue = true;
+                shapeSo.ApplyModifiedPropertiesWithoutUndo();
+            }
+            var box = rootGo.AddComponent<BoxCollider>();
+            box.isTrigger = true;
+            box.center = Vector3.zero;
+            box.size = new Vector3(spec.CanvasPx.x, spec.CanvasPx.y, 20f);
+            return root;
+        }
+
+        private static void SetColorArray(SerializedObject so, string field, List<Color> values, HubAssembler.Counters c)
+        {
+            SerializedProperty property = so.FindProperty(field);
+            if (property == null)
+            {
+                HubAssembler.Missing(so, field, c);
+                return;
+            }
+            property.arraySize = values.Count;
+            for (int i = 0; i < values.Count; i++) property.GetArrayElementAtIndex(i).colorValue = values[i];
+            c.Changed++;
+        }
+
+        // ------------------------------------------------------------ the west board ---
+
+        private static void BuildWestBoard(Scene scene, Kit kit, VersusLayout layout, Transform center,
+            VersusMatch match, List<string> names, List<Color> thumbnails)
+        {
+            RectTransform root = BoardRoot(scene, kit, BoardName, layout.West, center, layout.CanvasMetresPerUnit, true);
+            var display = HubAssembler.AddUdon<VersusBoardDisplay>(root.gameObject, kit.C);
+            if (display == null) return;
+
+            Pic(kit, root, "Plate", 0f, 0f, 4400f, 2500f, null, Plaster, false);
+
+            // ---- left column: the map vote ----
+            Pic(kit, root, "TitleBand", 80f, 40f, 2520f, 200f, "HubRounded", Walnut, false);
+            TextMeshProUGUI leftTitle = Label(kit, root, "LeftTitle", 80f, 40f, 2520f, 200f, 140f, Paper,
+                TextAlignmentOptions.Midline, VersusStatusText.TitleVote);
+            TextMeshProUGUI leftHint = Label(kit, root, "LeftHint", 100f, 270f, 2500f, 76f, 76f, Sub,
+                TextAlignmentOptions.MidlineLeft, "");
+
+            int rows = MapRowCount;
+            var rowObjects = new List<Object>();
+            var rowSkinNormal = new List<Object>();
+            var rowSkinDim = new List<Object>();
+            var rowFrame = new List<Object>();
+            var rowName = new List<Object>();
+            var rowDetail = new List<Object>();
+            var rowVotes = new List<Object>();
+            var rowMore = new List<Object>();
+            var rowTagBox = new List<Object>();
+            var rowTagBg = new List<Object>();
+            var rowTagText = new List<Object>();
+            var rowTagLongBox = new List<Object>();
+            var rowTagLongText = new List<Object>();
+            var chipObjects = new List<Object>();
+            var chipImages = new List<Object>();
+            var chipNumbers = new List<Object>();
+            var rowButtons = new List<Object>();
+            for (int i = 0; i < rows; i++)
+            {
+                RectTransform row = Node(root, "MapRow" + i, 80f, 400f + 250f * i, 2520f, 200f);
+                Image frame = Pic(kit, row, "Frame", -22f, -22f, 2564f, 244f, "HubRounded", Gold, false);
+                Image skin = Pic(kit, row, "Card", 0f, 0f, 2520f, 200f, "HubCard_Normal", Color.white, false);
+                Image skinDim = Pic(kit, row, "CardDim", 0f, 0f, 2520f, 200f, "HubCard_Disabled", Color.white, false);
+                bool listed = i < names.Count;
+                Color thumb = listed ? thumbnails[i] : Chalk2;
+                Pic(kit, row, "Thumb", 14f, 14f, 300f, 172f, "HubRounded", thumb, false);
+                // The 200 mm row: the name's glyphs sit in 25-95, the detail's in 114-160, 40 mm clear of the
+                // bottom edge (the 66 mm text's line box is taller than its 66 mm rect, so the rect is
+                // placed by where the glyphs land, not by the design's pixel boxes).
+                TextMeshProUGUI nameText = Label(kit, row, "Name", 350f, 8f, 860f, 100f, 96f, Ink,
+                    TextAlignmentOptions.MidlineLeft, listed ? names[i] : "");
+                TextMeshProUGUI detail = Label(kit, row, "Detail", 350f, 104f, 900f, 66f, 66f, Sub,
+                    TextAlignmentOptions.MidlineLeft, "");
+                for (int k = 0; k < VersusBoardMath.MaxChips; k++)
+                {
+                    RectTransform chip = Node(row, "Chip" + k, 1240f + 112f * k, 47f, 106f, 106f);
+                    var chipImage = chip.gameObject.AddComponent<Image>();
+                    chipImage.sprite = kit.Sprite("HubRounded");
+                    chipImage.type = Image.Type.Sliced;
+                    chipImage.raycastTarget = false;
+                    TextMeshProUGUI chipNumber = Label(kit, chip, "Number", 0f, 0f, 106f, 106f, 66f, Color.white,
+                        TextAlignmentOptions.Midline, "");
+                    chipObjects.Add(chip.gameObject);
+                    chipImages.Add(chipImage);
+                    chipNumbers.Add(chipNumber);
+                }
+                TextMeshProUGUI more = Label(kit, row, "More", 1800f, 60f, 100f, 66f, 66f, Sub,
+                    TextAlignmentOptions.MidlineLeft, "");
+                TextMeshProUGUI votes = Label(kit, row, "Votes", 1890f, 52f, 230f, 90f, 90f, Ink,
+                    TextAlignmentOptions.MidlineRight, "");
+
+                RectTransform tag = Node(row, "Tag", 2140f, 45f, 350f, 110f);
+                Image tagBg = Pic(kit, tag, "Bg", 0f, 0f, 350f, 110f, "HubRounded", Walnut, false);
+                TextMeshProUGUI tagText = Label(kit, tag, "Text", 0f, 0f, 350f, 110f, 76f, Paper,
+                    TextAlignmentOptions.Midline, "");
+                RectTransform tagLong = Node(row, "TagLong", 1260f, 45f, 1230f, 110f);
+                Pic(kit, tagLong, "Bg", 0f, 0f, 1230f, 110f, "HubRounded", TagOver, false);
+                TextMeshProUGUI tagLongText = Label(kit, tagLong, "Text", 0f, 0f, 1230f, 110f, 70f, TagOverInk,
+                    TextAlignmentOptions.Midline, "");
+
+                Button rowButton = PressArea(kit, row, match, display, VersusBoardButton.KindVote, i);
+                rowObjects.Add(row.gameObject);
+                rowSkinNormal.Add(skin.gameObject);
+                rowSkinDim.Add(skinDim.gameObject);
+                rowFrame.Add(frame.gameObject);
+                rowName.Add(nameText);
+                rowDetail.Add(detail);
+                rowVotes.Add(votes);
+                rowMore.Add(more);
+                rowTagBox.Add(tag.gameObject);
+                rowTagBg.Add(tagBg);
+                rowTagText.Add(tagText);
+                rowTagLongBox.Add(tagLong.gameObject);
+                rowTagLongText.Add(tagLongText);
+                rowButtons.Add(rowButton);
+                frame.gameObject.SetActive(false);
+                skinDim.gameObject.SetActive(false);
+                tag.gameObject.SetActive(false);
+                tagLong.gameObject.SetActive(false);
+                row.gameObject.SetActive(listed);
+            }
+
+            // ---- right column ----
+            const float panelX = 2700f;
+            const float panelW = 1620f;
+            const float x0 = panelX + 60f;
+            const float w0 = panelW - 120f;
+            Pic(kit, root, "SidePanel", panelX, 40f, panelW, 2420f, "HubRounded", Paper, false);
+            TextMeshProUGUI rightTitle = Label(kit, root, "RightTitle", x0, 80f, w0, 120f, 110f, Walnut,
+                TextAlignmentOptions.MidlineLeft, VersusStatusText.TitleSignup);
+
+            // The signup group: status area, countdown, bar, the two button slots, the hint line.
+            RectTransform signup = Node(root, "Signup", 0f, 0f, 4400f, 2500f);
+            TextMeshProUGUI note = Label(kit, signup, "Note", x0, 215f, w0, 66f, 66f, Sub,
+                TextAlignmentOptions.MidlineLeft, "");
+            RectTransform plain = Node(signup, "PlainStatus", 0f, 0f, 4400f, 2500f);
+            TextMeshProUGUI head = Label(kit, plain, "Head", x0, 275f, w0, 150f, 130f, Ink,
+                TextAlignmentOptions.MidlineLeft, "");
+            TextMeshProUGUI sub = Label(kit, plain, "Sub", x0, 440f, w0, 66f, 66f, Sub,
+                TextAlignmentOptions.MidlineLeft, "");
+            RectTransform count = Node(signup, "Countdown", 0f, 0f, 4400f, 2500f);
+            TextMeshProUGUI bigNumber = Label(kit, count, "BigNumber", x0, 220f, 520f, 300f, 300f, Ink,
+                TextAlignmentOptions.MidlineLeft, "");
+            TextMeshProUGUI line1 = Label(kit, count, "Line1", x0 + 460f, 240f, w0 - 460f, 90f, 90f, Ink,
+                TextAlignmentOptions.MidlineLeft, "");
+            TextMeshProUGUI line2 = Label(kit, count, "Line2", x0 + 460f, 350f, w0 - 460f, 66f, 66f, Sub,
+                TextAlignmentOptions.MidlineLeft, "");
+            TextMeshProUGUI line3 = Label(kit, count, "Line3", x0 + 460f, 430f, w0 - 460f, 66f, 66f, Amber,
+                TextAlignmentOptions.MidlineLeft, "");
+            RectTransform bar = Node(signup, "Bar", 0f, 0f, 4400f, 2500f);
+            Pic(kit, bar, "Track", x0, 560f, w0, 50f, "HubRounded", Track, false);
+            Image fill = Pic(kit, bar, "Fill", x0, 560f, w0, 50f, "HubRounded", Gold, false);
+            Pic(kit, bar, "LockTick", x0 + w0 * VersusBoardMath.BarLockTick() - 6f, 540f, 12f, 90f, null, Ink, false);
+            TextMeshProUGUI hint = Label(kit, signup, "Hint", x0, 650f, w0, 70f, 70f, Sub,
+                TextAlignmentOptions.MidlineLeft, "");
+
+            var slotObjects = new List<Object>();
+            var slotButtons = new List<Object>();
+            var slotLabels = new List<Object>();
+            var slotSkins = new List<Object>();
+            string[] skinSprites = { "HubButtonGo_Normal", "HubButtonPlain_Normal", "HubButtonWarn_Normal", "HubButtonPlain_Disabled" };
+            float[] slotY = { 540f, 790f };
+            float[] slotH = { 200f, 190f };
+            for (int s = 0; s < 2; s++)
+            {
+                RectTransform slot = Node(signup, s == 0 ? "MainSlot" : "SecondSlot", x0, slotY[s], w0, slotH[s]);
+                for (int k = 0; k < 4; k++)
+                {
+                    Image skin = Pic(kit, slot, "Skin" + k, 0f, 0f, w0, slotH[s], skinSprites[k], Color.white, false);
+                    slotSkins.Add(skin.gameObject);
+                }
+                TextMeshProUGUI label = Label(kit, slot, "Label", 0f, 0f, w0, slotH[s], s == 0 ? 100f : 90f, Ink,
+                    TextAlignmentOptions.Midline, "");
+                Button button = PressArea(kit, slot, match, display, VersusBoardButton.KindSlot, s);
+                slotObjects.Add(slot.gameObject);
+                slotButtons.Add(button);
+                slotLabels.Add(label);
+            }
+
+            // The roster list.
+            TextMeshProUGUI rosterHeader = Label(kit, root, "RosterHeader", x0, 1080f, w0, 76f, 70f, Sub,
+                TextAlignmentOptions.MidlineLeft, "");
+            var rosterRowBg = new List<Object>();
+            var rosterDot = new List<Object>();
+            var rosterNumber = new List<Object>();
+            var rosterName = new List<Object>();
+            var rosterTag = new List<Object>();
+            for (int i = 0; i < 8; i++)
+            {
+                float y = 1190f + 160f * i;
+                RectTransform rowNode = Node(root, "Roster" + i, 0f, 0f, 4400f, 2500f);
+                Image bg = Pic(kit, rowNode, "Mine", x0 - 20f, y - 14f, w0 + 40f, 146f, "HubRounded",
+                    new Color(Gold.r, Gold.g, Gold.b, 0.28f), false);
+                bg.enabled = false;
+                Image dot = Pic(kit, rowNode, "Dot", x0, y, 90f, 90f, "HubRounded", Color.white, false);
+                TextMeshProUGUI number = Label(kit, rowNode, "Number", x0, y, 90f, 90f, 60f, Color.white,
+                    TextAlignmentOptions.Midline, "");
+                TextMeshProUGUI nameText = Label(kit, rowNode, "Name", x0 + 120f, y + 6f, 1100f, 80f, 90f, Ink,
+                    TextAlignmentOptions.MidlineLeft, "");
+                TextMeshProUGUI you = Label(kit, rowNode, "You", x0 + w0 - 200f, y + 6f, 200f, 76f, 76f, Walnut,
+                    TextAlignmentOptions.MidlineRight, "");
+                rosterRowBg.Add(bg);
+                rosterDot.Add(dot);
+                rosterNumber.Add(number);
+                rosterName.Add(nameText);
+                rosterTag.Add(you);
+            }
+
+            // The spectator remote (placeholders until B6).
+            RectTransform spectate = Node(root, "Spectate", 0f, 0f, 4400f, 2500f);
+            TextMeshProUGUI clock = Label(kit, spectate, "Clock", x0, 230f, w0, 76f, 76f, Ink,
+                TextAlignmentOptions.MidlineLeft, "");
+            SpectateButton(kit, spectate, match, display, "OpenButton", x0, 360f, w0, 190f,
+                VersusStatusText.SpectateOpen, VersusBoardButton.KindSpectateOpen, 0);
+            SpectateButton(kit, spectate, match, display, "BirdButton", x0, 600f, (w0 - 40f) / 2f, 180f,
+                VersusStatusText.SpectateBird, VersusBoardButton.KindSpectateBird, 0);
+            SpectateButton(kit, spectate, match, display, "FollowButton", x0 + (w0 + 40f) / 2f, 600f, (w0 - 40f) / 2f,
+                180f, VersusStatusText.SpectateFollow, VersusBoardButton.KindSpectateFollow, 0);
+            Label(kit, spectate, "FollowWho", x0, 830f, w0, 76f, 76f, Sub, TextAlignmentOptions.MidlineLeft,
+                VersusStatusText.SpectateFollowWho);
+            var followObjects = new List<Object>();
+            var followDot = new List<Object>();
+            var followNumber = new List<Object>();
+            var followName = new List<Object>();
+            float bw = (w0 - 40f) / 2f;
+            for (int j = 0; j < 8; j++)
+            {
+                RectTransform follow = Node(spectate, "Follow" + j, x0 + (j % 2) * (bw + 40f), 940f + (j / 2) * 210f, bw, 170f);
+                Pic(kit, follow, "Skin", 0f, 0f, bw, 170f, "HubButtonPlain_Normal", Color.white, false);
+                Image dot = Pic(kit, follow, "Dot", 24f, 25f, 120f, 120f, "HubRounded", Color.white, false);
+                TextMeshProUGUI number = Label(kit, follow, "Number", 24f, 25f, 120f, 120f, 72f, Color.white,
+                    TextAlignmentOptions.Midline, "");
+                TextMeshProUGUI who = Label(kit, follow, "Name", 170f, 44f, bw - 190f, 76f, 76f, Ink,
+                    TextAlignmentOptions.MidlineLeft, "");
+                PressArea(kit, follow, match, display, VersusBoardButton.KindFollowWho, j);
+                followObjects.Add(follow.gameObject);
+                followDot.Add(dot);
+                followNumber.Add(number);
+                followName.Add(who);
+            }
+            Label(kit, spectate, "OnBoard", x0, 2340f, w0, 66f, 66f, Sub, TextAlignmentOptions.MidlineLeft,
+                VersusStatusText.SpectateOnBoard);
+            spectate.gameObject.SetActive(false);
+
+            // ---- the display behaviour ----
+            var so = new SerializedObject(display);
+            HubAssembler.SetObject(so, "match", match, kit.C);
+            SetColorArray(so, "slotColors", layout.SlotColors, kit.C);
+            HubAssembler.SetObject(so, "leftTitle", leftTitle, kit.C);
+            HubAssembler.SetObject(so, "leftHint", leftHint, kit.C);
+            HubAssembler.SetObjectArray(so, "rowObjects", rowObjects.ToArray(), kit.C);
+            HubAssembler.SetObjectArray(so, "rowSkinNormal", rowSkinNormal.ToArray(), kit.C);
+            HubAssembler.SetObjectArray(so, "rowSkinDim", rowSkinDim.ToArray(), kit.C);
+            HubAssembler.SetObjectArray(so, "rowFrame", rowFrame.ToArray(), kit.C);
+            HubAssembler.SetObjectArray(so, "rowName", rowName.ToArray(), kit.C);
+            HubAssembler.SetObjectArray(so, "rowDetail", rowDetail.ToArray(), kit.C);
+            HubAssembler.SetObjectArray(so, "rowVotes", rowVotes.ToArray(), kit.C);
+            HubAssembler.SetObjectArray(so, "rowMore", rowMore.ToArray(), kit.C);
+            HubAssembler.SetObjectArray(so, "rowTagBox", rowTagBox.ToArray(), kit.C);
+            HubAssembler.SetObjectArray(so, "rowTagBg", rowTagBg.ToArray(), kit.C);
+            HubAssembler.SetObjectArray(so, "rowTagText", rowTagText.ToArray(), kit.C);
+            HubAssembler.SetObjectArray(so, "rowTagLongBox", rowTagLongBox.ToArray(), kit.C);
+            HubAssembler.SetObjectArray(so, "rowTagLongText", rowTagLongText.ToArray(), kit.C);
+            HubAssembler.SetObjectArray(so, "chipObjects", chipObjects.ToArray(), kit.C);
+            HubAssembler.SetObjectArray(so, "chipImages", chipImages.ToArray(), kit.C);
+            HubAssembler.SetObjectArray(so, "chipNumbers", chipNumbers.ToArray(), kit.C);
+            HubAssembler.SetObjectArray(so, "rowButtons", rowButtons.ToArray(), kit.C);
+            HubAssembler.SetObject(so, "rightTitle", rightTitle, kit.C);
+            HubAssembler.SetObject(so, "signupGroup", signup.gameObject, kit.C);
+            HubAssembler.SetObject(so, "noteText", note, kit.C);
+            HubAssembler.SetObject(so, "plainStatus", plain.gameObject, kit.C);
+            HubAssembler.SetObject(so, "headText", head, kit.C);
+            HubAssembler.SetObject(so, "subText", sub, kit.C);
+            HubAssembler.SetObject(so, "countdownGroup", count.gameObject, kit.C);
+            HubAssembler.SetObject(so, "bigNumber", bigNumber, kit.C);
+            HubAssembler.SetObject(so, "countLine1", line1, kit.C);
+            HubAssembler.SetObject(so, "countLine2", line2, kit.C);
+            HubAssembler.SetObject(so, "countLine3", line3, kit.C);
+            HubAssembler.SetObject(so, "barGroup", bar.gameObject, kit.C);
+            HubAssembler.SetObject(so, "barFill", fill.rectTransform, kit.C);
+            HubAssembler.SetObject(so, "barFillImage", fill, kit.C);
+            HubAssembler.SetFloat(so, "barWidth", w0, kit.C);
+            HubAssembler.SetObject(so, "hintText", hint, kit.C);
+            HubAssembler.SetObjectArray(so, "slotObjects", slotObjects.ToArray(), kit.C);
+            HubAssembler.SetObjectArray(so, "slotButtons", slotButtons.ToArray(), kit.C);
+            HubAssembler.SetObjectArray(so, "slotLabels", slotLabels.ToArray(), kit.C);
+            HubAssembler.SetObjectArray(so, "slotSkins", slotSkins.ToArray(), kit.C);
+            HubAssembler.SetObject(so, "rosterHeader", rosterHeader, kit.C);
+            HubAssembler.SetObjectArray(so, "rosterRowBg", rosterRowBg.ToArray(), kit.C);
+            HubAssembler.SetObjectArray(so, "rosterDot", rosterDot.ToArray(), kit.C);
+            HubAssembler.SetObjectArray(so, "rosterNumber", rosterNumber.ToArray(), kit.C);
+            HubAssembler.SetObjectArray(so, "rosterName", rosterName.ToArray(), kit.C);
+            HubAssembler.SetObjectArray(so, "rosterTag", rosterTag.ToArray(), kit.C);
+            HubAssembler.SetObject(so, "spectateGroup", spectate.gameObject, kit.C);
+            HubAssembler.SetObject(so, "spectateClock", clock, kit.C);
+            HubAssembler.SetObjectArray(so, "followObjects", followObjects.ToArray(), kit.C);
+            HubAssembler.SetObjectArray(so, "followDot", followDot.ToArray(), kit.C);
+            HubAssembler.SetObjectArray(so, "followNumber", followNumber.ToArray(), kit.C);
+            HubAssembler.SetObjectArray(so, "followName", followName.ToArray(), kit.C);
+            so.ApplyModifiedPropertiesWithoutUndo();
+            kit.C.Proxies.Add(display);
+        }
+
+        private static void SpectateButton(Kit kit, Transform parent, VersusMatch match, VersusBoardDisplay display,
+            string name, float x, float y, float w, float h, string label, int kind, int value)
+        {
+            RectTransform rt = Node(parent, name, x, y, w, h);
+            Pic(kit, rt, "Skin", 0f, 0f, w, h, "HubButtonPlain_Normal", Color.white, false);
+            Label(kit, rt, "Label", 0f, 0f, w, h, 84f, Ink, TextAlignmentOptions.Midline, label);
+            PressArea(kit, rt, match, display, kind, value);
+        }
+
+        // ------------------------------------------------------------ the north board ---
+
+        private static void BuildNorthBoard(Scene scene, Kit kit, VersusLayout layout, Transform center,
+            VersusMatch match)
+        {
+            RectTransform root = BoardRoot(scene, kit, NorthBoardName, layout.North, center, layout.CanvasMetresPerUnit, false);
+            var display = HubAssembler.AddUdon<VersusNorthDisplay>(root.gameObject, kit.C);
+            if (display == null) return;
+            TextAlignmentOptions d = TextAlignmentOptions.Midline;
+
+            Pic(kit, root, "Plate", 0f, 0f, 4000f, 2250f, null, Slate, false);
+
+            // Nothing yet: the hint to join.
+            RectTransform idle = Node(root, "Idle", 0f, 0f, 4000f, 2250f);
+            Label(kit, idle, "Title", 0f, 700f, 4000f, 200f, 200f, Chalk, d, VersusStatusText.NorthIdleTitle);
+            Label(kit, idle, "Hint", 0f, 1000f, 4000f, 130f, 130f, Chalk2, d, VersusStatusText.NorthIdleHint);
+
+            // The last round: ranking and the three bonuses.
+            RectTransform last = Node(root, "Last", 0f, 0f, 4000f, 2250f);
+            TextMeshProUGUI lastTitle = Label(kit, last, "Title", 160f, 100f, 2600f, 160f, 160f, Chalk,
+                TextAlignmentOptions.MidlineLeft, "");
+            TextMeshProUGUI lastAgo = Label(kit, last, "Ago", 2800f, 140f, 1040f, 90f, 90f, Chalk2,
+                TextAlignmentOptions.MidlineRight, "");
+            var lastRows = new List<Object>();
+            var lastDot = new List<Object>();
+            var lastDotNumber = new List<Object>();
+            var lastRank = new List<Object>();
+            var lastName = new List<Object>();
+            var lastScore = new List<Object>();
+            for (int r = 0; r < 8; r++)
+            {
+                RectTransform row = Node(last, "Row" + r, 160f, 340f + 220f * r, 3240f, 150f);
+                TextMeshProUGUI rank = Label(kit, row, "Rank", 0f, 0f, 200f, 150f, 150f, Chalk, TextAlignmentOptions.Midline, "");
+                Image dot = Pic(kit, row, "Dot", 240f, 5f, 140f, 140f, "HubRounded", Color.white, false);
+                TextMeshProUGUI number = Label(kit, row, "Number", 240f, 5f, 140f, 140f, 84f, Color.white, d, "");
+                TextMeshProUGUI nameText = Label(kit, row, "Name", 440f, 4f, 1900f, 130f, 130f, Chalk,
+                    TextAlignmentOptions.MidlineLeft, "");
+                TextMeshProUGUI score = Label(kit, row, "Score", 2340f, 4f, 900f, 130f, 130f, Chalk2,
+                    TextAlignmentOptions.MidlineRight, "");
+                lastRows.Add(row);
+                lastDot.Add(dot);
+                lastDotNumber.Add(number);
+                lastRank.Add(rank);
+                lastName.Add(nameText);
+                lastScore.Add(score);
+            }
+            Pic(kit, last, "Divider", 160f, 1490f, 3680f, 6f, null, Hex("#4A4C43"), false);
+            var awardTier = new List<Object>();
+            var awardItem = new List<Object>();
+            var awardWinners = new List<Object>();
+            for (int k = 0; k < 3; k++)
+            {
+                float y = 1550f + 150f * k;
+                awardTier.Add(Label(kit, last, "Tier" + k, 160f, y, 800f, 100f, 100f, Gold, TextAlignmentOptions.MidlineLeft, ""));
+                awardItem.Add(Label(kit, last, "Item" + k, 1000f, y, 1100f, 100f, 100f, Chalk2, TextAlignmentOptions.MidlineLeft, ""));
+                awardWinners.Add(Label(kit, last, "Winners" + k, 2150f, y, 1700f, 100f, 100f, Chalk, TextAlignmentOptions.MidlineLeft, ""));
+            }
+            last.gameObject.SetActive(false);
+
+            // The running match: a hint on the left (the spectator picture is B6), clock and ranking on the right.
+            RectTransform play = Node(root, "Play", 0f, 0f, 4000f, 2250f);
+            Pic(kit, play, "ViewBox", 120f, 120f, 2600f, 1860f, "HubRounded", Slate2, false);
+            Label(kit, play, "Title", 120f, 640f, 2600f, 150f, 150f, Chalk, d, VersusStatusText.NorthPlayTitle);
+            Label(kit, play, "Hint1", 120f, 880f, 2600f, 100f, 100f, Chalk2, d, VersusStatusText.NorthPlayHint1);
+            Label(kit, play, "Hint2", 120f, 1010f, 2600f, 100f, 100f, Chalk2, d, VersusStatusText.NorthPlayHint2);
+            Label(kit, play, "Footer", 120f, 2040f, 2600f, 100f, 100f, Chalk2, TextAlignmentOptions.MidlineLeft,
+                VersusStatusText.NorthPlayFooter);
+            TextMeshProUGUI playClock = Label(kit, play, "Clock", 2840f, 120f, 1060f, 160f, 160f, Chalk,
+                TextAlignmentOptions.MidlineLeft, "");
+            TextMeshProUGUI playFooter = Label(kit, play, "RankNote", 2840f, 2040f, 1060f, 70f, 70f, Chalk2,
+                TextAlignmentOptions.MidlineLeft, "");
+            var playRows = new List<Object>();
+            var playDot = new List<Object>();
+            var playDotNumber = new List<Object>();
+            var playName = new List<Object>();
+            var playScore = new List<Object>();
+            for (int r = 0; r < 8; r++)
+            {
+                RectTransform row = Node(play, "Row" + r, 2840f, 330f + 220f * r, 1060f, 130f);
+                Image dot = Pic(kit, row, "Dot", 0f, 0f, 130f, 130f, "HubRounded", Color.white, false);
+                TextMeshProUGUI number = Label(kit, row, "Number", 0f, 0f, 130f, 130f, 76f, Color.white, d, "");
+                TextMeshProUGUI nameText = Label(kit, row, "Name", 170f, 15f, 520f, 90f, 90f, Chalk,
+                    TextAlignmentOptions.MidlineLeft, "");
+                TextMeshProUGUI score = Label(kit, row, "Score", 580f, 15f, 480f, 90f, 90f, Chalk2,
+                    TextAlignmentOptions.MidlineRight, "");
+                playRows.Add(row);
+                playDot.Add(dot);
+                playDotNumber.Add(number);
+                playName.Add(nameText);
+                playScore.Add(score);
+            }
+            play.gameObject.SetActive(false);
+
+            var so = new SerializedObject(display);
+            HubAssembler.SetObject(so, "match", match, kit.C);
+            SetColorArray(so, "slotColors", layout.SlotColors, kit.C);
+            HubAssembler.SetObject(so, "idleGroup", idle.gameObject, kit.C);
+            HubAssembler.SetObject(so, "lastGroup", last.gameObject, kit.C);
+            HubAssembler.SetObject(so, "playGroup", play.gameObject, kit.C);
+            HubAssembler.SetObject(so, "lastTitle", lastTitle, kit.C);
+            HubAssembler.SetObject(so, "lastAgo", lastAgo, kit.C);
+            HubAssembler.SetObjectArray(so, "lastRows", lastRows.ToArray(), kit.C);
+            HubAssembler.SetObjectArray(so, "lastDot", lastDot.ToArray(), kit.C);
+            HubAssembler.SetObjectArray(so, "lastDotNumber", lastDotNumber.ToArray(), kit.C);
+            HubAssembler.SetObjectArray(so, "lastRank", lastRank.ToArray(), kit.C);
+            HubAssembler.SetObjectArray(so, "lastName", lastName.ToArray(), kit.C);
+            HubAssembler.SetObjectArray(so, "lastScore", lastScore.ToArray(), kit.C);
+            HubAssembler.SetObjectArray(so, "awardTier", awardTier.ToArray(), kit.C);
+            HubAssembler.SetObjectArray(so, "awardItem", awardItem.ToArray(), kit.C);
+            HubAssembler.SetObjectArray(so, "awardWinners", awardWinners.ToArray(), kit.C);
+            HubAssembler.SetObject(so, "playClock", playClock, kit.C);
+            HubAssembler.SetObject(so, "playFooter", playFooter, kit.C);
+            HubAssembler.SetObjectArray(so, "playRows", playRows.ToArray(), kit.C);
+            HubAssembler.SetObjectArray(so, "playDot", playDot.ToArray(), kit.C);
+            HubAssembler.SetObjectArray(so, "playDotNumber", playDotNumber.ToArray(), kit.C);
+            HubAssembler.SetObjectArray(so, "playName", playName.ToArray(), kit.C);
+            HubAssembler.SetObjectArray(so, "playScore", playScore.ToArray(), kit.C);
+            so.ApplyModifiedPropertiesWithoutUndo();
+            kit.C.Proxies.Add(display);
         }
     }
 }

@@ -4,43 +4,49 @@ using UnityEngine;
 namespace VRCKatamari.Versus
 {
     /// <summary>
-    /// A button of the west-wall versus board: join, give up, start, or vote for one map. A uGUI
-    /// <c>Button</c> on a world-space Canvas with <c>VRC_UiShape</c> whose persistent onClick is
-    /// <c>SendCustomEvent("Press")</c> on this behaviour (set by <c>VersusAssembler</c>, which
-    /// reads it back), the same way the hub panel's buttons work (<c>HubPanelPageButton</c>).
+    /// A button of the west-wall versus board: a map row (vote), one of the two signup slots (main,
+    /// second), or a spectator control. A uGUI <c>Button</c> on a world-space Canvas with
+    /// <c>VRC_UiShape</c> whose persistent onClick is <c>SendCustomEvent("Press")</c> on this behaviour
+    /// (set by <c>VersusAssembler</c>, which reads it back), the same way the hub panel's buttons work.
     /// </summary>
     /// <remarks>
-    /// It owns no state and no rule: whether the press does anything (phase, roster, vote
-    /// rules) is <see cref="VersusMatch"/>'s, and the answer travels to the arbiter's owner as a
-    /// network event. The formal panel uses its own buttons with the same three calls.
+    /// It owns no state and no rule. A vote goes to <see cref="VersusMatch"/>, a slot press to
+    /// <see cref="VersusBoardDisplay"/> (which knows what the slot means right now), and the spectator
+    /// controls only log until the spectator feature (B6) exists.
     /// </remarks>
     [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
     public class VersusBoardButton : UdonSharpBehaviour
     {
-        public const int KindJoin = 0;
-        public const int KindLeave = 1;
-        public const int KindVote = 2;
-        public const int KindStart = 3;
+        /// <summary>Vote for the map with index <c>value</c>.</summary>
+        public const int KindVote = 0;
+        /// <summary>Press of the signup slot <c>value</c> (0 = main, 1 = second).</summary>
+        public const int KindSlot = 1;
+        /// <summary>Spectator controls (placeholders): open, bird's-eye, follow, follow the player of cell <c>value</c>.</summary>
+        public const int KindSpectateOpen = 2;
+        public const int KindSpectateBird = 3;
+        public const int KindSpectateFollow = 4;
+        public const int KindFollowWho = 5;
 
         [SerializeField] private VersusMatch match;
-
-        [Tooltip("0 = join, 1 = give up, 2 = vote for the map with index 'value', 3 = start.")]
+        [SerializeField] private VersusBoardDisplay display;
         [SerializeField] private int kind;
-
         [SerializeField] private int value;
 
         /// <summary>Button.onClick target: <c>SendCustomEvent("Press")</c>.</summary>
         public void Press()
         {
-            if (match == null)
+            if (kind == KindVote)
             {
-                Debug.LogWarning("[versus] board button has no arbiter wired");
+                if (match != null) match.RequestVote(value);
                 return;
             }
-            if (kind == KindJoin) match.RequestJoin();
-            else if (kind == KindLeave) match.RequestLeave();
-            else if (kind == KindStart) match.RequestStart();
-            else match.RequestVote(value);
+            if (kind == KindSlot)
+            {
+                if (display != null) display.PressSlot(value);
+                return;
+            }
+            // The spectator feature is B6; the controls are on the board so the layout can be judged.
+            Debug.Log("[versus] spectator control pressed kind=" + kind + " value=" + value + " (not wired yet)");
         }
     }
 }

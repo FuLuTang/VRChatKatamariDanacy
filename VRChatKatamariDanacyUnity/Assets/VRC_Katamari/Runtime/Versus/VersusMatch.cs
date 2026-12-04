@@ -55,7 +55,9 @@ namespace VRCKatamari.Versus
         // One row per selectable map. spawnMarkers is flat: row * 8 + original slot; null = no point.
         [Header("Maps (written by the assembler)")]
         [SerializeField] private string[] mapLevelIds;
+        // The name the boards show for each map, and its starting ball diameter in metres.
         [SerializeField] private string[] mapLabels;
+        [SerializeField] private float[] mapDiameterM;
         [SerializeField] private int[] mapHubIndices;
         [SerializeField] private int[] mapRecommended;
         [SerializeField] private bool[] mapPlayable;
@@ -84,6 +86,20 @@ namespace VRCKatamari.Versus
         // One cell per roster cell: 0 = no vote, n = the map with index n - 1.
         [UdonSynced] private byte[] votes = new byte[8];
         [UdonSynced] private int[] spawnSlots = new int[8];
+
+        // ---- Scores and the last round (the north board reads them; 4 B + 8 B + 3 x 32 B + 3 B + 96 B) ----
+        // Live score per roster cell while a match runs. Written by the scoring (B4); zeros until then.
+        [UdonSynced] private int[] scores = new int[8];
+        // Copied when a round ends and kept until the next one ends: who played, their scores, the map
+        // and when it ended (server time, 0 = no round has finished yet).
+        [UdonSynced] private int[] lastRosterIds = new int[8];
+        [UdonSynced] private int[] lastScores = new int[8];
+        [UdonSynced] private int lastMapIndex;
+        [UdonSynced] private double lastEndTime;
+        // The three judged items of the last round, in tier order (VersusAwardMath.Item*), and each player's
+        // value per tier (tier * 8 + roster cell). The values are written by the scoring (B5); zeros until then.
+        [UdonSynced] private byte[] awardMetric = new byte[3];
+        [UdonSynced] private int[] awardValue = new int[24];
 
         // ---- Owner-local ----
         private int[] presentIds = new int[96];
@@ -192,10 +208,13 @@ namespace VRCKatamari.Versus
                 lockNote = (byte)note;
                 firstGroup = VersusMatchMath.DrawFirstGroup(seed);
                 VersusMatchMath.AssignSlots(spawnSlots, VersusMatchMath.IdCount(rosterIds), firstGroup);
+                // A new match: the live scores start from nothing.
+                for (int i = 0; i < scores.Length; i++) scores[i] = 0;
             }
             else if (next == VersusMatchMath.PhaseResults)
             {
                 resultStamp = VersusMatchMath.ResultStamp(now, startTime);
+                StoreLastRound();
             }
             else if (next == VersusMatchMath.PhaseLobby)
             {
@@ -211,6 +230,23 @@ namespace VRCKatamari.Versus
             Debug.Log("[versus] phase " + previous + " -> " + next + " roster="
                 + VersusMatchMath.IdCount(rosterIds) + " active=" + VersusMatchMath.ActiveCount(rosterIds)
                 + " start=" + startTime + " group=" + firstGroup + " map=" + mapIndex);
+        }
+
+        // The round is over: keep who played and how it went for the north board, and draw the three items
+        // the bonuses judge. The per-player item values are the scoring's to fill (B5); they start at zero.
+        private void StoreLastRound()
+        {
+            for (int i = 0; i < lastRosterIds.Length; i++)
+            {
+                lastRosterIds[i] = rosterIds[i];
+                lastScores[i] = scores[i];
+            }
+            lastMapIndex = mapIndex;
+            lastEndTime = resultStamp;
+            int[] items = new int[VersusAwardMath.TierCount];
+            VersusAwardMath.DrawItems(Networking.GetServerTimeInMilliseconds(), items);
+            for (int t = 0; t < items.Length; t++) awardMetric[t] = (byte)items[t];
+            for (int i = 0; i < awardValue.Length; i++) awardValue[i] = 0;
         }
 
         // ------------------------------------------------------------------ events
@@ -391,6 +427,62 @@ namespace VRCKatamari.Versus
 
         // ---- maps and votes ----
 
+        // ---- scores and the last round ----
+
+        /// <summary>The live score of a roster cell (0 until the scoring writes it).</summary>
+        public int GetScore(int cell)
+        {
+            if (cell < 0 || cell >= scores.Length) return 0;
+            return scores[cell];
+        }
+
+        /// <summary>True once a round has finished (the north board shows its result).</summary>
+        public bool HasLastRound() { return lastEndTime > 0.0; }
+        public double GetLastEndTime() { return lastEndTime; }
+        public int GetLastMapIndex() { return lastMapIndex; }
+
+        /// <summary>Cell of the last round's roster: a player id (negative = left), 0 empty.</summary>
+        public int GetLastRosterId(int cell)
+        {
+            if (cell < 0 || cell >= lastRosterIds.Length) return 0;
+            return lastRosterIds[cell];
+        }
+
+        public int GetLastScore(int cell)
+        {
+            if (cell < 0 || cell >= lastScores.Length) return 0;
+            return lastScores[cell];
+        }
+
+        /// <summary>The item the bonus of a tier (0-2) judged in the last round (<c>VersusAwardMath.Item*</c>).</summary>
+        public int GetAwardMetric(int tier)
+        {
+            if (tier < 0 || tier >= awardMetric.Length) return 0;
+            return awardMetric[tier];
+        }
+
+        /// <summary>A roster cell's value for the item of a tier in the last round.</summary>
+        public int GetAwardValue(int tier, int cell)
+        {
+            int at = tier * 8 + cell;
+            if (tier < 0 || cell < 0 || cell >= 8 || at >= awardValue.Length) return 0;
+            return awardValue[at];
+        }
+
+        /// <summary>Seconds since the last round ended on the server clock; -1 when none has.</summary>
+        public double GetSecondsSinceLastEnd()
+        {
+            if (lastEndTime <= 0.0) return -1.0;
+            return Networking.GetServerTimeInSeconds() - lastEndTime;
+        }
+
+        /// <summary>True when the roster has no free cell or no room under the join cap (a joiner would be refused).</summary>
+        public bool IsRosterFull()
+        {
+            return VersusMatchMath.ActiveCount(rosterIds) >= GetJoinCap()
+                || VersusMatchMath.IdCount(rosterIds) >= rosterIds.Length;
+        }
+
         public int MapCount()
         {
             return mapHubIndices == null ? 0 : mapHubIndices.Length;
@@ -412,7 +504,14 @@ namespace VRCKatamari.Versus
             return mapLevelIds[map];
         }
 
-        /// <summary>The short name the board shows for a map.</summary>
+        /// <summary>A map's starting ball diameter in metres (0 when unknown).</summary>
+        public float GetMapDiameterM(int map)
+        {
+            if (mapDiameterM == null || map < 0 || map >= mapDiameterM.Length) return 0f;
+            return mapDiameterM[map];
+        }
+
+        /// <summary>The name the board shows for a map.</summary>
         public string GetMapLabel(int map)
         {
             if (mapLabels == null || map < 0 || map >= mapLabels.Length) return "";

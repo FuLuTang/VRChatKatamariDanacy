@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.IO;
 using NUnit.Framework;
 using VRCKatamari.Versus;
@@ -9,46 +10,109 @@ namespace VRCKatamari.Tests.EditMode.Versus
     {
         private const string CharsetPath = "Tools/hubart/hub_panel_charset.txt";
 
-        private static string[] AllStrings()
+        private static readonly int[] Phases =
         {
-            var all = new System.Collections.Generic.List<string>();
-            all.Add(VersusStatusText.Title);
-            all.Add(VersusStatusText.JoinLabel);
-            all.Add(VersusStatusText.LeaveLabel);
-            all.Add(VersusStatusText.StartLabel);
-            int[] phases =
+            VersusMatchMath.PhaseLobby, VersusMatchMath.PhaseReady, VersusMatchMath.PhasePreparing,
+            VersusMatchMath.PhasePlaying, VersusMatchMath.PhaseResults,
+        };
+
+        // Every string either board can print, from the same functions the displays call.
+        private static List<string> AllStrings()
+        {
+            var all = new List<string>();
+            all.Add(VersusStatusText.TitleVote);
+            all.Add(VersusStatusText.TitleDecided);
+            all.Add(VersusStatusText.TagMine);
+            all.Add(VersusStatusText.TagDecided);
+            all.Add(VersusStatusText.TagSoon);
+            foreach (bool locked in new[] { true, false })
+                foreach (bool member in new[] { true, false })
+                    foreach (bool tie in new[] { true, false })
+                        all.Add(VersusStatusText.LeftHint(locked, member, tie, "海边小镇"));
+            all.Add(VersusStatusText.MapDetail(8, 1.5f));
+            all.Add(VersusStatusText.MapDetail(4, 0.05f));
+            all.Add(VersusStatusText.MapDetail(2, 30f));
+            all.Add(VersusStatusText.TagOverCap(5, 4));
+            all.Add(VersusStatusText.VoteCount(12));
+            all.Add(VersusStatusText.VoteMore(3));
+            all.Add(VersusStatusText.TitleSignup);
+            all.Add(VersusStatusText.TitleSpectate);
+            all.Add(VersusStatusText.LabelJoin);
+            all.Add(VersusStatusText.LabelStart);
+            all.Add(VersusStatusText.LabelLeave);
+            all.Add(VersusStatusText.LabelLeaveForfeit);
+            all.Add(VersusStatusText.LabelLeaveNext);
+            all.Add(VersusStatusText.LabelJoinNext);
+            all.Add(VersusStatusText.LabelLockedJoin);
+            all.Add(VersusStatusText.LabelStartMissing(1));
+            all.Add(VersusStatusText.LabelFull(8));
+            all.Add(VersusStatusText.NoteJustFinished);
+            all.Add(VersusStatusText.NoteCancelled);
+            all.Add(VersusStatusText.HeadMissing(2));
+            all.Add(VersusStatusText.HeadCanStart);
+            all.Add(VersusStatusText.SubNeedTwo);
+            all.Add(VersusStatusText.SubAnyoneStarts);
+            all.Add(VersusStatusText.CountSeconds);
+            all.Add(VersusStatusText.CountLockSoon);
+            all.Add(VersusStatusText.LockedHead);
+            all.Add(VersusStatusText.LockedSub);
+            all.Add(VersusStatusText.LockedWarning);
+            all.Add(VersusStatusText.StarterLine("x"));
+            all.Add(VersusStatusText.ResultsHead);
+            all.Add(VersusStatusText.ResultsLook);
+            all.Add(VersusStatusText.ResultsSoon);
+            all.Add(VersusStatusText.ResultsKept);
+            all.Add(VersusStatusText.ResultsJoinNext);
+            all.Add(VersusStatusText.SpectateClock(134f));
+            all.Add(VersusStatusText.SpectateOpen);
+            all.Add(VersusStatusText.SpectateBird);
+            all.Add(VersusStatusText.SpectateFollow);
+            all.Add(VersusStatusText.SpectateFollowWho);
+            all.Add(VersusStatusText.SpectateOnBoard);
+            all.Add(VersusStatusText.RosterHeader(4, 8));
+            all.Add(VersusStatusText.RosterEmpty);
+            all.Add(VersusStatusText.RosterYou);
+            all.Add(VersusStatusText.RosterLeft);
+            all.Add(VersusStatusText.NorthIdleTitle);
+            all.Add(VersusStatusText.NorthIdleHint);
+            all.Add(VersusStatusText.NorthLastTitle("海边小镇"));
+            all.Add(VersusStatusText.NorthAgo(10.0));
+            all.Add(VersusStatusText.NorthAgo(1080.0));
+            all.Add(VersusStatusText.ScoreLine(390));
+            all.Add(VersusStatusText.ScoreHidden);
+            all.Add(VersusStatusText.NorthNobody);
+            all.Add(VersusStatusText.AwardLine("x、y"));
+            for (int t = 0; t < 3; t++) all.Add(VersusStatusText.TierName(t));
+            for (int item = 0; item < VersusAwardMath.PoolSize; item++) all.Add(VersusStatusText.ItemName(item));
+            all.Add(VersusStatusText.NorthPlayTitle);
+            all.Add(VersusStatusText.NorthPlayHint1);
+            all.Add(VersusStatusText.NorthPlayHint2);
+            all.Add(VersusStatusText.NorthPlayFooter);
+            all.Add(VersusStatusText.NorthRankByScore);
+            all.Add(VersusStatusText.NorthLastMinute);
+
+            // What the board logic builds from them, for every phase and slot.
+            foreach (int phase in Phases)
             {
-                VersusMatchMath.PhaseLobby, VersusMatchMath.PhaseReady, VersusMatchMath.PhasePreparing,
-                VersusMatchMath.PhasePlaying, VersusMatchMath.PhaseResults,
-            };
-            foreach (int phase in phases)
-            {
-                all.Add(VersusStatusText.Headline(phase));
-                all.Add(VersusStatusText.DecidedMap(phase, "WLK vs_2"));
-                foreach (bool canStart in new[] { true, false })
+                foreach (int active in new[] { 0, 1, 2, 8 })
                 {
-                    foreach (int count in new[] { 0, 1, 2, 8 })
-                    {
-                        all.Add(VersusStatusText.Detail(phase, count, 8, 4.2f, 7.9f, 123.4f, canStart));
-                    }
+                    all.Add(VersusBoardMath.Headline(phase, active));
+                    all.Add(VersusBoardMath.SubLine(phase, active, true));
+                    all.Add(VersusBoardMath.SubLine(phase, active, false));
                 }
+                all.Add(VersusBoardMath.RightTitle(phase));
+                all.Add(VersusBoardMath.CountdownNote(phase));
+                foreach (bool member in new[] { true, false }) all.Add(VersusBoardMath.HintLine(phase, member));
+                foreach (int note in new[] { 0, 4 })
+                    all.Add(VersusBoardMath.Note(phase, note, 5.0, true));
             }
-            all.Add(VersusStatusText.Count(3, 4));
-            all.Add(VersusStatusText.Membership(true));
-            all.Add(VersusStatusText.Membership(false));
-            foreach (bool mine in new[] { true, false })
-            {
-                foreach (bool playable in new[] { true, false })
-                {
-                    foreach (bool eligible in new[] { true, false })
-                        all.Add(VersusStatusText.MapLine("WLK vs_2", 3, mine, playable, eligible));
-                }
-            }
-            return all.ToArray();
+            for (int kind = VersusBoardMath.SlotNone; kind <= VersusBoardMath.SlotLockedJoin; kind++)
+                all.Add(VersusBoardMath.SlotLabel(kind, 1, 8));
+            return all;
         }
 
         [Test]
-        public void EveryStatusStringIsInThePanelFont()
+        public void EveryBoardStringIsInThePanelFont()
         {
             string path = FindRepoFile(CharsetPath);
             Assert.IsNotNull(path, CharsetPath + " not found from the test directory");
@@ -63,47 +127,44 @@ namespace VRCKatamari.Tests.EditMode.Versus
                 }
             }
             Assert.AreEqual("", missing, "characters missing from " + CharsetPath
-                + ": use other words (the font is rebuilt only by the hub art owner)");
+                + ": run python3 Tools/hubart/build_hub_font.py (it reads VersusStatusText.cs) and regenerate the TMP asset");
+        }
+
+        [TestCase(1.5f, "1.5 m")]
+        [TestCase(1f, "1 m")]
+        [TestCase(30f, "30 m")]
+        [TestCase(0.99f, "99 cm")]
+        [TestCase(0.06f, "6 cm")]
+        [TestCase(0.05f, "5 cm")]
+        [TestCase(0.001f, "1 cm")]
+        [TestCase(0f, "-")]
+        [TestCase(-3f, "-")]
+        public void TheDiameterReadsInMetresOrCentimetres(float meters, string text)
+        {
+            Assert.That(VersusStatusText.FormatDiameter(meters), Is.EqualTo(text));
         }
 
         [Test]
-        public void TheLobbyAsksForTheMissingPlayers()
+        public void AMapDetailSaysMaxEightOrTheRecommendedMaximum()
         {
-            Assert.That(VersusStatusText.Detail(VersusMatchMath.PhaseLobby, 0, 8, 0f, 0f, 0f, true), Is.EqualTo("再来2人开局"));
-            Assert.That(VersusStatusText.Detail(VersusMatchMath.PhaseLobby, 1, 8, 0f, 0f, 0f, true), Is.EqualTo("再来1人开局"));
-            Assert.That(VersusStatusText.Detail(VersusMatchMath.PhaseLobby, 2, 8, 0f, 0f, 0f, true), Is.EqualTo("点开始"));
-            Assert.That(VersusStatusText.Detail(VersusMatchMath.PhaseLobby, 5, 8, 0f, 0f, 0f, true), Is.EqualTo("点开始"));
+            Assert.That(VersusStatusText.MapDetail(8, 1.5f), Is.EqualTo("最多 8 人 · 球径 1.5 m"));
+            Assert.That(VersusStatusText.MapDetail(12, 30f), Is.EqualTo("最多 8 人 · 球径 30 m"));
+            Assert.That(VersusStatusText.MapDetail(4, 0.05f), Is.EqualTo("推荐 4 人以内 · 球径 5 cm"));
         }
 
         [Test]
-        public void NoPlayableMapIsSaidSoInTheLobby()
+        public void TheOverCapTagNamesTheRosterAndTheRecommendation()
         {
-            Assert.That(VersusStatusText.Detail(VersusMatchMath.PhaseLobby, 4, 4, 0f, 0f, 0f, false), Is.EqualTo("地图未准备好"));
+            Assert.That(VersusStatusText.TagOverCap(5, 4), Is.EqualTo("现在 5 人，本图推荐 4 人以内"));
         }
 
         [Test]
-        public void AMapLineShowsTheVoteCountTheOwnVoteAndWhyAMapCannotBePicked()
+        public void TheLeftHintFollowsTheLockAndTheMembership()
         {
-            Assert.That(VersusStatusText.MapLine("WLK vs_2", 3, false, true, true), Is.EqualTo("WLK vs_2 ×3"));
-            Assert.That(VersusStatusText.MapLine("WLK vs_2", 3, true, true, true), Is.EqualTo("▶ WLK vs_2 ×3"));
-            Assert.That(VersusStatusText.MapLine("KD V_00", 0, false, false, true), Is.EqualTo("KD V_00 未开放"));
-            Assert.That(VersusStatusText.MapLine("KD V_00", 2, false, true, false), Is.EqualTo("KD V_00 不可选"));
-        }
-
-        [Test]
-        public void TheDecidedMapLineSaysWhetherItIsThisRoundOrTheLastOne()
-        {
-            Assert.That(VersusStatusText.DecidedMap(VersusMatchMath.PhaseLobby, "WLK vs_2"), Is.EqualTo("上局 WLK vs_2"));
-            Assert.That(VersusStatusText.DecidedMap(VersusMatchMath.PhasePlaying, "WLK vs_2"), Is.EqualTo("本局 WLK vs_2"));
-        }
-
-        [Test]
-        public void CountdownsRoundUp()
-        {
-            Assert.That(VersusStatusText.Detail(VersusMatchMath.PhaseReady, 3, 8, 4.01f, 7f, 0f, true), Is.EqualTo("5秒后锁定名单"));
-            Assert.That(VersusStatusText.Detail(VersusMatchMath.PhasePreparing, 3, 8, 0f, 2.2f, 0f, true), Is.EqualTo("3秒后传送"));
-            Assert.That(VersusStatusText.CeilSeconds(0f), Is.EqualTo(0));
-            Assert.That(VersusStatusText.CeilSeconds(-1f), Is.EqualTo(0));
+            Assert.That(VersusStatusText.LeftHint(false, true, false, ""), Is.EqualTo("点一行投票，锁定前可以改；平局抽签"));
+            Assert.That(VersusStatusText.LeftHint(false, false, false, ""), Is.EqualTo("加入后才能投票"));
+            Assert.That(VersusStatusText.LeftHint(true, true, false, ""), Is.EqualTo("票最多的图获胜，比赛结束后再投"));
+            Assert.That(VersusStatusText.LeftHint(true, false, true, "海边小镇"), Is.EqualTo("平局，抽签选中「海边小镇」"));
         }
 
         [TestCase(180f, "3:00")]
@@ -112,10 +173,42 @@ namespace VRCKatamari.Tests.EditMode.Versus
         [TestCase(59.5f, "1:00")]
         [TestCase(9f, "0:09")]
         [TestCase(0f, "0:00")]
+        [TestCase(-4f, "0:00")]
         public void TheRoundClockShowsMinutesAndSeconds(float seconds, string text)
         {
             Assert.That(VersusStatusText.Clock(seconds), Is.EqualTo(text));
-            Assert.That(VersusStatusText.Detail(VersusMatchMath.PhasePlaying, 4, 8, 0f, 0f, seconds, true), Is.EqualTo("剩余 " + text));
+            Assert.That(VersusStatusText.SpectateClock(seconds), Is.EqualTo("比赛中 · 剩 " + text));
+        }
+
+        [TestCase(0.0, "刚刚")]
+        [TestCase(59.9, "刚刚")]
+        [TestCase(60.0, "1 分钟前")]
+        [TestCase(1080.0, "18 分钟前")]
+        public void TheAgeOfTheLastRoundIsInWholeMinutes(double seconds, string text)
+        {
+            Assert.That(VersusStatusText.NorthAgo(seconds), Is.EqualTo(text));
+        }
+
+        [Test]
+        public void TheBonusTitlesAndItemsAreTheDesignedWords()
+        {
+            Assert.That(VersusStatusText.TierName(0), Is.EqualTo("扑通扑通奖"));
+            Assert.That(VersusStatusText.TierName(1), Is.EqualTo("美滋滋奖"));
+            Assert.That(VersusStatusText.TierName(2), Is.EqualTo("捏把汗奖"));
+            Assert.That(VersusStatusText.ItemName(VersusAwardMath.ItemObjects), Is.EqualTo("滚进的东西数"));
+            Assert.That(VersusStatusText.ItemName(VersusAwardMath.ItemDiameter), Is.EqualTo("最大球径"));
+            Assert.That(VersusStatusText.ItemName(VersusAwardMath.ItemDashes), Is.EqualTo("冲刺次数"));
+            Assert.That(VersusStatusText.ItemName(VersusAwardMath.ItemClumps), Is.EqualTo("吸走对手的次数"));
+        }
+
+        [Test]
+        public void TheLeaveButtonAndTheVotesUseTheirDesignedWordsAgain()
+        {
+            // The first version had to say "放弃" and "×n" because the font lacked 退 and 票.
+            Assert.That(VersusStatusText.LabelLeave, Is.EqualTo("退出"));
+            Assert.That(VersusStatusText.LabelLeaveForfeit, Is.EqualTo("退出（弃权）"));
+            Assert.That(VersusStatusText.LabelLeaveNext, Is.EqualTo("退出（不参加下一局）"));
+            Assert.That(VersusStatusText.VoteCount(3), Is.EqualTo("3 票"));
         }
 
         private static string FindRepoFile(string relative)

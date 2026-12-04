@@ -7,11 +7,12 @@ using VRCKatamari.Editor.LevelBuild;
 namespace VRCKatamari.Editor.Hub
 {
     /// <summary>
-    /// The versus part of <c>Tools/hubart/hub_layout.json</c>: the block <c>versus</c> (the board
-    /// the display sits on, its text size, the selectable maps with their labels and recommended
-    /// maximums) read together with <c>boards[]</c> (the board's pose and size). The board's pose
-    /// is read from the board list, not copied, so the display and the wood board of the room
-    /// model cannot disagree. The hall block is not read or touched here.
+    /// The versus part of <c>Tools/hubart/hub_layout.json</c>: the block <c>versus</c> (which wall boards
+    /// carry the signup/vote board and the blackboard, the eight slot colours, the selectable maps with
+    /// their names and recommended maximums, the standing points of the way back) read together with
+    /// <c>boards[]</c> (each board's pose and size). A board's pose is read from the board list, not
+    /// copied, so a display and the wood or slate board of the room model cannot disagree. The hall block
+    /// is not read or touched here.
     /// </summary>
     /// <remarks>
     /// Hub-local Unity metres, origin <c>HubCenter</c>, like <see cref="HubRoomLayout"/>.
@@ -21,24 +22,30 @@ namespace VRCKatamari.Editor.Hub
         public sealed class MapSpec
         {
             public string LevelId;
-            public string Label;
+            public string Name;
             public int RecommendedMax;
         }
 
-        public string BoardId;
+        /// <summary>A wall board a display sits on: where its canvas is, how it faces, how large it is in canvas units.</summary>
+        public sealed class BoardSpec
+        {
+            public string Id;
+            public HubRoomLayout.Board Board;
+            public HubRoomLayout Room;
+            public Vector2 CanvasPx;
+
+            // Computed on use: the rotation needs engine natives, which the plain NUnit run cannot call.
+            public Vector3 CanvasCentre { get { return Room.CanvasCenter(Board); } }
+            public Quaternion Rotation { get { return Board.Rotation; } }
+        }
+
         public HubRoomLayout Room;
-        public HubRoomLayout.Board Board;
-
-        /// <summary>Hub-local centre of the board's canvas plane (in front of the board).</summary>
-        public Vector3 CanvasCentre { get { return Room.CanvasCenter(Board); } }
-
-        /// <summary>The board's facing (the canvas reads from its local -Z side).</summary>
-        public Quaternion BoardRotation { get { return Board.Rotation; } }
-
-        /// <summary>The canvas size in canvas pixels (the board's face).</summary>
-        public Vector2 CanvasPx;
+        public BoardSpec West;
+        public BoardSpec North;
         public float CanvasMetresPerUnit = 0.001f;
-        public float FontSize;
+
+        /// <summary>The roster slot colours, slot 0-7.</summary>
+        public readonly List<Color> SlotColors = new List<Color>();
 
         public readonly List<MapSpec> Maps = new List<MapSpec>();
 
@@ -68,13 +75,14 @@ namespace VRCKatamari.Editor.Hub
         public static bool TryParse(string text, out VersusLayout layout, List<string> errors)
         {
             layout = null;
-            // The whole layout must be sound: the board comes from its board list.
+            // The whole layout must be sound: the boards come from its board list.
             HubRoomLayout room;
             if (!HubRoomLayout.TryParse(text, out room, errors)) return false;
 
             LevelJsonNode root = LevelJsonParser.ParseText(text);
             int before = errors.Count;
             var l = new VersusLayout();
+            l.Room = room;
             l.CanvasMetresPerUnit = room.CanvasMetresPerUnit;
 
             LevelJsonNode versus = root.Get("versus");
@@ -84,24 +92,24 @@ namespace VRCKatamari.Editor.Hub
                 return false;
             }
 
-            LevelJsonNode board = versus.Get("board");
-            l.BoardId = board == null ? "" : board.GetString("id", "");
-            l.FontSize = board == null ? 0f : board.GetFloat("fontSize", 0f);
-            HubRoomLayout.Board wall;
-            if (string.IsNullOrEmpty(l.BoardId) || !room.Boards.TryGetValue(l.BoardId, out wall))
+            LevelJsonNode boards = versus.Get("boards");
+            l.West = ReadBoard(room, boards, "west", 4000f, 2200f, errors);
+            l.North = ReadBoard(room, boards, "north", 3000f, 1600f, errors);
+            if (l.West != null && l.North != null && l.West.Id == l.North.Id)
+                errors.Add("hub layout versus.boards.west and .north name the same board '" + l.West.Id + "'");
+
+            LevelJsonNode colors = versus.Get("slotColors");
+            for (int i = 0; colors != null && i < colors.Count; i++)
             {
-                errors.Add("hub layout versus.board.id '" + l.BoardId + "' is not one of the boards");
+                Color c;
+                string hex = colors.At(i).StringValue;
+                if (!TryParseHex(hex, out c))
+                    errors.Add("hub layout versus.slotColors[" + i + "] '" + hex + "' is not a #RRGGBB colour");
+                else l.SlotColors.Add(c);
             }
-            else
-            {
-                l.Room = room;
-                l.Board = wall;
-                l.CanvasPx = new Vector2(wall.Size.x / l.CanvasMetresPerUnit, wall.Size.y / l.CanvasMetresPerUnit);
-                if (!(l.CanvasPx.x >= 1000f && l.CanvasPx.y >= 600f))
-                    errors.Add("versus board '" + l.BoardId + "' is too small for the display: " + l.CanvasPx + " px");
-            }
-            if (!(l.FontSize >= 20f && l.FontSize <= 400f))
-                errors.Add("hub layout versus.board.fontSize " + l.FontSize + " is not in 20-400");
+            if (l.SlotColors.Count != VRCKatamari.Versus.VersusMatchMath.MaxPlayers)
+                errors.Add("hub layout versus.slotColors lists " + l.SlotColors.Count + " colours; a roster has "
+                    + VRCKatamari.Versus.VersusMatchMath.MaxPlayers + " slots");
 
             LevelJsonNode back = versus.Get("returnPoints");
             float[] xs;
@@ -133,24 +141,55 @@ namespace VRCKatamari.Editor.Hub
                 var spec = new MapSpec
                 {
                     LevelId = m.GetString("levelId", ""),
-                    Label = m.GetString("label", ""),
+                    Name = m.GetString("name", ""),
                     RecommendedMax = m.GetInt("recommendedMax", 0),
                 };
                 string where = "hub layout versus.maps[" + i + "] ('" + spec.LevelId + "')";
                 if (string.IsNullOrEmpty(spec.LevelId)) errors.Add(where + " has no levelId");
                 else if (!seen.Add(spec.LevelId)) errors.Add(where + " repeats a levelId");
-                if (string.IsNullOrEmpty(spec.Label)) errors.Add(where + " has no label");
+                if (string.IsNullOrEmpty(spec.Name)) errors.Add(where + " has no name");
                 if (spec.RecommendedMax < 1 || spec.RecommendedMax > VRCKatamari.Versus.VersusMatchMath.MaxPlayers)
                     errors.Add(where + " recommendedMax " + spec.RecommendedMax + " is not in 1-"
                         + VRCKatamari.Versus.VersusMatchMath.MaxPlayers);
                 l.Maps.Add(spec);
             }
             if (l.Maps.Count == 0) errors.Add("hub layout versus.maps lists no map");
-            if (l.Maps.Count > 6)
-                errors.Add("hub layout versus.maps lists " + l.Maps.Count + " maps; the display has room for 6");
+            if (l.Maps.Count > VRCKatamari.Versus.VersusMatchMath.MaxPlayers)
+                errors.Add("hub layout versus.maps lists " + l.Maps.Count + " maps; the board has room for "
+                    + VRCKatamari.Versus.VersusMatchMath.MaxPlayers);
 
             layout = l;
             return errors.Count == before;
+        }
+
+        /// <summary>#RRGGBB to a colour (by hand: <c>ColorUtility</c> is an engine native the plain test run cannot call).</summary>
+        internal static bool TryParseHex(string hex, out Color color)
+        {
+            color = Color.white;
+            if (hex == null || hex.Length != 7 || hex[0] != '#') return false;
+            int r, g, b;
+            if (!int.TryParse(hex.Substring(1, 2), System.Globalization.NumberStyles.HexNumber, null, out r)) return false;
+            if (!int.TryParse(hex.Substring(3, 2), System.Globalization.NumberStyles.HexNumber, null, out g)) return false;
+            if (!int.TryParse(hex.Substring(5, 2), System.Globalization.NumberStyles.HexNumber, null, out b)) return false;
+            color = new Color(r / 255f, g / 255f, b / 255f, 1f);
+            return true;
+        }
+
+        private static BoardSpec ReadBoard(HubRoomLayout room, LevelJsonNode boards, string key, float minW,
+            float minH, List<string> errors)
+        {
+            string id = boards == null ? "" : boards.GetString(key, "");
+            HubRoomLayout.Board wall;
+            if (string.IsNullOrEmpty(id) || !room.Boards.TryGetValue(id, out wall))
+            {
+                errors.Add("hub layout versus.boards." + key + " '" + id + "' is not one of the boards");
+                return null;
+            }
+            var spec = new BoardSpec { Id = id, Board = wall, Room = room };
+            spec.CanvasPx = new Vector2(wall.Size.x / room.CanvasMetresPerUnit, wall.Size.y / room.CanvasMetresPerUnit);
+            if (!(spec.CanvasPx.x >= minW && spec.CanvasPx.y >= minH))
+                errors.Add("versus board '" + id + "' is too small for its display: " + spec.CanvasPx + " px");
+            return spec;
         }
     }
 }

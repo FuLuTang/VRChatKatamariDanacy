@@ -3,101 +3,211 @@ using UnityEngine;
 namespace VRCKatamari.Versus
 {
     /// <summary>
-    /// The words of the temporary west-wall display: one headline and one detail line per phase,
-    /// the roster count, the membership line and one line per voted map, all built from the
-    /// arbiter's read-only state. The formal panel replaces the display, not this contract: it
-    /// reads the same <c>VersusMatch</c> getters and may use these strings or its own.
+    /// The one text table of the versus boards: every word the west-wall signup board and the
+    /// north-wall blackboard print is built here, nowhere else (panel-design 1204-3, 1204-4, 1204-9).
+    /// Pure functions of the arbiter's state, so the formal panel and the tests read the same words.
     /// </summary>
     /// <remarks>
-    /// Chinese only, and only characters of the hub panel font
-    /// (<c>Tools/hubart/hub_panel_charset.txt</c>; <c>VersusStatusTextTests</c> checks every
-    /// string against it). Words the font lacks are avoided, not worked around: the leave button
-    /// reads "放弃" because the font has no 退, "not enough" is "再来N人开局", and the vote count
-    /// is "×n" because it has no 票.
+    /// Chinese only for now. The panel font (<c>Tools/hubart/hub_panel_charset.txt</c>) is generated
+    /// from the string literals of this file (<c>Tools/hubart/build_hub_font.py</c> reads it), and
+    /// <c>VersusStatusTextTests</c> checks every string below against the generated set, so a word added
+    /// here without regenerating the font fails the test instead of drawing a square on the wall.
+    /// Player names are not in the font; they fall back to VRChat's built-in font like everywhere else.
     /// </remarks>
     public static class VersusStatusText
     {
-        public const string Title = "对战";
-        public const string JoinLabel = "加入";
-        public const string LeaveLabel = "放弃";
-        public const string StartLabel = "开始";
+        // ------------------------------------------------------------------ west wall, left column
 
-        /// <summary>The headline of a phase.</summary>
-        public static string Headline(int phase)
-        {
-            if (phase == VersusMatchMath.PhaseReady) return "倒计时";
-            if (phase == VersusMatchMath.PhasePreparing) return "名单已锁定";
-            if (phase == VersusMatchMath.PhasePlaying) return "对战中";
-            if (phase == VersusMatchMath.PhaseResults) return "对战结算";
-            return "准备中";
-        }
+        public const string TitleVote = "地图投票";
+        public const string TitleDecided = "本局地图";
+        public const string TagMine = "你投的";
+        public const string TagDecided = "本局";
+        public const string TagSoon = "即将加入";
 
-        /// <summary>
-        /// The detail line.
-        /// </summary>
-        /// <param name="rosterCount">Players on the roster.</param>
-        /// <param name="cap">Most players the roster takes.</param>
-        /// <param name="secondsToLock">Seconds until the roster locks (Ready).</param>
-        /// <param name="secondsToGo">Seconds until the teleport (Ready, Preparing).</param>
-        /// <param name="secondsLeft">Seconds left of the round (Playing).</param>
-        /// <param name="hasMap">False when no map has its spawn points yet.</param>
-        public static string Detail(int phase, int rosterCount, int cap, float secondsToLock,
-            float secondsToGo, float secondsLeft, bool hasMap)
+        /// <summary>The hint under the title.</summary>
+        /// <param name="tieMapName">Name of the map a tie was drawn for (only used when <paramref name="tie"/>).</param>
+        public static string LeftHint(bool locked, bool member, bool tie, string tieMapName)
         {
-            if (phase == VersusMatchMath.PhaseReady)
+            if (locked)
             {
-                return CeilSeconds(secondsToLock) + "秒后锁定名单";
+                if (tie) return "平局，抽签选中「" + tieMapName + "」";
+                return "票最多的图获胜，比赛结束后再投";
             }
-            if (phase == VersusMatchMath.PhasePreparing)
+            return member ? "点一行投票，锁定前可以改；平局抽签" : "加入后才能投票";
+        }
+
+        /// <summary>The second line of a map row: "最多 8 人 · 球径 1.5 m" or "推荐 4 人以内 · 球径 5 cm".</summary>
+        public static string MapDetail(int recommended, float diameterM)
+        {
+            string people = recommended >= VersusMatchMath.MaxPlayers
+                ? "最多 " + VersusMatchMath.MaxPlayers + " 人"
+                : "推荐 " + recommended + " 人以内";
+            return people + " · 球径 " + FormatDiameter(diameterM);
+        }
+
+        /// <summary>1 m and up in metres with one decimal ("1.5 m"), below it in whole centimetres ("5 cm").</summary>
+        public static string FormatDiameter(float meters)
+        {
+            if (!(meters > 0f)) return "-";
+            if (meters >= 1f)
             {
-                return CeilSeconds(secondsToGo) + "秒后传送";
+                int tenths = Mathf.RoundToInt(meters * 10f);
+                if (tenths % 10 == 0) return (tenths / 10) + " m";
+                return (tenths / 10) + "." + (tenths % 10) + " m";
             }
-            if (phase == VersusMatchMath.PhasePlaying)
-            {
-                return "剩余 " + Clock(secondsLeft);
-            }
-            if (phase == VersusMatchMath.PhaseResults)
-            {
-                return "结果发表 可加入下一局";
-            }
-            if (!hasMap) return "地图未准备好";
-            int missing = VersusMatchMath.MinPlayers - rosterCount;
-            if (missing > 0) return "再来" + missing + "人开局";
-            return "点" + StartLabel;
+            int cm = Mathf.RoundToInt(meters * 100f);
+            if (cm < 1) cm = 1;
+            return cm + " cm";
         }
 
-        /// <summary>The player count line, "人数 n/cap".</summary>
-        public static string Count(int rosterCount, int cap)
+        /// <summary>The tag of a map that cannot be voted for because the roster outgrew it.</summary>
+        public static string TagOverCap(int roster, int recommended)
         {
-            return "人数 " + rosterCount + "/" + cap;
+            return "现在 " + roster + " 人，本图推荐 " + recommended + " 人以内";
         }
 
-        /// <summary>Whether the local player is on the roster.</summary>
-        public static string Membership(bool isMember)
+        public static string VoteCount(int votes)
         {
-            return isMember ? "已加入" : "未加入";
+            return votes + " 票";
         }
 
-        /// <summary>
-        /// One map's vote line: "▶ label ×n" (the arrow marks the local player's vote). A map that
-        /// cannot be played says so; one that cannot hold the roster says it cannot be chosen.
-        /// </summary>
-        public static string MapLine(string label, int voteCount, bool mine, bool playable, bool eligible)
+        public static string VoteMore(int extra)
         {
-            string text = (mine ? "▶ " : "") + label;
-            if (!playable) return text + " 未开放";
-            if (!eligible) return text + " 不可选";
-            return text + " ×" + voteCount;
+            return "+" + extra;
         }
 
-        /// <summary>
-        /// The map line of the decision: the map of this round once the roster is locked, else
-        /// the map of the last round (which stays when nobody votes).
-        /// </summary>
-        public static string DecidedMap(int phase, string label)
+        // ------------------------------------------------------------------ west wall, right column
+
+        public const string TitleSignup = "报名";
+        public const string TitleSpectate = "观战";
+
+        public const string LabelJoin = "加入";
+        public const string LabelStart = "开始";
+        public const string LabelLeave = "退出";
+        public const string LabelLeaveForfeit = "退出（弃权）";
+        public const string LabelLeaveNext = "退出（不参加下一局）";
+        public const string LabelJoinNext = "加入（下一局）";
+        public const string LabelLockedJoin = "下一局再加入";
+
+        public static string LabelStartMissing(int missing)
         {
-            return (VersusMatchMath.IsLockedPhase(phase) ? "本局 " : "上局 ") + label;
+            return "开始（还差 " + missing + " 人）";
         }
+
+        public static string LabelFull(int cap)
+        {
+            return "已满 " + cap + " 人";
+        }
+
+        // Notes above the headline, in the lobby.
+        public const string NoteJustFinished = "刚结束一局，名单留着";
+        public const string NoteCancelled = "上一局人数不足 2 人，已取消";
+
+        public static string HeadMissing(int missing)
+        {
+            return "还差 " + missing + " 人";
+        }
+
+        public const string HeadCanStart = "可以开始了";
+        public const string SubNeedTwo = "2 人以上就能点「开始」";
+        public const string SubAnyoneStarts = "名单里谁都可以点「开始」";
+
+        // The countdown (Ready) and the lock (Preparing).
+        public const string CountSeconds = "秒后开始";
+        public const string CountLockSoon = "剩 3 秒锁名单";
+        public const string LockedHead = "名单已锁定";
+        public const string LockedSub = "准备入场";
+        public const string LockedWarning = "现在退出算弃权，这一局的分不再算";
+
+        public static string StarterLine(string name)
+        {
+            return name + " 点了开始";
+        }
+
+        // The results.
+        public const string ResultsHead = "结算中";
+        public const string ResultsLook = "请看北墙";
+        public const string ResultsSoon = "18 秒左右后回到准备";
+        public const string ResultsKept = "名单会留着，下一局不用再加入";
+        public const string ResultsJoinNext = "现在加入，进的是下一局";
+
+        // Spectating (the match is running; the controls are placeholders until B6).
+        public static string SpectateClock(float secondsLeft)
+        {
+            return "比赛中 · 剩 " + Clock(secondsLeft);
+        }
+
+        public const string SpectateOpen = "打开观战";
+        public const string SpectateBird = "鸟瞰";
+        public const string SpectateFollow = "跟随";
+        public const string SpectateFollowWho = "跟随谁：";
+        public const string SpectateOnBoard = "画面在北墙黑板上";
+
+        // The roster list.
+        public static string RosterHeader(int count, int cap)
+        {
+            return "名单 " + count + " / " + cap;
+        }
+
+        public const string RosterEmpty = "空位";
+        public const string RosterYou = "（你）";
+        public const string RosterLeft = "（已离开）";
+
+        // ------------------------------------------------------------------ north wall
+
+        public const string NorthIdleTitle = "对战区";
+        public const string NorthIdleHint = "在西墙木板上点「加入」，2 人就能开一局";
+
+        public static string NorthLastTitle(string mapName)
+        {
+            return "上一局 · " + mapName;
+        }
+
+        /// <summary>"刚刚" under a minute, else the whole minutes ("18 分钟前").</summary>
+        public static string NorthAgo(double secondsSince)
+        {
+            if (!(secondsSince >= 60.0)) return "刚刚";
+            return ((int)(secondsSince / 60.0)) + " 分钟前";
+        }
+
+        public static string ScoreLine(int score)
+        {
+            return score + " 分";
+        }
+
+        public const string ScoreHidden = "?????";
+        public const string NorthNobody = "谁都没做到";
+
+        public static string AwardLine(string names)
+        {
+            return names + " +50";
+        }
+
+        // The three bonus titles (panel-design 1204-2, set A) in tier order, and the judged items in the
+        // order of VersusAwardMath (objects, diameter, dashes, opponents taken).
+        public static string TierName(int tier)
+        {
+            if (tier == 0) return "扑通扑通奖";
+            if (tier == 1) return "美滋滋奖";
+            return "捏把汗奖";
+        }
+
+        public static string ItemName(int item)
+        {
+            if (item == VersusAwardMath.ItemObjects) return "滚进的东西数";
+            if (item == VersusAwardMath.ItemDiameter) return "最大球径";
+            if (item == VersusAwardMath.ItemDashes) return "冲刺次数";
+            return "吸走对手的次数";
+        }
+
+        public const string NorthPlayTitle = "比赛进行中";
+        public const string NorthPlayHint1 = "在西墙木板上点「打开观战」，";
+        public const string NorthPlayHint2 = "画面就显示在这里";
+        public const string NorthPlayFooter = "本机没打开观战：只显示计时和名次";
+        public const string NorthRankByScore = "按分数排";
+        public const string NorthLastMinute = "最后 60 秒只显示名次";
+
+        // ------------------------------------------------------------------ small helpers
 
         /// <summary>Whole seconds, rounded up, never below 0.</summary>
         public static int CeilSeconds(float seconds)

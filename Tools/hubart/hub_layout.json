@@ -874,6 +874,28 @@
     "ringWidthM": 0.5
    }
   },
+  "spectate": {
+   "notes": "The spectator camera (VERSUS_MODE B6): one camera into a RenderTexture shown on the north blackboard; rendered by hand renderFps times per second only while this client watches. Bird view: orthographic, framed around the balls (birdFitArena frames the whole arena). Follow view: DebugCameraMath factors in ball radii. The picture's height follows the RenderTexture's ratio.",
+   "renderWidthPx": 896,
+   "renderHeightPx": 640,
+   "pictureWidthMm": 2600.0,
+   "renderFps": 20.0,
+   "birdFitArena": false,
+   "birdMarginM": 6.0,
+   "birdMinHalfM": 14.0,
+   "birdClearanceM": 15.0,
+   "birdHalfLifeSeconds": 0.35,
+   "followBackRadii": 2.6,
+   "followUpRadii": 1.4,
+   "followAimLiftRadii": 0.4,
+   "followFieldOfView": 60.0,
+   "followMinSpeedMps": 0.5,
+   "followHeadingHalfLifeSeconds": 0.5,
+   "followPoseHalfLifeSeconds": 0.15,
+   "markerMinMm": 110.0,
+   "markerMaxMm": 420.0,
+   "logIntervalSeconds": 5.0
+  },
   "show": {
    "notes": "The result show in front of the north-wall blackboard (VERSUS_MODE 2.5, panel-design 1204-5, direction A: one slot-coloured pillar per player with a stand-in ball on top). Built by Editor/Hub/VersusAssembler.Show.cs; the timeline (when each beat happens) is VersusShowMath's, not tuning. rowCentre = the middle of the pillar row on the floor [x, y, z] (y = the hub floor); pillars stand left to right in roster order, pitchManyM apart, pitchFewM apart for fewMax players or fewer, each pillarWidthM square; openingHeightM = the height they rise to first, finalSpanM = what the best total adds (a pillar's final height is openingHeightM + finalSpanM x total / best total), maxHeightM caps it, winnerBumpM = the first place's extra; ballDiameterM = the stand-in ball on top (our own ball skins, the same as the remote balls'); plate = the name plate at the pillar's foot [width, height] in metres (narrowed to the pitch less 4 cm when pillars stand closer); bubble = the value bubble over the ball [width, height]; beam = the light beam over a winner, a cone standing on the floor: heightM tall (its top, not its length above the pillar), topRadiusM / bottomRadiusM, color / alpha translucent. Heights are bounded by the viewers' sight lines to the blackboard (VersusShowMath.ClearTopM, eye 1.6 m, 3.5-4.5 m from the row, board 0.92 m behind it): maxHeightM + winnerBumpM + ballDiameterM must stay below the last-round board's bonus rows (1.49 m; 0.98 + 0.15 + 0.32 = 1.45), the beam below the show's lowest text (1.86 m); VersusLayout checks both.",
    "rowCentre": [-5.6, 0.0, 2.9],

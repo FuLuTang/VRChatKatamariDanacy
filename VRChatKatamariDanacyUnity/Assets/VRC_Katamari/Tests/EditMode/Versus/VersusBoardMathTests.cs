@@ -145,6 +145,17 @@ namespace VRCKatamari.Tests.EditMode.Versus
         }
 
         [Test]
+        public void TheRosterListIsHiddenOnlyWhileTheSpectatorRemoteFillsTheColumn()
+        {
+            Assert.That(VersusBoardMath.RosterVisible(Playing), Is.False);
+            foreach (int phase in new[] { VersusMatchMath.PhaseLobby, VersusMatchMath.PhaseReady, VersusMatchMath.PhasePreparing, Results })
+                Assert.That(VersusBoardMath.RosterVisible(phase), Is.True, "phase " + phase);
+            // One rule: the list shows exactly when the remote does not.
+            foreach (int phase in new[] { VersusMatchMath.PhaseLobby, VersusMatchMath.PhaseReady, VersusMatchMath.PhasePreparing, Playing, Results })
+                Assert.That(VersusBoardMath.RosterVisible(phase), Is.EqualTo(!VersusBoardMath.IsSpectateView(phase)));
+        }
+
+        [Test]
         public void State7TheResultsLetANonMemberJoinTheNextRound()
         {
             Expect(Results, true, 4, false, VersusBoardMath.SlotNone, VersusBoardMath.SlotLeaveNext);

@@ -231,10 +231,13 @@ namespace VRCKatamari.Editor.Hub
             kit.Font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(HubAssembler.PanelFontPath);
             if (kit.Font == null) c.Problems.Add("versus: no panel font asset at " + HubAssembler.PanelFontPath);
 
+            // ---- the local spectator: its camera and RenderTexture; the boards below hold its buttons and picture (B6) ----
+            VersusSpectate spectate = AssembleSpectate(layout, match, flow, levelSwitch, hubIndices, scene, c, lines);
+
             DestroyBoard(scene, BoardName, c);
             DestroyBoard(scene, NorthBoardName, c);
-            BuildWestBoard(scene, kit, layout, center, match, names, thumbnails);
-            BuildNorthBoard(scene, kit, layout, center, match);
+            BuildWestBoard(scene, kit, layout, center, match, names, thumbnails, spectate);
+            BuildNorthBoard(scene, kit, layout, center, match, spectate);
 
             // ---- the result show in front of the north board (B5 part B) ----
             AssembleShow(scene, kit, layout, center, match, c, lines);
@@ -268,6 +271,7 @@ namespace VRCKatamari.Editor.Hub
             VerifyLedger(match, c);
             VerifySwallow(match, c);
             VerifyShow(match, c);
+            VerifySpectate(c);
 
             VersusBoardDisplay display = HubAssembler.FindOptional<VersusBoardDisplay>();
             if (display != null)
@@ -280,8 +284,9 @@ namespace VRCKatamari.Editor.Hub
                     "rowButtons", "rightTitle", "signupGroup", "noteText", "plainStatus", "headText", "subText",
                     "countdownGroup", "bigNumber", "countLine1", "countLine2", "countLine3", "barGroup", "barFill",
                     "barFillImage", "hintText", "slotObjects", "slotButtons", "slotLabels", "slotSkins",
-                    "rosterHeader", "rosterRowBg", "rosterDot", "rosterNumber", "rosterName", "rosterTag",
-                    "spectateGroup", "spectateClock", "followObjects", "followDot", "followNumber", "followName"
+                    "rosterGroup", "rosterHeader", "rosterRowBg", "rosterDot", "rosterNumber", "rosterName", "rosterTag",
+                    "spectate", "spectateGroup", "spectateClock", "spectateOpenLabel", "spectateNote", "controlFrame",
+                    "controlDim", "followObjects", "followDot", "followNumber", "followName", "followFrame", "followDim"
                 }, c);
             }
             VersusNorthDisplay north = HubAssembler.FindOptional<VersusNorthDisplay>();
@@ -289,7 +294,8 @@ namespace VRCKatamari.Editor.Hub
             {
                 HubAssembler.VerifyTable(north, new[]
                 {
-                    "match", "slotColors", "idleGroup", "lastGroup", "playGroup", "showGroup", "lastTitle", "lastAgo", "lastRows",
+                    "match", "slotColors", "idleGroup", "lastGroup", "playGroup", "showGroup", "spectate", "hintGroup",
+                    "viewGroup", "viewLabel", "lastTitle", "lastAgo", "lastRows",
                     "lastDot", "lastDotNumber", "lastRank", "lastName", "lastScore", "awardTier", "awardItem",
                     "awardWinners", "playClock", "playFooter", "playRows", "playDot", "playDotNumber", "playName",
                     "playScore"
@@ -304,7 +310,7 @@ namespace VRCKatamari.Editor.Hub
             {
                 string problem = HubAssembler.PanelButtonProblem(buttons[i]);
                 if (problem != null) c.Problems.Add("versus: button '" + buttons[i].name + "': " + problem);
-                HubAssembler.VerifyTable(buttons[i], new[] { "match", "display", "kind", "value" }, c);
+                HubAssembler.VerifyTable(buttons[i], new[] { "match", "display", "spectate", "kind", "value" }, c);
             }
             // Eight map rows (the board always has eight; rows past the map list stay hidden), the two
             // signup slots, three spectator controls, eight follow-who buttons.
@@ -429,7 +435,7 @@ namespace VRCKatamari.Editor.Hub
         // A uGUI Button: a transparent raycast-target Image (the hit box), no navigation, and a
         // VersusBoardButton behaviour whose persistent onClick is SendCustomEvent("Press").
         private static Button PressArea(Kit kit, RectTransform rt, VersusMatch match, VersusBoardDisplay display,
-            int kind, int value)
+            int kind, int value, VersusSpectate spectate = null)
         {
             var image = rt.gameObject.AddComponent<Image>();
             image.color = Clear;
@@ -444,6 +450,7 @@ namespace VRCKatamari.Editor.Hub
             var so = new SerializedObject(proxy);
             HubAssembler.SetObject(so, "match", match, kit.C);
             HubAssembler.SetObject(so, "display", display, kit.C);
+            HubAssembler.SetObject(so, "spectate", spectate, kit.C);
             HubAssembler.SetInt(so, "kind", kind, kit.C);
             HubAssembler.SetInt(so, "value", value, kit.C);
             so.ApplyModifiedPropertiesWithoutUndo();
@@ -515,7 +522,7 @@ namespace VRCKatamari.Editor.Hub
         // ------------------------------------------------------------ the west board ---
 
         private static void BuildWestBoard(Scene scene, Kit kit, VersusLayout layout, Transform center,
-            VersusMatch match, List<string> names, List<Color> thumbnails)
+            VersusMatch match, List<string> names, List<Color> thumbnails, VersusSpectate spectate)
         {
             RectTransform root = BoardRoot(scene, kit, BoardName, layout.West, center, layout.CanvasMetresPerUnit, true);
             var display = HubAssembler.AddUdon<VersusBoardDisplay>(root.gameObject, kit.C);
@@ -591,7 +598,7 @@ namespace VRCKatamari.Editor.Hub
                 TextMeshProUGUI tagLongText = Label(kit, tagLong, "Text", 0f, 0f, 1230f, 110f, 70f, TagOverInk,
                     TextAlignmentOptions.Midline, "");
 
-                Button rowButton = PressArea(kit, row, match, display, VersusBoardButton.KindVote, i);
+                Button rowButton = PressArea(kit, row, match, display, VersusBoardButton.KindVote, i, spectate);
                 rowObjects.Add(row.gameObject);
                 rowSkinNormal.Add(skin.gameObject);
                 rowSkinDim.Add(skinDim.gameObject);
@@ -664,14 +671,15 @@ namespace VRCKatamari.Editor.Hub
                 }
                 TextMeshProUGUI label = Label(kit, slot, "Label", 0f, 0f, w0, slotH[s], s == 0 ? 100f : 90f, Ink,
                     TextAlignmentOptions.Midline, "");
-                Button button = PressArea(kit, slot, match, display, VersusBoardButton.KindSlot, s);
+                Button button = PressArea(kit, slot, match, display, VersusBoardButton.KindSlot, s, spectate);
                 slotObjects.Add(slot.gameObject);
                 slotButtons.Add(button);
                 slotLabels.Add(label);
             }
 
             // The roster list.
-            TextMeshProUGUI rosterHeader = Label(kit, root, "RosterHeader", x0, 1080f, w0, 76f, 70f, Sub,
+            RectTransform rosterGroup = Node(root, "RosterList", 0f, 0f, 4400f, 2500f);
+            TextMeshProUGUI rosterHeader = Label(kit, rosterGroup, "RosterHeader", x0, 1080f, w0, 76f, 70f, Sub,
                 TextAlignmentOptions.MidlineLeft, "");
             var rosterRowBg = new List<Object>();
             var rosterDot = new List<Object>();
@@ -681,7 +689,7 @@ namespace VRCKatamari.Editor.Hub
             for (int i = 0; i < 8; i++)
             {
                 float y = 1190f + 160f * i;
-                RectTransform rowNode = Node(root, "Roster" + i, 0f, 0f, 4400f, 2500f);
+                RectTransform rowNode = Node(rosterGroup, "Roster" + i, 0f, 0f, 4400f, 2500f);
                 Image bg = Pic(kit, rowNode, "Mine", x0 - 20f, y - 14f, w0 + 40f, 146f, "HubRounded",
                     new Color(Gold.r, Gold.g, Gold.b, 0.28f), false);
                 bg.enabled = false;
@@ -699,41 +707,61 @@ namespace VRCKatamari.Editor.Hub
                 rosterTag.Add(you);
             }
 
-            // The spectator remote (placeholders until B6).
-            RectTransform spectate = Node(root, "Spectate", 0f, 0f, 4400f, 2500f);
-            TextMeshProUGUI clock = Label(kit, spectate, "Clock", x0, 230f, w0, 76f, 76f, Ink,
+            // The spectator remote: the open / stop button, bird's-eye and follow, then the eight follow-who buttons. A gold
+            // frame behind the control that is on; a grey skin over a control that cannot be pressed now.
+            RectTransform remote = Node(root, "Spectate", 0f, 0f, 4400f, 2500f);
+            TextMeshProUGUI clock = Label(kit, remote, "Clock", x0, 230f, w0, 76f, 76f, Ink,
                 TextAlignmentOptions.MidlineLeft, "");
-            SpectateButton(kit, spectate, match, display, "OpenButton", x0, 360f, w0, 190f,
-                VersusStatusText.SpectateOpen, VersusBoardButton.KindSpectateOpen, 0);
-            SpectateButton(kit, spectate, match, display, "BirdButton", x0, 600f, (w0 - 40f) / 2f, 180f,
-                VersusStatusText.SpectateBird, VersusBoardButton.KindSpectateBird, 0);
-            SpectateButton(kit, spectate, match, display, "FollowButton", x0 + (w0 + 40f) / 2f, 600f, (w0 - 40f) / 2f,
-                180f, VersusStatusText.SpectateFollow, VersusBoardButton.KindSpectateFollow, 0);
-            Label(kit, spectate, "FollowWho", x0, 830f, w0, 76f, 76f, Sub, TextAlignmentOptions.MidlineLeft,
+            var controlFrame = new List<Object>();
+            var controlDim = new List<Object>();
+            GameObject frameObject;
+            GameObject dimObject;
+            TextMeshProUGUI openLabel;
+            TextMeshProUGUI unusedLabel;
+            SpectateControl(kit, remote, match, display, spectate, "OpenButton", x0, 360f, w0, 190f,
+                VersusStatusText.SpectateOpen, VersusBoardButton.KindSpectateOpen, 0, out frameObject, out dimObject, out openLabel);
+            controlFrame.Add(frameObject);
+            controlDim.Add(dimObject);
+            SpectateControl(kit, remote, match, display, spectate, "BirdButton", x0, 600f, (w0 - 40f) / 2f, 180f,
+                VersusStatusText.SpectateBird, VersusBoardButton.KindSpectateBird, 0, out frameObject, out dimObject, out unusedLabel);
+            controlFrame.Add(frameObject);
+            controlDim.Add(dimObject);
+            SpectateControl(kit, remote, match, display, spectate, "FollowButton", x0 + (w0 + 40f) / 2f, 600f, (w0 - 40f) / 2f,
+                180f, VersusStatusText.SpectateFollow, VersusBoardButton.KindSpectateFollow, 0, out frameObject, out dimObject, out unusedLabel);
+            controlFrame.Add(frameObject);
+            controlDim.Add(dimObject);
+            Label(kit, remote, "FollowWho", x0, 830f, w0, 76f, 76f, Sub, TextAlignmentOptions.MidlineLeft,
                 VersusStatusText.SpectateFollowWho);
             var followObjects = new List<Object>();
             var followDot = new List<Object>();
             var followNumber = new List<Object>();
             var followName = new List<Object>();
+            var followFrame = new List<Object>();
+            var followDim = new List<Object>();
             float bw = (w0 - 40f) / 2f;
             for (int j = 0; j < 8; j++)
             {
-                RectTransform follow = Node(spectate, "Follow" + j, x0 + (j % 2) * (bw + 40f), 940f + (j / 2) * 210f, bw, 170f);
+                RectTransform follow = Node(remote, "Follow" + j, x0 + (j % 2) * (bw + 40f), 940f + (j / 2) * 210f, bw, 170f);
+                Image frame = Pic(kit, follow, "Frame", -SpectateFrameMm, -SpectateFrameMm, bw + 2f * SpectateFrameMm,
+                    170f + 2f * SpectateFrameMm, "HubRounded", Gold, false);
                 Pic(kit, follow, "Skin", 0f, 0f, bw, 170f, "HubButtonPlain_Normal", Color.white, false);
                 Image dot = Pic(kit, follow, "Dot", 24f, 25f, 120f, 120f, "HubRounded", Color.white, false);
                 TextMeshProUGUI number = Label(kit, follow, "Number", 24f, 25f, 120f, 120f, 72f, Color.white,
                     TextAlignmentOptions.Midline, "");
                 TextMeshProUGUI who = Label(kit, follow, "Name", 170f, 44f, bw - 190f, 76f, 76f, Ink,
                     TextAlignmentOptions.MidlineLeft, "");
-                PressArea(kit, follow, match, display, VersusBoardButton.KindFollowWho, j);
+                Image dim = Pic(kit, follow, "SkinDim", 0f, 0f, bw, 170f, "HubButtonPlain_Disabled", new Color(1f, 1f, 1f, 0.75f), false);
+                PressArea(kit, follow, match, display, VersusBoardButton.KindFollowWho, j, spectate);
                 followObjects.Add(follow.gameObject);
                 followDot.Add(dot);
                 followNumber.Add(number);
                 followName.Add(who);
+                followFrame.Add(frame.gameObject);
+                followDim.Add(dim.gameObject);
             }
-            Label(kit, spectate, "OnBoard", x0, 2340f, w0, 66f, 66f, Sub, TextAlignmentOptions.MidlineLeft,
+            TextMeshProUGUI spectateNote = Label(kit, remote, "OnBoard", x0, 2340f, w0, 66f, 66f, Sub, TextAlignmentOptions.MidlineLeft,
                 VersusStatusText.SpectateOnBoard);
-            spectate.gameObject.SetActive(false);
+            remote.gameObject.SetActive(false);
 
             // ---- the display behaviour ----
             var so = new SerializedObject(display);
@@ -778,14 +806,22 @@ namespace VRCKatamari.Editor.Hub
             HubAssembler.SetObjectArray(so, "slotButtons", slotButtons.ToArray(), kit.C);
             HubAssembler.SetObjectArray(so, "slotLabels", slotLabels.ToArray(), kit.C);
             HubAssembler.SetObjectArray(so, "slotSkins", slotSkins.ToArray(), kit.C);
+            HubAssembler.SetObject(so, "rosterGroup", rosterGroup.gameObject, kit.C);
             HubAssembler.SetObject(so, "rosterHeader", rosterHeader, kit.C);
             HubAssembler.SetObjectArray(so, "rosterRowBg", rosterRowBg.ToArray(), kit.C);
             HubAssembler.SetObjectArray(so, "rosterDot", rosterDot.ToArray(), kit.C);
             HubAssembler.SetObjectArray(so, "rosterNumber", rosterNumber.ToArray(), kit.C);
             HubAssembler.SetObjectArray(so, "rosterName", rosterName.ToArray(), kit.C);
             HubAssembler.SetObjectArray(so, "rosterTag", rosterTag.ToArray(), kit.C);
-            HubAssembler.SetObject(so, "spectateGroup", spectate.gameObject, kit.C);
+            HubAssembler.SetObject(so, "spectate", spectate, kit.C);
+            HubAssembler.SetObject(so, "spectateGroup", remote.gameObject, kit.C);
             HubAssembler.SetObject(so, "spectateClock", clock, kit.C);
+            HubAssembler.SetObject(so, "spectateOpenLabel", openLabel, kit.C);
+            HubAssembler.SetObject(so, "spectateNote", spectateNote, kit.C);
+            HubAssembler.SetObjectArray(so, "controlFrame", controlFrame.ToArray(), kit.C);
+            HubAssembler.SetObjectArray(so, "controlDim", controlDim.ToArray(), kit.C);
+            HubAssembler.SetObjectArray(so, "followFrame", followFrame.ToArray(), kit.C);
+            HubAssembler.SetObjectArray(so, "followDim", followDim.ToArray(), kit.C);
             HubAssembler.SetObjectArray(so, "followObjects", followObjects.ToArray(), kit.C);
             HubAssembler.SetObjectArray(so, "followDot", followDot.ToArray(), kit.C);
             HubAssembler.SetObjectArray(so, "followNumber", followNumber.ToArray(), kit.C);
@@ -794,19 +830,29 @@ namespace VRCKatamari.Editor.Hub
             kit.C.Proxies.Add(display);
         }
 
-        private static void SpectateButton(Kit kit, Transform parent, VersusMatch match, VersusBoardDisplay display,
-            string name, float x, float y, float w, float h, string label, int kind, int value)
+        // Extra reach of the gold "on" frame behind a control, canvas millimetres (the gap between controls is 40).
+        private const float SpectateFrameMm = 16f;
+
+        // A spectator control: the gold frame behind, the card, a grey card over it, the label, the press area.
+        private static void SpectateControl(Kit kit, Transform parent, VersusMatch match, VersusBoardDisplay display,
+            VersusSpectate spectate, string name, float x, float y, float w, float h, string label, int kind, int value,
+            out GameObject frame, out GameObject dim, out TextMeshProUGUI labelText)
         {
             RectTransform rt = Node(parent, name, x, y, w, h);
+            Image frameImage = Pic(kit, rt, "Frame", -SpectateFrameMm, -SpectateFrameMm, w + 2f * SpectateFrameMm,
+                h + 2f * SpectateFrameMm, "HubRounded", Gold, false);
             Pic(kit, rt, "Skin", 0f, 0f, w, h, "HubButtonPlain_Normal", Color.white, false);
-            Label(kit, rt, "Label", 0f, 0f, w, h, 84f, Ink, TextAlignmentOptions.Midline, label);
-            PressArea(kit, rt, match, display, kind, value);
+            labelText = Label(kit, rt, "Label", 0f, 0f, w, h, 84f, Ink, TextAlignmentOptions.Midline, label);
+            Image dimImage = Pic(kit, rt, "SkinDim", 0f, 0f, w, h, "HubButtonPlain_Disabled", new Color(1f, 1f, 1f, 0.75f), false);
+            PressArea(kit, rt, match, display, kind, value, spectate);
+            frame = frameImage.gameObject;
+            dim = dimImage.gameObject;
         }
 
         // ------------------------------------------------------------ the north board ---
 
         private static void BuildNorthBoard(Scene scene, Kit kit, VersusLayout layout, Transform center,
-            VersusMatch match)
+            VersusMatch match, VersusSpectate spectate)
         {
             RectTransform root = BoardRoot(scene, kit, NorthBoardName, layout.North, center, layout.CanvasMetresPerUnit, false);
             var display = HubAssembler.AddUdon<VersusNorthDisplay>(root.gameObject, kit.C);
@@ -862,14 +908,51 @@ namespace VRCKatamari.Editor.Hub
             }
             last.gameObject.SetActive(false);
 
-            // The running match: a hint on the left (the spectator picture is B6), clock and ranking on the right.
+            // The running match: on the left the spectator picture when this client watches (state 3) or a hint (state 4),
+            // clock and ranking on the right.
             RectTransform play = Node(root, "Play", 0f, 0f, 4000f, 2250f);
             Pic(kit, play, "ViewBox", 120f, 120f, 2600f, 1860f, "HubRounded", Slate2, false);
-            Label(kit, play, "Title", 120f, 640f, 2600f, 150f, 150f, Chalk, d, VersusStatusText.NorthPlayTitle);
-            Label(kit, play, "Hint1", 120f, 880f, 2600f, 100f, 100f, Chalk2, d, VersusStatusText.NorthPlayHint1);
-            Label(kit, play, "Hint2", 120f, 1010f, 2600f, 100f, 100f, Chalk2, d, VersusStatusText.NorthPlayHint2);
-            Label(kit, play, "Footer", 120f, 2040f, 2600f, 100f, 100f, Chalk2, TextAlignmentOptions.MidlineLeft,
+            RectTransform hint = Node(play, "Hint", 0f, 0f, 4000f, 2250f);
+            Label(kit, hint, "Title", 120f, 640f, 2600f, 150f, 150f, Chalk, d, VersusStatusText.NorthPlayTitle);
+            Label(kit, hint, "Hint1", 120f, 880f, 2600f, 100f, 100f, Chalk2, d, VersusStatusText.NorthPlayHint1);
+            Label(kit, hint, "Hint2", 120f, 1010f, 2600f, 100f, 100f, Chalk2, d, VersusStatusText.NorthPlayHint2);
+            Label(kit, hint, "Footer", 120f, 2040f, 2600f, 100f, 100f, Chalk2, TextAlignmentOptions.MidlineLeft,
                 VersusStatusText.NorthPlayFooter);
+
+            // The picture: a RawImage of the spectator camera's RenderTexture, centred in the 2600 x 1860 area at the
+            // texture's ratio; the view label in its top-left corner; the eight player markers over it (bird's-eye only).
+            RectTransform view = Node(play, "View", 0f, 0f, 4000f, 2250f);
+            float pictureW = layout.Spectate.PictureWidthMm;
+            float pictureH = layout.Spectate.PictureHeightMm;
+            RectTransform picture = Node(view, "Picture", 120f, 120f + (1860f - pictureH) * 0.5f, pictureW, pictureH);
+            var raw = picture.gameObject.AddComponent<RawImage>();
+            raw.texture = AssetDatabase.LoadAssetAtPath<RenderTexture>(RenderTexturePath);
+            raw.color = Color.white;
+            raw.raycastTarget = false;
+            Pic(kit, picture, "LabelBack", 30f, 30f, 1500f, 130f, "HubRounded", new Color(Slate2.r, Slate2.g, Slate2.b, 0.7f), false);
+            TextMeshProUGUI viewLabel = Label(kit, picture, "ViewLabel", 70f, 30f, 1420f, 130f, 96f, Chalk,
+                TextAlignmentOptions.MidlineLeft, "");
+            RectTransform markerGroup = Node(picture, "Markers", 0f, 0f, pictureW, pictureH);
+            var markerObjects = new List<Object>();
+            var markerRects = new List<Object>();
+            for (int m = 0; m < 8; m++)
+            {
+                Image dot = Pic(kit, markerGroup, "Marker" + m, 0f, 0f, layout.Spectate.MarkerMinMm, layout.Spectate.MarkerMinMm,
+                    "HubRounded", layout.SlotColors[m], false);
+                RectTransform dotRect = dot.rectTransform;
+                dotRect.pivot = new Vector2(0.5f, 0.5f);
+                dotRect.anchoredPosition = Vector2.zero;
+                TextMeshProUGUI mark = Label(kit, dotRect, "Number", 0f, 0f, 100f, 100f, 70f, Color.white, d, "" + (m + 1));
+                mark.rectTransform.anchorMin = Vector2.zero;
+                mark.rectTransform.anchorMax = Vector2.one;
+                mark.rectTransform.offsetMin = Vector2.zero;
+                mark.rectTransform.offsetMax = Vector2.zero;
+                markerObjects.Add(dot.gameObject);
+                markerRects.Add(dotRect);
+            }
+            markerGroup.gameObject.SetActive(false);
+            view.gameObject.SetActive(false);
+
             TextMeshProUGUI playClock = Label(kit, play, "Clock", 2840f, 120f, 1060f, 160f, 160f, Chalk,
                 TextAlignmentOptions.MidlineLeft, "");
             TextMeshProUGUI playFooter = Label(kit, play, "RankNote", 2840f, 2040f, 1060f, 70f, 70f, Chalk2,
@@ -902,6 +985,10 @@ namespace VRCKatamari.Editor.Hub
             HubAssembler.SetObject(so, "idleGroup", idle.gameObject, kit.C);
             HubAssembler.SetObject(so, "lastGroup", last.gameObject, kit.C);
             HubAssembler.SetObject(so, "playGroup", play.gameObject, kit.C);
+            HubAssembler.SetObject(so, "spectate", spectate, kit.C);
+            HubAssembler.SetObject(so, "hintGroup", hint.gameObject, kit.C);
+            HubAssembler.SetObject(so, "viewGroup", view.gameObject, kit.C);
+            HubAssembler.SetObject(so, "viewLabel", viewLabel, kit.C);
             HubAssembler.SetObject(so, "lastTitle", lastTitle, kit.C);
             HubAssembler.SetObject(so, "lastAgo", lastAgo, kit.C);
             HubAssembler.SetObjectArray(so, "lastRows", lastRows.ToArray(), kit.C);
@@ -922,6 +1009,16 @@ namespace VRCKatamari.Editor.Hub
             HubAssembler.SetObjectArray(so, "playScore", playScore.ToArray(), kit.C);
             so.ApplyModifiedPropertiesWithoutUndo();
             kit.C.Proxies.Add(display);
+
+            // The spectator places the markers; the picture's parts are built here, so it is wired here.
+            if (spectate != null)
+            {
+                var spectateSo = new SerializedObject(spectate);
+                HubAssembler.SetObject(spectateSo, "markerGroup", markerGroup.gameObject, kit.C);
+                HubAssembler.SetObjectArray(spectateSo, "markerRects", markerRects.ToArray(), kit.C);
+                HubAssembler.SetObjectArray(spectateSo, "markerObjects", markerObjects.ToArray(), kit.C);
+                spectateSo.ApplyModifiedPropertiesWithoutUndo();
+            }
         }
     }
 }

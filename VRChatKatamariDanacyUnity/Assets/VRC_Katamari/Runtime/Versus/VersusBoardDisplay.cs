@@ -16,8 +16,8 @@ namespace VRCKatamari.Versus
     /// Every client draws its own view: "your vote", the highlighted roster row and whether a button reads
     /// "join" or "leave" depend on the local player and need no extra sync. The two right-column buttons
     /// are generic slots whose action is looked up when they are pressed (<see cref="PressSlot"/>), from
-    /// the same state the picture was drawn from. The spectator controls are placeholders until B6: they
-    /// only log.
+    /// the same state the picture was drawn from. The spectator controls draw the local
+    /// <see cref="VersusSpectate"/>'s state (open, view, followed cell, why they are grey).
     /// </remarks>
     [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
     public class VersusBoardDisplay : UdonSharpBehaviour
@@ -83,7 +83,8 @@ namespace VRCKatamari.Versus
         [SerializeField] private TextMeshProUGUI[] slotLabels;
         [SerializeField] private GameObject[] slotSkins;
 
-        // ---- the roster list (8) ----
+        // ---- the roster list (8); its group is hidden while the spectator remote fills the column ----
+        [SerializeField] private GameObject rosterGroup;
         [SerializeField] private TextMeshProUGUI rosterHeader;
         [SerializeField] private Image[] rosterRowBg;
         [SerializeField] private Image[] rosterDot;
@@ -91,9 +92,17 @@ namespace VRCKatamari.Versus
         [SerializeField] private TextMeshProUGUI[] rosterName;
         [SerializeField] private TextMeshProUGUI[] rosterTag;
 
-        // ---- right column: the spectator remote (placeholders until B6) ----
+        // ---- right column: the spectator remote ----
+        [SerializeField] private VersusSpectate spectate;
         [SerializeField] private GameObject spectateGroup;
         [SerializeField] private TextMeshProUGUI spectateClock;
+        [SerializeField] private TextMeshProUGUI spectateOpenLabel;
+        [SerializeField] private TextMeshProUGUI spectateNote;
+        // The three controls: open or stop, bird's-eye, follow. A gold frame behind the one that is on, a grey skin when not pressable.
+        [SerializeField] private GameObject[] controlFrame;
+        [SerializeField] private GameObject[] controlDim;
+        [SerializeField] private GameObject[] followFrame;
+        [SerializeField] private GameObject[] followDim;
         [SerializeField] private GameObject[] followObjects;
         [SerializeField] private Image[] followDot;
         [SerializeField] private TextMeshProUGUI[] followNumber;
@@ -162,7 +171,7 @@ namespace VRCKatamari.Versus
                 SetActive(spectateGroup, true);
                 SetText(rightTitle, VersusBoardMath.RightTitle(phase));
                 SetText(spectateClock, VersusStatusText.SpectateClock(match.GetSecondsLeft()));
-                DrawFollowButtons();
+                DrawSpectate();
             }
             else
             {
@@ -171,7 +180,9 @@ namespace VRCKatamari.Versus
                 SetText(rightTitle, VersusBoardMath.RightTitle(phase));
                 DrawSignup(phase, member, active, myId);
             }
-            DrawRoster(myId);
+            bool rosterShown = VersusBoardMath.RosterVisible(phase);
+            SetActive(rosterGroup, rosterShown);
+            if (rosterShown) DrawRoster(myId);
         }
 
         private void DrawLeft(int phase, bool member, bool locked, int active, int myId)
@@ -345,16 +356,32 @@ namespace VRCKatamari.Versus
             }
         }
 
-        // The follow-who buttons of the spectator remote: one per roster cell with a player.
-        private void DrawFollowButtons()
+        // The spectator remote: the three controls, the follow-who buttons (one per roster cell with a player) and the note
+        // under them (why they are grey, or where the picture is).
+        private void DrawSpectate()
         {
+            bool open = spectate != null && spectate.IsOpen();
+            int view = spectate != null ? spectate.GetView() : VersusSpectateMath.ViewBird;
+            int followCell = spectate != null ? spectate.GetFollowCell() : -1;
+            int reason = spectate != null ? spectate.ComputeReason() : VersusSpectateMath.ReasonNoMatch;
+            bool usable = VersusSpectateMath.ControlEnabled(open, reason);
+
+            SetText(spectateOpenLabel, open ? VersusStatusText.SpectateClose : VersusStatusText.SpectateOpen);
+            SetActive(controlFrame[0], open);
+            SetActive(controlFrame[1], open && view == VersusSpectateMath.ViewBird);
+            SetActive(controlFrame[2], open && view == VersusSpectateMath.ViewFollow);
+            for (int c = 0; c < controlDim.Length; c++) SetActive(controlDim[c], !usable);
+            SetText(spectateNote, open ? VersusStatusText.SpectateOnBoard : VersusStatusText.SpectateReason(reason));
+
             for (int i = 0; i < followObjects.Length; i++)
             {
                 int id = match.GetRosterId(i);
-                bool present = id != 0;
-                SetActive(followObjects[i], present);
-                if (!present) continue;
-                followDot[i].color = id > 0 ? slotColors[i] : colorEmptyDot;
+                int state = VersusSpectateMath.FollowState(id);
+                SetActive(followObjects[i], state != VersusSpectateMath.FollowHidden);
+                if (state == VersusSpectateMath.FollowHidden) continue;
+                SetActive(followFrame[i], open && view == VersusSpectateMath.ViewFollow && followCell == i);
+                SetActive(followDim[i], !usable || state != VersusSpectateMath.FollowEnabled);
+                followDot[i].color = state == VersusSpectateMath.FollowEnabled ? slotColors[i] : colorEmptyDot;
                 SetText(followNumber[i], "" + (i + 1));
                 string label = VersusStatusText.RosterLeft;
                 if (id > 0)

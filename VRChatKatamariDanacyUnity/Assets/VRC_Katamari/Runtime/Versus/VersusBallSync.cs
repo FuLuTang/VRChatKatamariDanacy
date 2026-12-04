@@ -56,6 +56,8 @@ namespace VRCKatamari.Versus
         [SerializeField] private Transform coreMesh;
         [Tooltip("The shared ledger: the cell's life state (hidden while it waits to respawn).")]
         [SerializeField] private VersusLedger ledger;
+        [Tooltip("The local spectator: a client that is not in the round still draws the remote balls while it watches.")]
+        [SerializeField] private VersusSpectate spectate;
         [Tooltip("A translucent shell under displayRoot, shown while the cell is protected after a respawn.")]
         [SerializeField] private Transform protectHalo;
         [Tooltip("The shell's diameter as a multiple of the ball's.")]
@@ -152,7 +154,8 @@ namespace VRCKatamari.Versus
 
             // Somebody else's cell (or nobody's): this object is a picture of their ball.
             writingNow = false;
-            UpdateRemoteBall(me, phase, cellId, inRound);
+            bool watching = VersusBallPoolMath.WatchesRound(inRound, spectate != null && spectate.IsOpen());
+            UpdateRemoteBall(me, phase, cellId, watching);
         }
 
         // ------------------------------------------------------------------ the local ball: send
@@ -288,7 +291,7 @@ namespace VRCKatamari.Versus
                 qx, qy, qz, qw, syncFlags);
         }
 
-        private void UpdateRemoteBall(VRCPlayerApi me, int phase, int cellId, bool inRound)
+        private void UpdateRemoteBall(VRCPlayerApi me, int phase, int cellId, bool localWatches)
         {
             // Nothing carries over from one round to the next.
             if (phase != VersusMatchMath.PhasePlaying && sampleCount > 0) sampleCount = 0;
@@ -318,7 +321,7 @@ namespace VRCKatamari.Versus
                 wasStale = true;
                 Debug.Log("[versus-sync] cell=" + cell + " heard nothing for " + staleSeconds + " s; hidden");
             }
-            if (!VersusBallPoolMath.ShowsRemote(cellId, me.playerId, phase, inRound, hasSamples, live, stale))
+            if (!VersusBallPoolMath.ShowsRemote(cellId, me.playerId, phase, localWatches, hasSamples, live, stale))
             {
                 SetShowing(false);
                 return;

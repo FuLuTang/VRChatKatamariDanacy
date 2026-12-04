@@ -98,6 +98,36 @@ namespace VRCKatamari.Editor.Hub
             public float BeamAlpha = 0.35f;
         }
 
+        /// <summary>
+        /// The spectator camera of <c>versus.spectate</c> (VERSUS_MODE B6): the RenderTexture size, the camera's render rate and
+        /// framing. The block is optional; the defaults are the numbers the design and the performance estimate use.
+        /// </summary>
+        public sealed class SpectateSpec
+        {
+            public int RenderWidthPx = 896;
+            public int RenderHeightPx = 640;
+            public float PictureWidthMm = 2600f;
+            public float RenderFps = 20f;
+            public bool BirdFitArena = false;
+            public float BirdMarginM = 6f;
+            public float BirdMinHalfM = 14f;
+            public float BirdClearanceM = 15f;
+            public float BirdHalfLifeSeconds = 0.35f;
+            public float FollowBackRadii = 2.6f;
+            public float FollowUpRadii = 1.4f;
+            public float FollowAimLiftRadii = 0.4f;
+            public float FollowFieldOfView = 60f;
+            public float FollowMinSpeedMps = 0.5f;
+            public float FollowHeadingHalfLifeSeconds = 0.5f;
+            public float FollowPoseHalfLifeSeconds = 0.15f;
+            public float MarkerMinMm = 110f;
+            public float MarkerMaxMm = 420f;
+            public float LogIntervalSeconds = 5f;
+
+            /// <summary>Picture height on the board, from the RenderTexture's ratio.</summary>
+            public float PictureHeightMm { get { return PictureWidthMm * RenderHeightPx / RenderWidthPx; } }
+        }
+
         /// <summary>A wall board a display sits on: where its canvas is, how it faces, how large it is in canvas units.</summary>
         public sealed class BoardSpec
         {
@@ -118,6 +148,7 @@ namespace VRCKatamari.Editor.Hub
         public BallSyncSpec BallSync = new BallSyncSpec();
         public LedgerSpec Ledger = new LedgerSpec();
         public ShowSpec Show = new ShowSpec();
+        public SpectateSpec Spectate = new SpectateSpec();
 
         /// <summary>The roster slot colours, slot 0-7.</summary>
         public readonly List<Color> SlotColors = new List<Color>();
@@ -236,6 +267,7 @@ namespace VRCKatamari.Editor.Hub
             ReadBallSync(versus.Get("ballSync"), l.BallSync, errors);
             ReadLedger(versus.Get("ledger"), l.Ledger, errors);
             ReadShow(versus.Get("show"), l.Show, errors);
+            ReadSpectate(versus.Get("spectate"), l.Spectate, errors);
 
             layout = l;
             return errors.Count == before;
@@ -327,6 +359,52 @@ namespace VRCKatamari.Editor.Hub
                 return fallback;
             }
             return new Vector2(pair[0], pair[1]);
+        }
+
+        // Absent block: the defaults. Present: every number must be sound together.
+        private static void ReadSpectate(LevelJsonNode node, SpectateSpec b, List<string> errors)
+        {
+            if (node == null || !node.IsObject) return;
+            b.RenderWidthPx = node.GetInt("renderWidthPx", b.RenderWidthPx);
+            b.RenderHeightPx = node.GetInt("renderHeightPx", b.RenderHeightPx);
+            b.PictureWidthMm = node.GetFloat("pictureWidthMm", b.PictureWidthMm);
+            b.RenderFps = node.GetFloat("renderFps", b.RenderFps);
+            b.BirdFitArena = node.GetBool("birdFitArena", b.BirdFitArena);
+            b.BirdMarginM = node.GetFloat("birdMarginM", b.BirdMarginM);
+            b.BirdMinHalfM = node.GetFloat("birdMinHalfM", b.BirdMinHalfM);
+            b.BirdClearanceM = node.GetFloat("birdClearanceM", b.BirdClearanceM);
+            b.BirdHalfLifeSeconds = node.GetFloat("birdHalfLifeSeconds", b.BirdHalfLifeSeconds);
+            b.FollowBackRadii = node.GetFloat("followBackRadii", b.FollowBackRadii);
+            b.FollowUpRadii = node.GetFloat("followUpRadii", b.FollowUpRadii);
+            b.FollowAimLiftRadii = node.GetFloat("followAimLiftRadii", b.FollowAimLiftRadii);
+            b.FollowFieldOfView = node.GetFloat("followFieldOfView", b.FollowFieldOfView);
+            b.FollowMinSpeedMps = node.GetFloat("followMinSpeedMps", b.FollowMinSpeedMps);
+            b.FollowHeadingHalfLifeSeconds = node.GetFloat("followHeadingHalfLifeSeconds", b.FollowHeadingHalfLifeSeconds);
+            b.FollowPoseHalfLifeSeconds = node.GetFloat("followPoseHalfLifeSeconds", b.FollowPoseHalfLifeSeconds);
+            b.MarkerMinMm = node.GetFloat("markerMinMm", b.MarkerMinMm);
+            b.MarkerMaxMm = node.GetFloat("markerMaxMm", b.MarkerMaxMm);
+            b.LogIntervalSeconds = node.GetFloat("logIntervalSeconds", b.LogIntervalSeconds);
+
+            const string at = "hub layout versus.spectate.";
+            if (!(b.RenderWidthPx >= 128 && b.RenderWidthPx <= 2048 && b.RenderHeightPx >= 128 && b.RenderHeightPx <= 2048))
+                errors.Add(at + "renderWidthPx/renderHeightPx " + b.RenderWidthPx + "x" + b.RenderHeightPx + " must be in 128-2048");
+            if (!(b.PictureWidthMm >= 500f && b.PictureWidthMm <= 3000f))
+                errors.Add(at + "pictureWidthMm " + b.PictureWidthMm + " is not in 500-3000");
+            if (!(b.RenderFps >= VRCKatamari.Versus.VersusSpectateMath.MinRenderFps && b.RenderFps <= VRCKatamari.Versus.VersusSpectateMath.MaxRenderFps))
+                errors.Add(at + "renderFps " + b.RenderFps + " is not in 1-60");
+            if (!(b.BirdMarginM >= 0f && b.BirdMarginM <= 100f)) errors.Add(at + "birdMarginM " + b.BirdMarginM + " is not in 0-100");
+            if (!(b.BirdMinHalfM >= 1f && b.BirdMinHalfM <= 500f)) errors.Add(at + "birdMinHalfM " + b.BirdMinHalfM + " is not in 1-500");
+            if (!(b.BirdClearanceM >= 1f && b.BirdClearanceM <= 500f)) errors.Add(at + "birdClearanceM " + b.BirdClearanceM + " is not in 1-500");
+            if (!(b.BirdHalfLifeSeconds >= 0f && b.BirdHalfLifeSeconds <= 5f)) errors.Add(at + "birdHalfLifeSeconds " + b.BirdHalfLifeSeconds + " is not in 0-5");
+            if (!(b.FollowBackRadii >= 0f && b.FollowUpRadii >= 0f && b.FollowBackRadii + b.FollowUpRadii > 0f && b.FollowAimLiftRadii >= 0f))
+                errors.Add(at + "follow*Radii must be non-negative and the camera must be off the ball's centre");
+            if (!(b.FollowFieldOfView >= 20f && b.FollowFieldOfView <= 110f)) errors.Add(at + "followFieldOfView " + b.FollowFieldOfView + " is not in 20-110");
+            if (!(b.FollowMinSpeedMps >= 0f && b.FollowMinSpeedMps <= 10f)) errors.Add(at + "followMinSpeedMps " + b.FollowMinSpeedMps + " is not in 0-10");
+            if (!(b.FollowHeadingHalfLifeSeconds >= 0f && b.FollowHeadingHalfLifeSeconds <= 5f)) errors.Add(at + "followHeadingHalfLifeSeconds is not in 0-5");
+            if (!(b.FollowPoseHalfLifeSeconds >= 0f && b.FollowPoseHalfLifeSeconds <= 5f)) errors.Add(at + "followPoseHalfLifeSeconds is not in 0-5");
+            if (!(b.MarkerMinMm >= 20f && b.MarkerMaxMm >= b.MarkerMinMm && b.MarkerMaxMm <= 1000f))
+                errors.Add(at + "markerMinMm/markerMaxMm " + b.MarkerMinMm + "/" + b.MarkerMaxMm + " must satisfy 20 <= min <= max <= 1000");
+            if (!(b.LogIntervalSeconds >= 1f && b.LogIntervalSeconds <= 600f)) errors.Add(at + "logIntervalSeconds " + b.LogIntervalSeconds + " is not in 1-600");
         }
 
         // Absent block: the defaults. Present: every number must be sound together.

@@ -131,17 +131,37 @@ namespace VRCKatamari.Versus
         public const string ResultsKept = "名单会留着，下一局不用再加入";
         public const string ResultsJoinNext = "现在加入，进的是下一局";
 
-        // Spectating (the match is running; the controls are placeholders until B6).
+        // Spectating (the match is running): the west board's remote and the north board's picture label.
         public static string SpectateClock(float secondsLeft)
         {
             return "比赛中 · 剩 " + Clock(secondsLeft);
         }
 
         public const string SpectateOpen = "打开观战";
+        // The design says "关闭观战"; 闭 is not in the panel font (hub_panel_charset.txt), so the stop button reads 停止观战.
+        public const string SpectateClose = "停止观战";
         public const string SpectateBird = "鸟瞰";
         public const string SpectateFollow = "跟随";
         public const string SpectateFollowWho = "跟随谁：";
         public const string SpectateOnBoard = "画面在北墙黑板上";
+
+        // Why the controls are grey, by VersusSpectateMath.Reason*.
+        public static string SpectateReason(int reason)
+        {
+            if (reason == VersusSpectateMath.ReasonNoMatch) return "现在没有比赛";
+            if (reason == VersusSpectateMath.ReasonOnRoster) return "你在这局的名单里，不能观战";
+            if (reason == VersusSpectateMath.ReasonSoloLevel) return "单人关进行中，先回大厅再观战";
+            if (reason == VersusSpectateMath.ReasonNoMap) return "这局的场地还没准备好";
+            return SpectateOnBoard;
+        }
+
+        // The north board's picture label (top-left corner of the picture).
+        public const string ViewBird = "鸟瞰";
+
+        public static string ViewFollow(string playerName)
+        {
+            return "跟随 " + playerName;
+        }
 
         // The roster list.
         public static string RosterHeader(int count, int cap)

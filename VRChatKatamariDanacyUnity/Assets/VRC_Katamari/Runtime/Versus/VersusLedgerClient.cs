@@ -242,6 +242,24 @@ namespace VRCKatamari.Versus
             pendingCleared = false;
         }
 
+        /// <summary>
+        /// A spectator opens the view: the local copy of the map's field goes back to the start of a round (what
+        /// the last round left hidden comes back), and the props other players took are hidden again from the
+        /// table. A client that is in the round resets its field when it enters the level instead, so this does
+        /// nothing for it. Returns false when the field is not usable yet (its island is off).
+        /// </summary>
+        public bool PrepareSpectatorField()
+        {
+            if (flow != null && flow.IsInRound()) return false;
+            PickupFieldHost host = CurrentHost();
+            if (host == null || !host.gameObject.activeInHierarchy) return false;
+            host.ResetField();
+            for (int i = 0; i < applied.Length; i++) applied[i] = 0;
+            lastTableVersion = -1;
+            Debug.Log("[versus-ledger] CLIENT prepares the spectator field: reset, taken props are hidden again");
+            return true;
+        }
+
         private PickupFieldHost CurrentHost()
         {
             if (mapPickupHosts == null) return null;

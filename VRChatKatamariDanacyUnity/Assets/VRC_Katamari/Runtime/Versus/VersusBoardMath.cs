@@ -117,6 +117,15 @@ namespace VRCKatamari.Versus
         }
 
         /// <summary>
+        /// The roster list under the signup column is shown while the column is the signup; the spectator remote takes
+        /// the whole column (its follow-who buttons already list the players), so the list is hidden then (1204-3 state 6).
+        /// </summary>
+        public static bool RosterVisible(int phase)
+        {
+            return !IsSpectateView(phase);
+        }
+
+        /// <summary>
         /// The main button slot (y 540): join or start in the lobby, nothing otherwise. A full roster
         /// shows a grey "full" instead of "join".
         /// </summary>

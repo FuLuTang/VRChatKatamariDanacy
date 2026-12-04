@@ -76,10 +76,22 @@ namespace VRCKatamari.Tests.EditMode.Versus
             Assert.That(VersusBallPoolMath.ShowsRemote(-6, 5, Playing, true, true, true, false), Is.False, "left");
             Assert.That(VersusBallPoolMath.ShowsRemote(0, 5, Playing, true, true, true, false), Is.False, "empty cell");
             Assert.That(VersusBallPoolMath.ShowsRemote(6, 5, VersusMatchMath.PhaseResults, true, true, true, false), Is.False);
-            Assert.That(VersusBallPoolMath.ShowsRemote(6, 5, Playing, false, true, true, false), Is.False, "I am not in the round");
+            Assert.That(VersusBallPoolMath.ShowsRemote(6, 5, Playing, false, true, true, false), Is.False, "I am neither in the round nor watching");
             Assert.That(VersusBallPoolMath.ShowsRemote(6, 5, Playing, true, false, true, false), Is.False, "nothing received");
             Assert.That(VersusBallPoolMath.ShowsRemote(6, 5, Playing, true, true, false, false), Is.False, "sender says not live");
             Assert.That(VersusBallPoolMath.ShowsRemote(6, 5, Playing, true, true, true, true), Is.False, "frozen client");
+        }
+
+        [Test]
+        public void ASpectatorOutsideTheRoundSeesTheRemoteBalls()
+        {
+            bool watches = VersusBallPoolMath.WatchesRound(false, true);
+            Assert.That(watches, Is.True);
+            Assert.That(VersusBallPoolMath.ShowsRemote(6, 5, Playing, watches, true, true, false), Is.True);
+            Assert.That(VersusBallPoolMath.WatchesRound(true, false), Is.True);
+            Assert.That(VersusBallPoolMath.WatchesRound(false, false), Is.False);
+            Assert.That(VersusBallPoolMath.ShowsRemote(6, 5, VersusMatchMath.PhaseResults, watches, true, true, false), Is.False,
+                "only while the round plays");
         }
 
         [Test]

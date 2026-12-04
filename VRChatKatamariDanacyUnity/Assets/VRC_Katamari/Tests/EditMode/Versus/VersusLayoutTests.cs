@@ -250,6 +250,43 @@ namespace VRCKatamari.Tests.EditMode.Versus
         }
 
         [Test]
+        public void TheCommittedSpectateBlockIsTheDesignedCameraAndItsPictureKeepsTheRatio()
+        {
+            object layout = ParseOk(text);
+            object spectate = layoutType.GetField("Spectate").GetValue(layout);
+            Assert.AreEqual(896, (int)Field(spectate, "RenderWidthPx"));
+            Assert.AreEqual(640, (int)Field(spectate, "RenderHeightPx"));
+            Assert.AreEqual(20f, (float)Field(spectate, "RenderFps"), 1e-6f);
+            // The picture's height is the width at the RenderTexture's ratio, and fits the 1860 mm picture area of the board.
+            float height = (float)spectate.GetType().GetProperty("PictureHeightMm").GetValue(spectate, null);
+            Assert.AreEqual(2600f * 640f / 896f, height, 1e-2f);
+            Assert.LessOrEqual(height, 1860f);
+        }
+
+        [Test]
+        public void ALayoutWithoutTheSpectateBlockKeepsTheDefaults()
+        {
+            Assert.GreaterOrEqual(text.IndexOf("\"spectate\"", StringComparison.Ordinal), 0, "the committed layout has the block");
+            object layout = ParseOk(text.Replace("\"spectate\"", "\"spectateX\""));
+            object spectate = layoutType.GetField("Spectate").GetValue(layout);
+            Assert.AreEqual(20f, (float)Field(spectate, "RenderFps"), 1e-6f);
+            Assert.AreEqual(896, (int)Field(spectate, "RenderWidthPx"));
+        }
+
+        [TestCase("\"renderFps\": 20.0", "\"renderFps\": 0.0", "renderFps")]
+        [TestCase("\"renderFps\": 20.0", "\"renderFps\": 90.0", "renderFps")]
+        [TestCase("\"renderWidthPx\": 896", "\"renderWidthPx\": 64", "renderWidthPx")]
+        [TestCase("\"markerMinMm\": 110.0", "\"markerMinMm\": 900.0", "markerMinMm")]
+        [TestCase("\"followFieldOfView\": 60.0", "\"followFieldOfView\": 5.0", "followFieldOfView")]
+        [TestCase("\"birdMinHalfM\": 14.0", "\"birdMinHalfM\": 0.0", "birdMinHalfM")]
+        public void ASpectateNumberOutOfRangeIsRefused(string from, string to, string word)
+        {
+            Assert.That(text, Does.Contain(from));
+            List<string> errors = ParseFail(text.Replace(from, to));
+            Assert.That(string.Join(" | ", errors.ToArray()), Does.Contain(word));
+        }
+
+        [Test]
         public void TheCommittedShowBlockPutsEightPillarsInFrontOfTheBlackboard()
         {
             object layout = ParseOk(text);

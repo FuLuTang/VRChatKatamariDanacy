@@ -69,6 +69,11 @@ namespace VRCKatamari.Tests.EditMode.Versus
             all.Add(VersusStatusText.SpectateFollow);
             all.Add(VersusStatusText.SpectateFollowWho);
             all.Add(VersusStatusText.SpectateOnBoard);
+            all.Add(VersusStatusText.SpectateClose);
+            for (int reason = VersusSpectateMath.ReasonOk; reason <= VersusSpectateMath.ReasonNoMap; reason++)
+                all.Add(VersusStatusText.SpectateReason(reason));
+            all.Add(VersusStatusText.ViewBird);
+            all.Add(VersusStatusText.ViewFollow("x"));
             all.Add(VersusStatusText.RosterHeader(4, 8));
             all.Add(VersusStatusText.RosterEmpty);
             all.Add(VersusStatusText.RosterYou);

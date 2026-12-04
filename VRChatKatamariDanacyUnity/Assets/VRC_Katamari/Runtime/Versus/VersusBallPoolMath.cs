@@ -47,15 +47,22 @@ namespace VRCKatamari.Versus
                 && IsMine(cellPlayerId, localPlayerId);
         }
 
+        /// <summary>The local client takes part in the picture of the round: it plays in it or watches it (B6).</summary>
+        public static bool WatchesRound(bool localInRound, bool localSpectating)
+        {
+            return localInRound || localSpectating;
+        }
+
         /// <summary>
-        /// A remote ball is drawn: another present player's cell, the round playing, the local player in
-        /// it, something received, the sender says live, and it was heard from lately.
+        /// A remote ball is drawn: another present player's cell, the round playing, the local client in
+        /// the round or watching it (<see cref="WatchesRound"/>), something received, the sender says live,
+        /// and it was heard from lately.
         /// </summary>
-        public static bool ShowsRemote(int cellPlayerId, int localPlayerId, int phase, bool localInRound,
+        public static bool ShowsRemote(int cellPlayerId, int localPlayerId, int phase, bool localWatches,
             bool hasSamples, bool live, bool stale)
         {
             if (cellPlayerId <= 0 || cellPlayerId == localPlayerId) return false;
-            if (phase != VersusMatchMath.PhasePlaying || !localInRound) return false;
+            if (phase != VersusMatchMath.PhasePlaying || !localWatches) return false;
             return hasSamples && live && !stale;
         }
 

@@ -12,7 +12,7 @@ namespace VRCKatamari.Versus
     /// <remarks>
     /// It owns no state and no rule. A vote goes to <see cref="VersusMatch"/>, a slot press to
     /// <see cref="VersusBoardDisplay"/> (which knows what the slot means right now), and the spectator
-    /// controls only log until the spectator feature (B6) exists.
+    /// controls to the local <see cref="VersusSpectate"/>.
     /// </remarks>
     [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
     public class VersusBoardButton : UdonSharpBehaviour
@@ -21,7 +21,7 @@ namespace VRCKatamari.Versus
         public const int KindVote = 0;
         /// <summary>Press of the signup slot <c>value</c> (0 = main, 1 = second).</summary>
         public const int KindSlot = 1;
-        /// <summary>Spectator controls (placeholders): open, bird's-eye, follow, follow the player of cell <c>value</c>.</summary>
+        /// <summary>Spectator controls: open or stop, bird's-eye, follow, follow the player of cell <c>value</c>.</summary>
         public const int KindSpectateOpen = 2;
         public const int KindSpectateBird = 3;
         public const int KindSpectateFollow = 4;
@@ -29,6 +29,7 @@ namespace VRCKatamari.Versus
 
         [SerializeField] private VersusMatch match;
         [SerializeField] private VersusBoardDisplay display;
+        [SerializeField] private VersusSpectate spectate;
         [SerializeField] private int kind;
         [SerializeField] private int value;
 
@@ -45,8 +46,11 @@ namespace VRCKatamari.Versus
                 if (display != null) display.PressSlot(value);
                 return;
             }
-            // The spectator feature is B6; the controls are on the board so the layout can be judged.
-            Debug.Log("[versus] spectator control pressed kind=" + kind + " value=" + value + " (not wired yet)");
+            if (spectate == null) return;
+            if (kind == KindSpectateOpen) spectate.ToggleOpen();
+            else if (kind == KindSpectateBird) spectate.ChooseBird();
+            else if (kind == KindSpectateFollow) spectate.ChooseFollow();
+            else if (kind == KindFollowWho) spectate.ChooseFollowCell(value);
         }
     }
 }

@@ -11,7 +11,9 @@ namespace VRCKatamari.Versus
     /// round's ranking and its three bonuses (or the empty hint before the first round); while a match runs
     /// it shows the clock and the ranking, with the scores hidden as "?????" in the last minute. For the first
     /// 18 s after a round ended it switches to the show group, whose words and rows <see cref="VersusResultShow"/>
-    /// writes on the show's own timeline (states 5-8). The spectator picture is B6 and is not drawn here.
+    /// writes on the show's own timeline (states 5-8). While the match runs the left side is the spectator picture
+    /// when this client watches (state 3: the RenderTexture <see cref="VersusSpectate"/> renders into, a label with
+    /// the view, the player markers) and a hint when it does not (state 4).
     /// </summary>
     /// <remarks>
     /// Rows are laid out for the design's pitch (220) and shrunk uniformly when more players than fit are
@@ -54,6 +56,11 @@ namespace VRCKatamari.Versus
         [SerializeField] private float lastLeft = 160f;
 
         // ---- the running match: clock and ranking on the right ----
+        // The left side: the hint (no spectating) or the picture (this client watches).
+        [SerializeField] private VersusSpectate spectate;
+        [SerializeField] private GameObject hintGroup;
+        [SerializeField] private GameObject viewGroup;
+        [SerializeField] private TextMeshProUGUI viewLabel;
         [SerializeField] private TextMeshProUGUI playClock;
         [SerializeField] private TextMeshProUGUI playFooter;
         [SerializeField] private RectTransform[] playRows;
@@ -171,6 +178,7 @@ namespace VRCKatamari.Versus
             int count = VersusBoardMath.RankOrder(ids, scores, order);
             VersusBoardMath.RankIds(ids, scores, rankedIds);
             LogRanking(count);
+            DrawView();
             PlaceRows(playRows, count, playTop, playBottom, playLeft);
             for (int r = 0; r < playRows.Length; r++)
             {
@@ -183,6 +191,22 @@ namespace VRCKatamari.Versus
                 SetText(playName[r], PlayerName(rankedIds[r]));
                 SetText(playScore[r], VersusBoardMath.ScoreText(scores[cell], hidden));
             }
+        }
+
+        // The left side of the running match: the spectator picture with its label when this client watches, else the hint.
+        private void DrawView()
+        {
+            bool watching = spectate != null && spectate.IsOpen();
+            SetActive(hintGroup, !watching);
+            SetActive(viewGroup, watching);
+            if (!watching) return;
+            string label = VersusStatusText.ViewBird;
+            if (spectate.GetView() == VersusSpectateMath.ViewFollow)
+            {
+                int cell = spectate.GetFollowCell();
+                label = VersusStatusText.ViewFollow(cell >= 0 ? PlayerName(match.GetRosterId(cell)) : "-");
+            }
+            SetText(viewLabel, label);
         }
 
         // ------------------------------------------------------------------ helpers

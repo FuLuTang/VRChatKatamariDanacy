@@ -46,6 +46,19 @@ namespace VRCKatamari.Pickup
         public const float DefaultViewHalfAngleDeg = 80f;
 
         /// <summary>
+        /// The ball diameter the erase rule reads: the real one, unless a debug override is set
+        /// (finite and above 0). The override exists so an operator can test the rule at a size the
+        /// ball has not grown to (the ball's own size is re-derived from its ledger every frame, so
+        /// it cannot be set from outside); it replaces the number this one rule reads and nothing
+        /// else: not the ball, not the ledger, not the absorb gate.
+        /// </summary>
+        public static float ResolveBallDiameterM(float realDiameterM, float debugOverrideM)
+        {
+            if (KatamariMath.IsFiniteFloat(debugOverrideM) && debugOverrideM > 0f) return debugOverrideM;
+            return realDiameterM;
+        }
+
+        /// <summary>
         /// The erase diameter in whole millimetres: <c>ballMm * param / 10000</c>, truncated like the
         /// original's float divide-and-convert. 0 (nothing is erasable) for a ball of no size or a
         /// parameter of 0 or less; a parameter above <see cref="MaxParam"/> counts as that.

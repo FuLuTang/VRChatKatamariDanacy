@@ -47,6 +47,25 @@ namespace VRCKatamari.Tests
             Assert.GreaterOrEqual(ScaleEraseMath.EraseDiameterMm(int.MaxValue, ScaleEraseMath.MaxParam), 0);
         }
 
+        // --- debug ball diameter --------------------------------------------
+
+        [Test]
+        public void DebugOverrideReplacesTheRealDiameterOnlyWhenPositiveAndFinite()
+        {
+            Assert.AreEqual(0.8f, ScaleEraseMath.ResolveBallDiameterM(0.233f, 0.8f), 1e-6f);
+            Assert.AreEqual(0.233f, ScaleEraseMath.ResolveBallDiameterM(0.233f, 0f), 1e-6f, "0 = off");
+            Assert.AreEqual(0.233f, ScaleEraseMath.ResolveBallDiameterM(0.233f, -1f), 1e-6f);
+            Assert.AreEqual(0.233f, ScaleEraseMath.ResolveBallDiameterM(0.233f, float.NaN), 1e-6f);
+            Assert.AreEqual(0.233f, ScaleEraseMath.ResolveBallDiameterM(0.233f, float.PositiveInfinity), 1e-6f);
+        }
+
+        [Test]
+        public void DebugEightyCentimetreBallGivesAnEraseDiameterOf80Mm()
+        {
+            float ball = ScaleEraseMath.ResolveBallDiameterM(0.233f, 0.8f);
+            Assert.AreEqual(80, ScaleEraseMath.EraseDiameterMm((int)(ball * 1000f + 0.5f), ScaleEraseMath.DefaultParam));
+        }
+
         // --- the size rule --------------------------------------------------
 
         [Test]

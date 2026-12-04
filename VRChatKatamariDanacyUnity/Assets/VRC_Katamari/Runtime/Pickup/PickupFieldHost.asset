@@ -43,7 +43,7 @@ MonoBehaviour:
       Data: 
     - Name: 
       Entry: 12
-      Data: 211
+      Data: 215
     - Name: 
       Entry: 7
       Data: 
@@ -2526,19 +2526,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: blockingDisabled
+      Data: debugEraseBallDiameterM
     - Name: $v
       Entry: 7
       Data: 155|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: blockingDisabled
+      Data: debugEraseBallDiameterM
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 21
+      Data: 139
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 21
+      Data: 139
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -2560,10 +2560,15 @@ MonoBehaviour:
       Data: 2
     - Name: 
       Entry: 7
-      Data: 157|UnityEngine.HeaderAttribute, UnityEngine.CoreModule
-    - Name: header
+      Data: 157|UnityEngine.TooltipAttribute, UnityEngine.CoreModule
+    - Name: tooltip
       Entry: 1
-      Data: Prop obstacles (absorb-proof props block or support the ball)
+      Data: 'DEBUG ONLY, leave 0. When above 0 the erase rule reads this as the ball
+        diameter (metres) instead of the real one, so the rule can be tested at a
+        size the ball has not reached. It changes nothing else: the ball, its ledger,
+        scores and the absorb gate never read it. Set it from a Play-mode session
+        (SetProgramVariable); a scene saved with a value does erase at that size,
+        so it must be 0 in every shipped scene (the ready line prints debugEraseBall=).'
     - Name: 
       Entry: 8
       Data: 
@@ -2590,19 +2595,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: blockingMarginM
+      Data: blockingDisabled
     - Name: $v
       Entry: 7
       Data: 159|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: blockingMarginM
+      Data: blockingDisabled
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 139
+      Data: 21
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 139
+      Data: 21
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -2621,126 +2626,126 @@ MonoBehaviour:
         mscorlib
     - Name: 
       Entry: 12
-      Data: 1
-    - Name: 
-      Entry: 7
-      Data: 161|UnityEngine.SerializeField, UnityEngine.CoreModule
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: 
-      Entry: 13
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: 
-      Entry: 7
-      Data: 
-    - Name: $k
-      Entry: 1
-      Data: blockingStickinessM
-    - Name: $v
-      Entry: 7
-      Data: 162|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
-    - Name: <Name>k__BackingField
-      Entry: 1
-      Data: blockingStickinessM
-    - Name: <UserType>k__BackingField
-      Entry: 9
-      Data: 139
-    - Name: <SystemType>k__BackingField
-      Entry: 9
-      Data: 139
-    - Name: <SyncMode>k__BackingField
-      Entry: 7
-      Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
-    - Name: 
-      Entry: 6
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: <IsSerialized>k__BackingField
-      Entry: 5
-      Data: true
-    - Name: _fieldAttributes
-      Entry: 7
-      Data: 163|System.Collections.Generic.List`1[[System.Attribute, mscorlib]],
-        mscorlib
-    - Name: 
-      Entry: 12
-      Data: 1
-    - Name: 
-      Entry: 7
-      Data: 164|UnityEngine.SerializeField, UnityEngine.CoreModule
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: 
-      Entry: 13
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: 
-      Entry: 7
-      Data: 
-    - Name: $k
-      Entry: 1
-      Data: propMobile
-    - Name: $v
-      Entry: 7
-      Data: 165|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
-    - Name: <Name>k__BackingField
-      Entry: 1
-      Data: propMobile
-    - Name: <UserType>k__BackingField
-      Entry: 9
-      Data: 42
-    - Name: <SystemType>k__BackingField
-      Entry: 9
-      Data: 42
-    - Name: <SyncMode>k__BackingField
-      Entry: 7
-      Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
-    - Name: 
-      Entry: 6
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: <IsSerialized>k__BackingField
-      Entry: 5
-      Data: true
-    - Name: _fieldAttributes
-      Entry: 7
-      Data: 166|System.Collections.Generic.List`1[[System.Attribute, mscorlib]],
-        mscorlib
-    - Name: 
-      Entry: 12
       Data: 2
     - Name: 
       Entry: 7
-      Data: 167|UnityEngine.HeaderAttribute, UnityEngine.CoreModule
+      Data: 161|UnityEngine.HeaderAttribute, UnityEngine.CoreModule
     - Name: header
       Entry: 1
-      Data: Spatial index (static props by grid cell, moving props scanned)
+      Data: Prop obstacles (absorb-proof props block or support the ball)
     - Name: 
       Entry: 8
       Data: 
+    - Name: 
+      Entry: 7
+      Data: 162|UnityEngine.SerializeField, UnityEngine.CoreModule
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 13
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 7
+      Data: 
+    - Name: $k
+      Entry: 1
+      Data: blockingMarginM
+    - Name: $v
+      Entry: 7
+      Data: 163|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
+    - Name: <Name>k__BackingField
+      Entry: 1
+      Data: blockingMarginM
+    - Name: <UserType>k__BackingField
+      Entry: 9
+      Data: 139
+    - Name: <SystemType>k__BackingField
+      Entry: 9
+      Data: 139
+    - Name: <SyncMode>k__BackingField
+      Entry: 7
+      Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
+    - Name: 
+      Entry: 6
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: <IsSerialized>k__BackingField
+      Entry: 5
+      Data: true
+    - Name: _fieldAttributes
+      Entry: 7
+      Data: 164|System.Collections.Generic.List`1[[System.Attribute, mscorlib]],
+        mscorlib
+    - Name: 
+      Entry: 12
+      Data: 1
+    - Name: 
+      Entry: 7
+      Data: 165|UnityEngine.SerializeField, UnityEngine.CoreModule
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 13
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 7
+      Data: 
+    - Name: $k
+      Entry: 1
+      Data: blockingStickinessM
+    - Name: $v
+      Entry: 7
+      Data: 166|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
+    - Name: <Name>k__BackingField
+      Entry: 1
+      Data: blockingStickinessM
+    - Name: <UserType>k__BackingField
+      Entry: 9
+      Data: 139
+    - Name: <SystemType>k__BackingField
+      Entry: 9
+      Data: 139
+    - Name: <SyncMode>k__BackingField
+      Entry: 7
+      Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
+    - Name: 
+      Entry: 6
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: <IsSerialized>k__BackingField
+      Entry: 5
+      Data: true
+    - Name: _fieldAttributes
+      Entry: 7
+      Data: 167|System.Collections.Generic.List`1[[System.Attribute, mscorlib]],
+        mscorlib
+    - Name: 
+      Entry: 12
+      Data: 1
     - Name: 
       Entry: 7
       Data: 168|UnityEngine.SerializeField, UnityEngine.CoreModule
@@ -2764,10 +2769,74 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: gridCellSizeM
+      Data: propMobile
     - Name: $v
       Entry: 7
       Data: 169|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
+    - Name: <Name>k__BackingField
+      Entry: 1
+      Data: propMobile
+    - Name: <UserType>k__BackingField
+      Entry: 9
+      Data: 42
+    - Name: <SystemType>k__BackingField
+      Entry: 9
+      Data: 42
+    - Name: <SyncMode>k__BackingField
+      Entry: 7
+      Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
+    - Name: 
+      Entry: 6
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: <IsSerialized>k__BackingField
+      Entry: 5
+      Data: true
+    - Name: _fieldAttributes
+      Entry: 7
+      Data: 170|System.Collections.Generic.List`1[[System.Attribute, mscorlib]],
+        mscorlib
+    - Name: 
+      Entry: 12
+      Data: 2
+    - Name: 
+      Entry: 7
+      Data: 171|UnityEngine.HeaderAttribute, UnityEngine.CoreModule
+    - Name: header
+      Entry: 1
+      Data: Spatial index (static props by grid cell, moving props scanned)
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 7
+      Data: 172|UnityEngine.SerializeField, UnityEngine.CoreModule
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 13
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 7
+      Data: 
+    - Name: $k
+      Entry: 1
+      Data: gridCellSizeM
+    - Name: $v
+      Entry: 7
+      Data: 173|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
       Data: gridCellSizeM
@@ -2791,14 +2860,14 @@ MonoBehaviour:
       Data: true
     - Name: _fieldAttributes
       Entry: 7
-      Data: 170|System.Collections.Generic.List`1[[System.Attribute, mscorlib]],
+      Data: 174|System.Collections.Generic.List`1[[System.Attribute, mscorlib]],
         mscorlib
     - Name: 
       Entry: 12
       Data: 1
     - Name: 
       Entry: 7
-      Data: 171|UnityEngine.SerializeField, UnityEngine.CoreModule
+      Data: 175|UnityEngine.SerializeField, UnityEngine.CoreModule
     - Name: 
       Entry: 8
       Data: 
@@ -2820,116 +2889,18 @@ MonoBehaviour:
     - Name: $k
       Entry: 1
       Data: propStates
-    - Name: $v
-      Entry: 7
-      Data: 172|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
-    - Name: <Name>k__BackingField
-      Entry: 1
-      Data: propStates
-    - Name: <UserType>k__BackingField
-      Entry: 9
-      Data: 51
-    - Name: <SystemType>k__BackingField
-      Entry: 9
-      Data: 51
-    - Name: <SyncMode>k__BackingField
-      Entry: 7
-      Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
-    - Name: 
-      Entry: 6
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: <IsSerialized>k__BackingField
-      Entry: 5
-      Data: false
-    - Name: _fieldAttributes
-      Entry: 7
-      Data: 173|System.Collections.Generic.List`1[[System.Attribute, mscorlib]],
-        mscorlib
-    - Name: 
-      Entry: 12
-      Data: 0
-    - Name: 
-      Entry: 13
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: 
-      Entry: 7
-      Data: 
-    - Name: $k
-      Entry: 1
-      Data: queuedIndices
-    - Name: $v
-      Entry: 7
-      Data: 174|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
-    - Name: <Name>k__BackingField
-      Entry: 1
-      Data: queuedIndices
-    - Name: <UserType>k__BackingField
-      Entry: 9
-      Data: 51
-    - Name: <SystemType>k__BackingField
-      Entry: 9
-      Data: 51
-    - Name: <SyncMode>k__BackingField
-      Entry: 7
-      Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
-    - Name: 
-      Entry: 6
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: <IsSerialized>k__BackingField
-      Entry: 5
-      Data: false
-    - Name: _fieldAttributes
-      Entry: 7
-      Data: 175|System.Collections.Generic.List`1[[System.Attribute, mscorlib]],
-        mscorlib
-    - Name: 
-      Entry: 12
-      Data: 0
-    - Name: 
-      Entry: 13
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: 
-      Entry: 7
-      Data: 
-    - Name: $k
-      Entry: 1
-      Data: submittedPositions
     - Name: $v
       Entry: 7
       Data: 176|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: submittedPositions
+      Data: propStates
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 64
+      Data: 51
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 64
+      Data: 51
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -2966,16 +2937,114 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: submittedRotations
+      Data: queuedIndices
     - Name: $v
       Entry: 7
       Data: 178|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
+      Data: queuedIndices
+    - Name: <UserType>k__BackingField
+      Entry: 9
+      Data: 51
+    - Name: <SystemType>k__BackingField
+      Entry: 9
+      Data: 51
+    - Name: <SyncMode>k__BackingField
+      Entry: 7
+      Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
+    - Name: 
+      Entry: 6
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: <IsSerialized>k__BackingField
+      Entry: 5
+      Data: false
+    - Name: _fieldAttributes
+      Entry: 7
+      Data: 179|System.Collections.Generic.List`1[[System.Attribute, mscorlib]],
+        mscorlib
+    - Name: 
+      Entry: 12
+      Data: 0
+    - Name: 
+      Entry: 13
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 7
+      Data: 
+    - Name: $k
+      Entry: 1
+      Data: submittedPositions
+    - Name: $v
+      Entry: 7
+      Data: 180|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
+    - Name: <Name>k__BackingField
+      Entry: 1
+      Data: submittedPositions
+    - Name: <UserType>k__BackingField
+      Entry: 9
+      Data: 64
+    - Name: <SystemType>k__BackingField
+      Entry: 9
+      Data: 64
+    - Name: <SyncMode>k__BackingField
+      Entry: 7
+      Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
+    - Name: 
+      Entry: 6
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: <IsSerialized>k__BackingField
+      Entry: 5
+      Data: false
+    - Name: _fieldAttributes
+      Entry: 7
+      Data: 181|System.Collections.Generic.List`1[[System.Attribute, mscorlib]],
+        mscorlib
+    - Name: 
+      Entry: 12
+      Data: 0
+    - Name: 
+      Entry: 13
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 7
+      Data: 
+    - Name: $k
+      Entry: 1
+      Data: submittedRotations
+    - Name: $v
+      Entry: 7
+      Data: 182|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
+    - Name: <Name>k__BackingField
+      Entry: 1
       Data: submittedRotations
     - Name: <UserType>k__BackingField
       Entry: 7
-      Data: 179|System.RuntimeType, mscorlib
+      Data: 183|System.RuntimeType, mscorlib
     - Name: 
       Entry: 1
       Data: UnityEngine.Quaternion[], UnityEngine.CoreModule
@@ -2984,105 +3053,7 @@ MonoBehaviour:
       Data: 
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 179
-    - Name: <SyncMode>k__BackingField
-      Entry: 7
-      Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
-    - Name: 
-      Entry: 6
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: <IsSerialized>k__BackingField
-      Entry: 5
-      Data: false
-    - Name: _fieldAttributes
-      Entry: 7
-      Data: 180|System.Collections.Generic.List`1[[System.Attribute, mscorlib]],
-        mscorlib
-    - Name: 
-      Entry: 12
-      Data: 0
-    - Name: 
-      Entry: 13
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: 
-      Entry: 7
-      Data: 
-    - Name: $k
-      Entry: 1
-      Data: queuedCount
-    - Name: $v
-      Entry: 7
-      Data: 181|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
-    - Name: <Name>k__BackingField
-      Entry: 1
-      Data: queuedCount
-    - Name: <UserType>k__BackingField
-      Entry: 9
-      Data: 131
-    - Name: <SystemType>k__BackingField
-      Entry: 9
-      Data: 131
-    - Name: <SyncMode>k__BackingField
-      Entry: 7
-      Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
-    - Name: 
-      Entry: 6
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: <IsSerialized>k__BackingField
-      Entry: 5
-      Data: false
-    - Name: _fieldAttributes
-      Entry: 7
-      Data: 182|System.Collections.Generic.List`1[[System.Attribute, mscorlib]],
-        mscorlib
-    - Name: 
-      Entry: 12
-      Data: 0
-    - Name: 
-      Entry: 13
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: 
-      Entry: 7
-      Data: 
-    - Name: $k
-      Entry: 1
-      Data: originalParents
-    - Name: $v
-      Entry: 7
-      Data: 183|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
-    - Name: <Name>k__BackingField
-      Entry: 1
-      Data: originalParents
-    - Name: <UserType>k__BackingField
-      Entry: 9
-      Data: 30
-    - Name: <SystemType>k__BackingField
-      Entry: 9
-      Data: 30
+      Data: 183
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -3119,19 +3090,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: originalLocalPositions
+      Data: queuedCount
     - Name: $v
       Entry: 7
       Data: 185|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: originalLocalPositions
+      Data: queuedCount
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 64
+      Data: 131
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 64
+      Data: 131
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -3168,19 +3139,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: originalLocalRotations
+      Data: originalParents
     - Name: $v
       Entry: 7
       Data: 187|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: originalLocalRotations
+      Data: originalParents
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 179
+      Data: 30
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 179
+      Data: 30
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -3217,19 +3188,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: originalActiveStates
+      Data: originalLocalPositions
     - Name: $v
       Entry: 7
       Data: 189|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: originalActiveStates
+      Data: originalLocalPositions
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 42
+      Data: 64
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 42
+      Data: 64
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -3266,19 +3237,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: submittable
+      Data: originalLocalRotations
     - Name: $v
       Entry: 7
       Data: 191|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: submittable
+      Data: originalLocalRotations
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 42
+      Data: 183
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 42
+      Data: 183
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -3315,19 +3286,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: growthMm3
+      Data: originalActiveStates
     - Name: $v
       Entry: 7
       Data: 193|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: growthMm3
+      Data: originalActiveStates
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 75
+      Data: 42
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 75
+      Data: 42
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -3364,19 +3335,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: propOwnSizes
+      Data: submittable
     - Name: $v
       Entry: 7
       Data: 195|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: propOwnSizes
+      Data: submittable
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 64
+      Data: 42
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 64
+      Data: 42
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -3413,19 +3384,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: propGateK
+      Data: growthMm3
     - Name: $v
       Entry: 7
       Data: 197|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: propGateK
+      Data: growthMm3
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 71
+      Data: 75
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 71
+      Data: 75
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -3462,19 +3433,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: growthFallbackRows
+      Data: propOwnSizes
     - Name: $v
       Entry: 7
       Data: 199|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: growthFallbackRows
+      Data: propOwnSizes
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 131
+      Data: 64
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 131
+      Data: 64
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -3511,19 +3482,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: nearestIndices
+      Data: propGateK
     - Name: $v
       Entry: 7
       Data: 201|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: nearestIndices
+      Data: propGateK
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 51
+      Data: 71
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 51
+      Data: 71
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -3560,19 +3531,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: nearestDistSq
+      Data: growthFallbackRows
     - Name: $v
       Entry: 7
       Data: 203|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: nearestDistSq
+      Data: growthFallbackRows
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 71
+      Data: 131
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 71
+      Data: 131
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -3609,19 +3580,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: lastScanInRange
+      Data: nearestIndices
     - Name: $v
       Entry: 7
       Data: 205|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: lastScanInRange
+      Data: nearestIndices
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 131
+      Data: 51
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 131
+      Data: 51
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -3658,19 +3629,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: lastScanWithinLimit
+      Data: nearestDistSq
     - Name: $v
       Entry: 7
       Data: 207|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: lastScanWithinLimit
+      Data: nearestDistSq
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 131
+      Data: 71
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 131
+      Data: 71
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -3707,13 +3678,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: lastScanSelected
+      Data: lastScanInRange
     - Name: $v
       Entry: 7
       Data: 209|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: lastScanSelected
+      Data: lastScanInRange
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 131
@@ -3756,13 +3727,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: lastScanQueued
+      Data: lastScanWithinLimit
     - Name: $v
       Entry: 7
       Data: 211|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: lastScanQueued
+      Data: lastScanWithinLimit
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 131
@@ -3805,13 +3776,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: loggedScanInRange
+      Data: lastScanSelected
     - Name: $v
       Entry: 7
       Data: 213|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: loggedScanInRange
+      Data: lastScanSelected
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 131
@@ -3854,13 +3825,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: loggedScanWithinLimit
+      Data: lastScanQueued
     - Name: $v
       Entry: 7
       Data: 215|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: loggedScanWithinLimit
+      Data: lastScanQueued
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 131
@@ -3903,13 +3874,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: loggedScanQueued
+      Data: loggedScanInRange
     - Name: $v
       Entry: 7
       Data: 217|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: loggedScanQueued
+      Data: loggedScanInRange
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 131
@@ -3952,19 +3923,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: nextScanLogTime
+      Data: loggedScanWithinLimit
     - Name: $v
       Entry: 7
       Data: 219|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: nextScanLogTime
+      Data: loggedScanWithinLimit
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 139
+      Data: 131
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 139
+      Data: 131
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -4001,19 +3972,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: propUsable
+      Data: loggedScanQueued
     - Name: $v
       Entry: 7
       Data: 221|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: propUsable
+      Data: loggedScanQueued
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 42
+      Data: 131
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 42
+      Data: 131
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -4050,19 +4021,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: propHalfDiagonal
+      Data: loggedScanErased
     - Name: $v
       Entry: 7
       Data: 223|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: propHalfDiagonal
+      Data: loggedScanErased
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 71
+      Data: 131
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 71
+      Data: 131
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -4099,19 +4070,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: propMinima
+      Data: nextScanLogTime
     - Name: $v
       Entry: 7
       Data: 225|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: propMinima
+      Data: nextScanLogTime
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 64
+      Data: 139
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 64
+      Data: 139
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -4148,19 +4119,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: propMaxima
+      Data: propUsable
     - Name: $v
       Entry: 7
       Data: 227|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: propMaxima
+      Data: propUsable
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 64
+      Data: 42
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 64
+      Data: 42
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -4197,19 +4168,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: supportCandidate
+      Data: propHalfDiagonal
     - Name: $v
       Entry: 7
       Data: 229|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: supportCandidate
+      Data: propHalfDiagonal
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 42
+      Data: 71
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 42
+      Data: 71
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -4246,19 +4217,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: candRows
+      Data: propMinima
     - Name: $v
       Entry: 7
       Data: 231|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: candRows
+      Data: propMinima
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 51
+      Data: 64
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 51
+      Data: 64
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -4295,19 +4266,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: candCount
+      Data: propMaxima
     - Name: $v
       Entry: 7
       Data: 233|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: candCount
+      Data: propMaxima
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 131
+      Data: 64
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 131
+      Data: 64
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -4344,19 +4315,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: candDistanceByRow
+      Data: supportCandidate
     - Name: $v
       Entry: 7
       Data: 235|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: candDistanceByRow
+      Data: supportCandidate
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 71
+      Data: 42
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 71
+      Data: 42
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -4393,19 +4364,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: propUsableCount
+      Data: candRows
     - Name: $v
       Entry: 7
       Data: 237|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: propUsableCount
+      Data: candRows
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 131
+      Data: 51
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 131
+      Data: 51
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -4442,19 +4413,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: nextBlockingScanTime
+      Data: candCount
     - Name: $v
       Entry: 7
       Data: 239|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: nextBlockingScanTime
+      Data: candCount
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 139
+      Data: 131
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 139
+      Data: 131
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -4491,19 +4462,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: propObbBlockingCount
+      Data: candDistanceByRow
     - Name: $v
       Entry: 7
       Data: 241|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: propObbBlockingCount
+      Data: candDistanceByRow
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 131
+      Data: 71
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 131
+      Data: 71
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -4540,13 +4511,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: propObbSupportCount
+      Data: propUsableCount
     - Name: $v
       Entry: 7
       Data: 243|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: propObbSupportCount
+      Data: propUsableCount
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 131
@@ -4589,19 +4560,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: propWorldPositions
+      Data: nextBlockingScanTime
     - Name: $v
       Entry: 7
       Data: 245|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: propWorldPositions
+      Data: nextBlockingScanTime
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 64
+      Data: 139
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 64
+      Data: 139
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -4638,19 +4609,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: propReqMm
+      Data: propObbBlockingCount
     - Name: $v
       Entry: 7
       Data: 247|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: propReqMm
+      Data: propObbBlockingCount
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 71
+      Data: 131
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 71
+      Data: 131
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -4687,19 +4658,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: rowMobile
+      Data: propObbSupportCount
     - Name: $v
       Entry: 7
       Data: 249|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: rowMobile
+      Data: propObbSupportCount
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 42
+      Data: 131
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 42
+      Data: 131
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -4736,19 +4707,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: rowTracked
+      Data: propWorldPositions
     - Name: $v
       Entry: 7
       Data: 251|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: rowTracked
+      Data: propWorldPositions
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 42
+      Data: 64
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 42
+      Data: 64
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -4785,19 +4756,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: rowInLinear
+      Data: propReqMm
     - Name: $v
       Entry: 7
       Data: 253|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: rowInLinear
+      Data: propReqMm
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 42
+      Data: 71
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 42
+      Data: 71
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -4834,13 +4805,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: propBoxValid
+      Data: rowMobile
     - Name: $v
       Entry: 7
       Data: 255|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: propBoxValid
+      Data: rowMobile
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 42
@@ -4883,19 +4854,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: linearRows
+      Data: rowTracked
     - Name: $v
       Entry: 7
       Data: 257|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: linearRows
+      Data: rowTracked
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 51
+      Data: 42
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 51
+      Data: 42
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -4932,19 +4903,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: linearCount
+      Data: rowInLinear
     - Name: $v
       Entry: 7
       Data: 259|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: linearCount
+      Data: rowInLinear
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 131
+      Data: 42
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 131
+      Data: 42
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -4981,19 +4952,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: staticRows
+      Data: propBoxValid
     - Name: $v
       Entry: 7
       Data: 261|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: staticRows
+      Data: propBoxValid
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 51
+      Data: 42
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 51
+      Data: 42
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -5030,19 +5001,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: staticCount
+      Data: linearRows
     - Name: $v
       Entry: 7
       Data: 263|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: staticCount
+      Data: linearRows
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 131
+      Data: 51
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 131
+      Data: 51
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -5079,13 +5050,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: driftCursor
+      Data: linearCount
     - Name: $v
       Entry: 7
       Data: 265|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: driftCursor
+      Data: linearCount
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 131
@@ -5128,19 +5099,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: driftLogCount
+      Data: staticRows
     - Name: $v
       Entry: 7
       Data: 267|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: driftLogCount
+      Data: staticRows
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 131
+      Data: 51
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 131
+      Data: 51
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -5177,13 +5148,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: mobileRowCount
+      Data: staticCount
     - Name: $v
       Entry: 7
       Data: 269|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: mobileRowCount
+      Data: staticCount
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 131
@@ -5226,13 +5197,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: bigStaticRowCount
+      Data: driftCursor
     - Name: $v
       Entry: 7
       Data: 271|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: bigStaticRowCount
+      Data: driftCursor
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 131
@@ -5275,19 +5246,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: gridActive
+      Data: driftLogCount
     - Name: $v
       Entry: 7
       Data: 273|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: gridActive
+      Data: driftLogCount
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 21
+      Data: 131
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 21
+      Data: 131
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -5324,19 +5295,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: gridInfo
+      Data: mobileRowCount
     - Name: $v
       Entry: 7
       Data: 275|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: gridInfo
+      Data: mobileRowCount
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 71
+      Data: 131
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 71
+      Data: 131
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -5373,19 +5344,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: gridCellStart
+      Data: bigStaticRowCount
     - Name: $v
       Entry: 7
       Data: 277|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: gridCellStart
+      Data: bigStaticRowCount
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 51
+      Data: 131
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 51
+      Data: 131
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -5422,19 +5393,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: gridCellRows
+      Data: gridActive
     - Name: $v
       Entry: 7
       Data: 279|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: gridCellRows
+      Data: gridActive
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 51
+      Data: 21
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 51
+      Data: 21
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -5471,19 +5442,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: gridCellMin
+      Data: gridInfo
     - Name: $v
       Entry: 7
       Data: 281|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: gridCellMin
+      Data: gridInfo
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 64
+      Data: 71
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 64
+      Data: 71
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -5520,19 +5491,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: gridCellMax
+      Data: gridCellStart
     - Name: $v
       Entry: 7
       Data: 283|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: gridCellMax
+      Data: gridCellStart
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 64
+      Data: 51
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 64
+      Data: 51
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -5569,19 +5540,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: gridMemberCount
+      Data: gridCellRows
     - Name: $v
       Entry: 7
       Data: 285|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: gridMemberCount
+      Data: gridCellRows
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 131
+      Data: 51
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 131
+      Data: 51
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -5618,19 +5589,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: gridMaxHalfDiagonal
+      Data: gridCellMin
     - Name: $v
       Entry: 7
       Data: 287|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: gridMaxHalfDiagonal
+      Data: gridCellMin
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 139
+      Data: 64
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 139
+      Data: 64
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -5667,19 +5638,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: queryRows
+      Data: gridCellMax
     - Name: $v
       Entry: 7
       Data: 289|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: queryRows
+      Data: gridCellMax
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 51
+      Data: 64
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 51
+      Data: 64
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -5716,19 +5687,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: nearRows
+      Data: gridMemberCount
     - Name: $v
       Entry: 7
       Data: 291|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: nearRows
+      Data: gridMemberCount
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 51
+      Data: 131
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 51
+      Data: 131
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -5765,19 +5736,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: nearDistSq
+      Data: gridMaxHalfDiagonal
     - Name: $v
       Entry: 7
       Data: 293|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: nearDistSq
+      Data: gridMaxHalfDiagonal
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 71
+      Data: 139
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 71
+      Data: 139
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -5814,19 +5785,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: nearPositions
+      Data: queryRows
     - Name: $v
       Entry: 7
       Data: 295|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: nearPositions
+      Data: queryRows
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 64
+      Data: 51
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 64
+      Data: 51
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -5863,19 +5834,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: nearCount
+      Data: nearRows
     - Name: $v
       Entry: 7
       Data: 297|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: nearCount
+      Data: nearRows
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 131
+      Data: 51
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 131
+      Data: 51
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -5912,19 +5883,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: nearValid
+      Data: nearDistSq
     - Name: $v
       Entry: 7
       Data: 299|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: nearValid
+      Data: nearDistSq
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 21
+      Data: 71
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 21
+      Data: 71
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -5961,19 +5932,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: nearScanReachM
+      Data: nearPositions
     - Name: $v
       Entry: 7
       Data: 301|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: nearScanReachM
+      Data: nearPositions
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 139
+      Data: 64
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 139
+      Data: 64
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -6010,19 +5981,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: nearPruneReachM
+      Data: nearCount
     - Name: $v
       Entry: 7
       Data: 303|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: nearPruneReachM
+      Data: nearCount
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 139
+      Data: 131
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 139
+      Data: 131
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -6059,19 +6030,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: propObbCandidate
+      Data: nearValid
     - Name: $v
       Entry: 7
       Data: 305|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: propObbCandidate
+      Data: nearValid
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 42
+      Data: 21
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 42
+      Data: 21
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -6108,19 +6079,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: propObbPreviousIndices
+      Data: nearScanReachM
     - Name: $v
       Entry: 7
       Data: 307|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: propObbPreviousIndices
+      Data: nearScanReachM
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 51
+      Data: 139
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 51
+      Data: 139
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -6157,19 +6128,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: propObbSelectedIndices
+      Data: nearPruneReachM
     - Name: $v
       Entry: 7
       Data: 309|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: propObbSelectedIndices
+      Data: nearPruneReachM
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 51
+      Data: 139
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 51
+      Data: 139
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -6206,19 +6177,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: propObbSelectedDistances
+      Data: propObbCandidate
     - Name: $v
       Entry: 7
       Data: 311|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: propObbSelectedDistances
+      Data: propObbCandidate
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 71
+      Data: 42
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 71
+      Data: 42
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -6255,19 +6226,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: propObbCenter
+      Data: propObbPreviousIndices
     - Name: $v
       Entry: 7
       Data: 313|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: propObbCenter
+      Data: propObbPreviousIndices
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 64
+      Data: 51
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 64
+      Data: 51
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -6304,19 +6275,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: propObbAxisX
+      Data: propObbSelectedIndices
     - Name: $v
       Entry: 7
       Data: 315|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: propObbAxisX
+      Data: propObbSelectedIndices
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 64
+      Data: 51
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 64
+      Data: 51
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -6353,19 +6324,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: propObbAxisY
+      Data: propObbSelectedDistances
     - Name: $v
       Entry: 7
       Data: 317|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: propObbAxisY
+      Data: propObbSelectedDistances
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 64
+      Data: 71
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 64
+      Data: 71
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -6402,13 +6373,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: propObbAxisZ
+      Data: propObbCenter
     - Name: $v
       Entry: 7
       Data: 319|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: propObbAxisZ
+      Data: propObbCenter
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 64
@@ -6451,13 +6422,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: propObbHalfExtents
+      Data: propObbAxisX
     - Name: $v
       Entry: 7
       Data: 321|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: propObbHalfExtents
+      Data: propObbAxisX
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 64
@@ -6500,19 +6471,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: propObbSurfaceId
+      Data: propObbAxisY
     - Name: $v
       Entry: 7
       Data: 323|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: propObbSurfaceId
+      Data: propObbAxisY
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 51
+      Data: 64
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 51
+      Data: 64
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -6549,19 +6520,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: propObbRole
+      Data: propObbAxisZ
     - Name: $v
       Entry: 7
       Data: 325|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: propObbRole
+      Data: propObbAxisZ
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 51
+      Data: 64
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 51
+      Data: 64
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -6598,19 +6569,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: propObbCount
+      Data: propObbHalfExtents
     - Name: $v
       Entry: 7
       Data: 327|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: propObbCount
+      Data: propObbHalfExtents
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 131
+      Data: 64
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 131
+      Data: 64
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -6647,19 +6618,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: propObbPreviousCount
+      Data: propObbSurfaceId
     - Name: $v
       Entry: 7
       Data: 329|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: propObbPreviousCount
+      Data: propObbSurfaceId
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 131
+      Data: 51
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 131
+      Data: 51
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -6696,19 +6667,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: propObbCandidateCount
+      Data: propObbRole
     - Name: $v
       Entry: 7
       Data: 331|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: propObbCandidateCount
+      Data: propObbRole
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 131
+      Data: 51
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 131
+      Data: 51
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -6745,13 +6716,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: propObbFallbackRows
+      Data: propObbCount
     - Name: $v
       Entry: 7
       Data: 333|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: propObbFallbackRows
+      Data: propObbCount
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 131
@@ -6794,13 +6765,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: propObbOverflowCount
+      Data: propObbPreviousCount
     - Name: $v
       Entry: 7
       Data: 335|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: propObbOverflowCount
+      Data: propObbPreviousCount
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 131
@@ -6843,13 +6814,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: propObbAppliedCount
+      Data: propObbCandidateCount
     - Name: $v
       Entry: 7
       Data: 337|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: propObbAppliedCount
+      Data: propObbCandidateCount
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 131
@@ -6892,13 +6863,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: propObbLogCount
+      Data: propObbFallbackRows
     - Name: $v
       Entry: 7
       Data: 339|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: propObbLogCount
+      Data: propObbFallbackRows
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 131
@@ -6941,13 +6912,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: twinOwnedRowCount
+      Data: propObbOverflowCount
     - Name: $v
       Entry: 7
       Data: 341|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: twinOwnedRowCount
+      Data: propObbOverflowCount
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 131
@@ -6990,13 +6961,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: twinGapRowCount
+      Data: propObbAppliedCount
     - Name: $v
       Entry: 7
       Data: 343|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: twinGapRowCount
+      Data: propObbAppliedCount
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 131
@@ -7039,19 +7010,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: loggedTwinGap
+      Data: propObbLogCount
     - Name: $v
       Entry: 7
       Data: 345|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: loggedTwinGap
+      Data: propObbLogCount
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 21
+      Data: 131
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 21
+      Data: 131
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -7088,19 +7059,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: proxyCenter
+      Data: twinOwnedRowCount
     - Name: $v
       Entry: 7
       Data: 347|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: proxyCenter
+      Data: twinOwnedRowCount
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 64
+      Data: 131
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 64
+      Data: 131
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -7137,19 +7108,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: proxyAxisX
+      Data: twinGapRowCount
     - Name: $v
       Entry: 7
       Data: 349|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: proxyAxisX
+      Data: twinGapRowCount
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 64
+      Data: 131
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 64
+      Data: 131
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -7186,19 +7157,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: proxyAxisY
+      Data: loggedTwinGap
     - Name: $v
       Entry: 7
       Data: 351|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: proxyAxisY
+      Data: loggedTwinGap
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 64
+      Data: 21
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 64
+      Data: 21
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -7235,13 +7206,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: proxyAxisZ
+      Data: proxyCenter
     - Name: $v
       Entry: 7
       Data: 353|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: proxyAxisZ
+      Data: proxyCenter
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 64
@@ -7284,13 +7255,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: proxyHalfExtents
+      Data: proxyAxisX
     - Name: $v
       Entry: 7
       Data: 355|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: proxyHalfExtents
+      Data: proxyAxisX
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 64
@@ -7333,19 +7304,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: proxyRadii
+      Data: proxyAxisY
     - Name: $v
       Entry: 7
       Data: 357|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: proxyRadii
+      Data: proxyAxisY
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 71
+      Data: 64
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 71
+      Data: 64
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -7382,19 +7353,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: proxyHalfHeights
+      Data: proxyAxisZ
     - Name: $v
       Entry: 7
       Data: 359|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: proxyHalfHeights
+      Data: proxyAxisZ
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 71
+      Data: 64
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 71
+      Data: 64
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -7431,19 +7402,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: proxyAxes
+      Data: proxyHalfExtents
     - Name: $v
       Entry: 7
       Data: 361|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: proxyAxes
+      Data: proxyHalfExtents
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 51
+      Data: 64
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 51
+      Data: 64
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -7480,19 +7451,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: proxyKinds
+      Data: proxyRadii
     - Name: $v
       Entry: 7
       Data: 363|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: proxyKinds
+      Data: proxyRadii
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 51
+      Data: 71
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 51
+      Data: 71
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -7529,19 +7500,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: proxySurfaceIds
+      Data: proxyHalfHeights
     - Name: $v
       Entry: 7
       Data: 365|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: proxySurfaceIds
+      Data: proxyHalfHeights
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 51
+      Data: 71
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 51
+      Data: 71
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -7578,13 +7549,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: proxyRoles
+      Data: proxyAxes
     - Name: $v
       Entry: 7
       Data: 367|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: proxyRoles
+      Data: proxyAxes
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 51
@@ -7627,19 +7598,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: proxyHullPoints
+      Data: proxyKinds
     - Name: $v
       Entry: 7
       Data: 369|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: proxyHullPoints
+      Data: proxyKinds
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 64
+      Data: 51
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 64
+      Data: 51
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -7676,13 +7647,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: proxyHullStarts
+      Data: proxySurfaceIds
     - Name: $v
       Entry: 7
       Data: 371|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: proxyHullStarts
+      Data: proxySurfaceIds
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 51
@@ -7725,13 +7696,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: proxyHullCounts
+      Data: proxyRoles
     - Name: $v
       Entry: 7
       Data: 373|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: proxyHullCounts
+      Data: proxyRoles
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 51
@@ -7774,13 +7745,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: proxyFaceNormals
+      Data: proxyHullPoints
     - Name: $v
       Entry: 7
       Data: 375|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: proxyFaceNormals
+      Data: proxyHullPoints
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 64
@@ -7823,19 +7794,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: proxyFaceOffsets
+      Data: proxyHullStarts
     - Name: $v
       Entry: 7
       Data: 377|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: proxyFaceOffsets
+      Data: proxyHullStarts
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 71
+      Data: 51
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 71
+      Data: 51
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -7872,13 +7843,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: proxyFaceA
+      Data: proxyHullCounts
     - Name: $v
       Entry: 7
       Data: 379|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: proxyFaceA
+      Data: proxyHullCounts
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 51
@@ -7921,19 +7892,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: proxyFaceB
+      Data: proxyFaceNormals
     - Name: $v
       Entry: 7
       Data: 381|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: proxyFaceB
+      Data: proxyFaceNormals
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 51
+      Data: 64
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 51
+      Data: 64
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -7970,19 +7941,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: proxyFaceC
+      Data: proxyFaceOffsets
     - Name: $v
       Entry: 7
       Data: 383|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: proxyFaceC
+      Data: proxyFaceOffsets
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 51
+      Data: 71
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 51
+      Data: 71
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -8019,13 +7990,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: proxyFaceStarts
+      Data: proxyFaceA
     - Name: $v
       Entry: 7
       Data: 385|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: proxyFaceStarts
+      Data: proxyFaceA
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 51
@@ -8068,13 +8039,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: proxyFaceCounts
+      Data: proxyFaceB
     - Name: $v
       Entry: 7
       Data: 387|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: proxyFaceCounts
+      Data: proxyFaceB
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 51
@@ -8117,19 +8088,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: proxyCount
+      Data: proxyFaceC
     - Name: $v
       Entry: 7
       Data: 389|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: proxyCount
+      Data: proxyFaceC
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 131
+      Data: 51
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 131
+      Data: 51
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -8166,19 +8137,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: proxyCandidateCount
+      Data: proxyFaceStarts
     - Name: $v
       Entry: 7
       Data: 391|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: proxyCandidateCount
+      Data: proxyFaceStarts
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 131
+      Data: 51
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 131
+      Data: 51
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -8215,19 +8186,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: proxyFallbackRows
+      Data: proxyFaceCounts
     - Name: $v
       Entry: 7
       Data: 393|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: proxyFallbackRows
+      Data: proxyFaceCounts
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 131
+      Data: 51
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 131
+      Data: 51
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -8264,13 +8235,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: proxyAppliedCount
+      Data: proxyCount
     - Name: $v
       Entry: 7
       Data: 395|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: proxyAppliedCount
+      Data: proxyCount
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 131
@@ -8313,13 +8284,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: proxyLogCount
+      Data: proxyCandidateCount
     - Name: $v
       Entry: 7
       Data: 397|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: proxyLogCount
+      Data: proxyCandidateCount
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 131
@@ -8362,19 +8333,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: displaySeq
+      Data: proxyFallbackRows
     - Name: $v
       Entry: 7
       Data: 399|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: displaySeq
+      Data: proxyFallbackRows
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 51
+      Data: 131
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 51
+      Data: 131
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -8411,19 +8382,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: displayKey
+      Data: proxyAppliedCount
     - Name: $v
       Entry: 7
       Data: 401|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: displayKey
+      Data: proxyAppliedCount
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 75
+      Data: 131
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 75
+      Data: 131
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -8460,19 +8431,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: displayBuried
+      Data: proxyLogCount
     - Name: $v
       Entry: 7
       Data: 403|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: displayBuried
+      Data: proxyLogCount
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 42
+      Data: 131
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 42
+      Data: 131
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -8509,13 +8480,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: displayFarMm
+      Data: displaySeq
     - Name: $v
       Entry: 7
       Data: 405|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: displayFarMm
+      Data: displaySeq
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 51
@@ -8558,19 +8529,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: displayHist
+      Data: displayKey
     - Name: $v
       Entry: 7
       Data: 407|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: displayHist
+      Data: displayKey
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 51
+      Data: 75
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 51
+      Data: 75
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -8607,19 +8578,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: displayHistCount
+      Data: displayBuried
     - Name: $v
       Entry: 7
       Data: 409|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: displayHistCount
+      Data: displayBuried
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 131
+      Data: 42
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 131
+      Data: 42
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -8656,13 +8627,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: displaySorted
+      Data: displayFarMm
     - Name: $v
       Entry: 7
       Data: 411|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: displaySorted
+      Data: displayFarMm
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 51
@@ -8705,19 +8676,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: displaySortedCount
+      Data: displayHist
     - Name: $v
       Entry: 7
       Data: 413|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: displaySortedCount
+      Data: displayHist
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 131
+      Data: 51
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 131
+      Data: 51
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -8754,13 +8725,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: displayBuryCursor
+      Data: displayHistCount
     - Name: $v
       Entry: 7
       Data: 415|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: displayBuryCursor
+      Data: displayHistCount
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 131
@@ -8803,13 +8774,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: displayBig
+      Data: displaySorted
     - Name: $v
       Entry: 7
       Data: 417|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: displayBig
+      Data: displaySorted
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 51
@@ -8852,13 +8823,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: displayBigCount
+      Data: displaySortedCount
     - Name: $v
       Entry: 7
       Data: 419|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: displayBigCount
+      Data: displaySortedCount
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 131
@@ -8901,19 +8872,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: displayRecent
+      Data: displayBuryCursor
     - Name: $v
       Entry: 7
       Data: 421|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: displayRecent
+      Data: displayBuryCursor
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 51
+      Data: 131
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 51
+      Data: 131
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -8950,19 +8921,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: displayRecentCount
+      Data: displayBig
     - Name: $v
       Entry: 7
       Data: 423|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: displayRecentCount
+      Data: displayBig
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 131
+      Data: 51
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 131
+      Data: 51
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -8999,19 +8970,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: displayBigBefore
+      Data: displayBigCount
     - Name: $v
       Entry: 7
       Data: 425|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: displayBigBefore
+      Data: displayBigCount
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 51
+      Data: 131
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 51
+      Data: 131
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -9048,13 +9019,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: displayRecentBefore
+      Data: displayRecent
     - Name: $v
       Entry: 7
       Data: 427|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: displayRecentBefore
+      Data: displayRecent
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 51
@@ -9097,19 +9068,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: displayCorners
+      Data: displayRecentCount
     - Name: $v
       Entry: 7
       Data: 429|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: displayCorners
+      Data: displayRecentCount
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 64
+      Data: 131
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 64
+      Data: 131
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -9146,16 +9117,163 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: displayRenderers
+      Data: displayBigBefore
     - Name: $v
       Entry: 7
       Data: 431|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
+      Data: displayBigBefore
+    - Name: <UserType>k__BackingField
+      Entry: 9
+      Data: 51
+    - Name: <SystemType>k__BackingField
+      Entry: 9
+      Data: 51
+    - Name: <SyncMode>k__BackingField
+      Entry: 7
+      Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
+    - Name: 
+      Entry: 6
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: <IsSerialized>k__BackingField
+      Entry: 5
+      Data: false
+    - Name: _fieldAttributes
+      Entry: 7
+      Data: 432|System.Collections.Generic.List`1[[System.Attribute, mscorlib]],
+        mscorlib
+    - Name: 
+      Entry: 12
+      Data: 0
+    - Name: 
+      Entry: 13
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 7
+      Data: 
+    - Name: $k
+      Entry: 1
+      Data: displayRecentBefore
+    - Name: $v
+      Entry: 7
+      Data: 433|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
+    - Name: <Name>k__BackingField
+      Entry: 1
+      Data: displayRecentBefore
+    - Name: <UserType>k__BackingField
+      Entry: 9
+      Data: 51
+    - Name: <SystemType>k__BackingField
+      Entry: 9
+      Data: 51
+    - Name: <SyncMode>k__BackingField
+      Entry: 7
+      Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
+    - Name: 
+      Entry: 6
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: <IsSerialized>k__BackingField
+      Entry: 5
+      Data: false
+    - Name: _fieldAttributes
+      Entry: 7
+      Data: 434|System.Collections.Generic.List`1[[System.Attribute, mscorlib]],
+        mscorlib
+    - Name: 
+      Entry: 12
+      Data: 0
+    - Name: 
+      Entry: 13
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 7
+      Data: 
+    - Name: $k
+      Entry: 1
+      Data: displayCorners
+    - Name: $v
+      Entry: 7
+      Data: 435|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
+    - Name: <Name>k__BackingField
+      Entry: 1
+      Data: displayCorners
+    - Name: <UserType>k__BackingField
+      Entry: 9
+      Data: 64
+    - Name: <SystemType>k__BackingField
+      Entry: 9
+      Data: 64
+    - Name: <SyncMode>k__BackingField
+      Entry: 7
+      Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
+    - Name: 
+      Entry: 6
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: <IsSerialized>k__BackingField
+      Entry: 5
+      Data: false
+    - Name: _fieldAttributes
+      Entry: 7
+      Data: 436|System.Collections.Generic.List`1[[System.Attribute, mscorlib]],
+        mscorlib
+    - Name: 
+      Entry: 12
+      Data: 0
+    - Name: 
+      Entry: 13
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 7
+      Data: 
+    - Name: $k
+      Entry: 1
+      Data: displayRenderers
+    - Name: $v
+      Entry: 7
+      Data: 437|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
+    - Name: <Name>k__BackingField
+      Entry: 1
       Data: displayRenderers
     - Name: <UserType>k__BackingField
       Entry: 7
-      Data: 432|System.RuntimeType, mscorlib
+      Data: 438|System.RuntimeType, mscorlib
     - Name: 
       Entry: 1
       Data: UnityEngine.Renderer[], UnityEngine.CoreModule
@@ -9164,154 +9282,7 @@ MonoBehaviour:
       Data: 
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 432
-    - Name: <SyncMode>k__BackingField
-      Entry: 7
-      Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
-    - Name: 
-      Entry: 6
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: <IsSerialized>k__BackingField
-      Entry: 5
-      Data: false
-    - Name: _fieldAttributes
-      Entry: 7
-      Data: 433|System.Collections.Generic.List`1[[System.Attribute, mscorlib]],
-        mscorlib
-    - Name: 
-      Entry: 12
-      Data: 0
-    - Name: 
-      Entry: 13
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: 
-      Entry: 7
-      Data: 
-    - Name: $k
-      Entry: 1
-      Data: displayRendererWasEnabled
-    - Name: $v
-      Entry: 7
-      Data: 434|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
-    - Name: <Name>k__BackingField
-      Entry: 1
-      Data: displayRendererWasEnabled
-    - Name: <UserType>k__BackingField
-      Entry: 9
-      Data: 42
-    - Name: <SystemType>k__BackingField
-      Entry: 9
-      Data: 42
-    - Name: <SyncMode>k__BackingField
-      Entry: 7
-      Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
-    - Name: 
-      Entry: 6
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: <IsSerialized>k__BackingField
-      Entry: 5
-      Data: false
-    - Name: _fieldAttributes
-      Entry: 7
-      Data: 435|System.Collections.Generic.List`1[[System.Attribute, mscorlib]],
-        mscorlib
-    - Name: 
-      Entry: 12
-      Data: 0
-    - Name: 
-      Entry: 13
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: 
-      Entry: 7
-      Data: 
-    - Name: $k
-      Entry: 1
-      Data: displayRendererCount
-    - Name: $v
-      Entry: 7
-      Data: 436|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
-    - Name: <Name>k__BackingField
-      Entry: 1
-      Data: displayRendererCount
-    - Name: <UserType>k__BackingField
-      Entry: 9
-      Data: 131
-    - Name: <SystemType>k__BackingField
-      Entry: 9
-      Data: 131
-    - Name: <SyncMode>k__BackingField
-      Entry: 7
-      Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
-    - Name: 
-      Entry: 6
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: <IsSerialized>k__BackingField
-      Entry: 5
-      Data: false
-    - Name: _fieldAttributes
-      Entry: 7
-      Data: 437|System.Collections.Generic.List`1[[System.Attribute, mscorlib]],
-        mscorlib
-    - Name: 
-      Entry: 12
-      Data: 0
-    - Name: 
-      Entry: 13
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: 
-      Entry: 7
-      Data: 
-    - Name: $k
-      Entry: 1
-      Data: displayRendererStart
-    - Name: $v
-      Entry: 7
-      Data: 438|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
-    - Name: <Name>k__BackingField
-      Entry: 1
-      Data: displayRendererStart
-    - Name: <UserType>k__BackingField
-      Entry: 9
-      Data: 51
-    - Name: <SystemType>k__BackingField
-      Entry: 9
-      Data: 51
+      Data: 438
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -9348,19 +9319,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: displayRendererLength
+      Data: displayRendererWasEnabled
     - Name: $v
       Entry: 7
       Data: 440|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: displayRendererLength
+      Data: displayRendererWasEnabled
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 51
+      Data: 42
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 51
+      Data: 42
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -9397,13 +9368,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: displayShownCount
+      Data: displayRendererCount
     - Name: $v
       Entry: 7
       Data: 442|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: displayShownCount
+      Data: displayRendererCount
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 131
@@ -9446,19 +9417,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: buriedCount
+      Data: displayRendererStart
     - Name: $v
       Entry: 7
       Data: 444|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: buriedCount
+      Data: displayRendererStart
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 131
+      Data: 51
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 131
+      Data: 51
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -9495,19 +9466,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: displayCheckedRadiusMm
+      Data: displayRendererLength
     - Name: $v
       Entry: 7
       Data: 446|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: displayCheckedRadiusMm
+      Data: displayRendererLength
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 131
+      Data: 51
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 131
+      Data: 51
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -9544,13 +9515,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: displayCheckedAttached
+      Data: displayShownCount
     - Name: $v
       Entry: 7
       Data: 448|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: displayCheckedAttached
+      Data: displayShownCount
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 131
@@ -9593,19 +9564,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: kindTallyNames
+      Data: shareBig
     - Name: $v
       Entry: 7
       Data: 450|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: kindTallyNames
+      Data: shareBig
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 35
+      Data: 51
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 35
+      Data: 51
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -9642,13 +9613,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: kindTallyCounts
+      Data: shareRecent
     - Name: $v
       Entry: 7
       Data: 452|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: kindTallyCounts
+      Data: shareRecent
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 51
@@ -9691,13 +9662,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: kindTallyCount
+      Data: buriedCount
     - Name: $v
       Entry: 7
       Data: 454|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: kindTallyCount
+      Data: buriedCount
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 131
@@ -9740,13 +9711,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: propCount
+      Data: displayCheckedRadiusMm
     - Name: $v
       Entry: 7
       Data: 456|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: propCount
+      Data: displayCheckedRadiusMm
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 131
@@ -9789,13 +9760,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: submittableCount
+      Data: displayCheckedAttached
     - Name: $v
       Entry: 7
       Data: 458|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: submittableCount
+      Data: displayCheckedAttached
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 131
@@ -9838,19 +9809,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: attachedCount
+      Data: kindTallyNames
     - Name: $v
       Entry: 7
       Data: 460|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: attachedCount
+      Data: kindTallyNames
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 131
+      Data: 35
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 131
+      Data: 35
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -9887,19 +9858,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: hiddenCount
+      Data: kindTallyCounts
     - Name: $v
       Entry: 7
       Data: 462|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: hiddenCount
+      Data: kindTallyCounts
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 131
+      Data: 51
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 131
+      Data: 51
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -9936,13 +9907,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: erasedCount
+      Data: kindTallyCount
     - Name: $v
       Entry: 7
       Data: 464|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: erasedCount
+      Data: kindTallyCount
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 131
@@ -9985,13 +9956,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: eraseCursor
+      Data: propCount
     - Name: $v
       Entry: 7
       Data: 466|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: eraseCursor
+      Data: propCount
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 131
@@ -10034,13 +10005,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: eraseLogCount
+      Data: submittableCount
     - Name: $v
       Entry: 7
       Data: 468|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: eraseLogCount
+      Data: submittableCount
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 131
@@ -10083,19 +10054,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: rowEraseExempt
+      Data: attachedCount
     - Name: $v
       Entry: 7
       Data: 470|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: rowEraseExempt
+      Data: attachedCount
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 42
+      Data: 131
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 42
+      Data: 131
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -10132,13 +10103,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: eraseExemptCount
+      Data: hiddenCount
     - Name: $v
       Entry: 7
       Data: 472|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: eraseExemptCount
+      Data: hiddenCount
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 131
@@ -10181,13 +10152,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: lastHiddenReason
+      Data: erasedCount
     - Name: $v
       Entry: 7
       Data: 474|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: lastHiddenReason
+      Data: erasedCount
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 131
@@ -10230,16 +10201,261 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: lastHiddenItemId
+      Data: eraseCursor
     - Name: $v
       Entry: 7
       Data: 476|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
+      Data: eraseCursor
+    - Name: <UserType>k__BackingField
+      Entry: 9
+      Data: 131
+    - Name: <SystemType>k__BackingField
+      Entry: 9
+      Data: 131
+    - Name: <SyncMode>k__BackingField
+      Entry: 7
+      Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
+    - Name: 
+      Entry: 6
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: <IsSerialized>k__BackingField
+      Entry: 5
+      Data: false
+    - Name: _fieldAttributes
+      Entry: 7
+      Data: 477|System.Collections.Generic.List`1[[System.Attribute, mscorlib]],
+        mscorlib
+    - Name: 
+      Entry: 12
+      Data: 0
+    - Name: 
+      Entry: 13
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 7
+      Data: 
+    - Name: $k
+      Entry: 1
+      Data: eraseLogCount
+    - Name: $v
+      Entry: 7
+      Data: 478|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
+    - Name: <Name>k__BackingField
+      Entry: 1
+      Data: eraseLogCount
+    - Name: <UserType>k__BackingField
+      Entry: 9
+      Data: 131
+    - Name: <SystemType>k__BackingField
+      Entry: 9
+      Data: 131
+    - Name: <SyncMode>k__BackingField
+      Entry: 7
+      Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
+    - Name: 
+      Entry: 6
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: <IsSerialized>k__BackingField
+      Entry: 5
+      Data: false
+    - Name: _fieldAttributes
+      Entry: 7
+      Data: 479|System.Collections.Generic.List`1[[System.Attribute, mscorlib]],
+        mscorlib
+    - Name: 
+      Entry: 12
+      Data: 0
+    - Name: 
+      Entry: 13
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 7
+      Data: 
+    - Name: $k
+      Entry: 1
+      Data: rowEraseExempt
+    - Name: $v
+      Entry: 7
+      Data: 480|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
+    - Name: <Name>k__BackingField
+      Entry: 1
+      Data: rowEraseExempt
+    - Name: <UserType>k__BackingField
+      Entry: 9
+      Data: 42
+    - Name: <SystemType>k__BackingField
+      Entry: 9
+      Data: 42
+    - Name: <SyncMode>k__BackingField
+      Entry: 7
+      Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
+    - Name: 
+      Entry: 6
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: <IsSerialized>k__BackingField
+      Entry: 5
+      Data: false
+    - Name: _fieldAttributes
+      Entry: 7
+      Data: 481|System.Collections.Generic.List`1[[System.Attribute, mscorlib]],
+        mscorlib
+    - Name: 
+      Entry: 12
+      Data: 0
+    - Name: 
+      Entry: 13
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 7
+      Data: 
+    - Name: $k
+      Entry: 1
+      Data: eraseExemptCount
+    - Name: $v
+      Entry: 7
+      Data: 482|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
+    - Name: <Name>k__BackingField
+      Entry: 1
+      Data: eraseExemptCount
+    - Name: <UserType>k__BackingField
+      Entry: 9
+      Data: 131
+    - Name: <SystemType>k__BackingField
+      Entry: 9
+      Data: 131
+    - Name: <SyncMode>k__BackingField
+      Entry: 7
+      Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
+    - Name: 
+      Entry: 6
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: <IsSerialized>k__BackingField
+      Entry: 5
+      Data: false
+    - Name: _fieldAttributes
+      Entry: 7
+      Data: 483|System.Collections.Generic.List`1[[System.Attribute, mscorlib]],
+        mscorlib
+    - Name: 
+      Entry: 12
+      Data: 0
+    - Name: 
+      Entry: 13
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 7
+      Data: 
+    - Name: $k
+      Entry: 1
+      Data: lastHiddenReason
+    - Name: $v
+      Entry: 7
+      Data: 484|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
+    - Name: <Name>k__BackingField
+      Entry: 1
+      Data: lastHiddenReason
+    - Name: <UserType>k__BackingField
+      Entry: 9
+      Data: 131
+    - Name: <SystemType>k__BackingField
+      Entry: 9
+      Data: 131
+    - Name: <SyncMode>k__BackingField
+      Entry: 7
+      Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
+    - Name: 
+      Entry: 6
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: <IsSerialized>k__BackingField
+      Entry: 5
+      Data: false
+    - Name: _fieldAttributes
+      Entry: 7
+      Data: 485|System.Collections.Generic.List`1[[System.Attribute, mscorlib]],
+        mscorlib
+    - Name: 
+      Entry: 12
+      Data: 0
+    - Name: 
+      Entry: 13
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 7
+      Data: 
+    - Name: $k
+      Entry: 1
+      Data: lastHiddenItemId
+    - Name: $v
+      Entry: 7
+      Data: 486|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
+    - Name: <Name>k__BackingField
+      Entry: 1
       Data: lastHiddenItemId
     - Name: <UserType>k__BackingField
       Entry: 7
-      Data: 477|System.RuntimeType, mscorlib
+      Data: 487|System.RuntimeType, mscorlib
     - Name: 
       Entry: 1
       Data: System.String, mscorlib
@@ -10248,252 +10464,7 @@ MonoBehaviour:
       Data: 
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 477
-    - Name: <SyncMode>k__BackingField
-      Entry: 7
-      Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
-    - Name: 
-      Entry: 6
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: <IsSerialized>k__BackingField
-      Entry: 5
-      Data: false
-    - Name: _fieldAttributes
-      Entry: 7
-      Data: 478|System.Collections.Generic.List`1[[System.Attribute, mscorlib]],
-        mscorlib
-    - Name: 
-      Entry: 12
-      Data: 0
-    - Name: 
-      Entry: 13
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: 
-      Entry: 7
-      Data: 
-    - Name: $k
-      Entry: 1
-      Data: hiddenLogCount
-    - Name: $v
-      Entry: 7
-      Data: 479|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
-    - Name: <Name>k__BackingField
-      Entry: 1
-      Data: hiddenLogCount
-    - Name: <UserType>k__BackingField
-      Entry: 9
-      Data: 131
-    - Name: <SystemType>k__BackingField
-      Entry: 9
-      Data: 131
-    - Name: <SyncMode>k__BackingField
-      Entry: 7
-      Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
-    - Name: 
-      Entry: 6
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: <IsSerialized>k__BackingField
-      Entry: 5
-      Data: false
-    - Name: _fieldAttributes
-      Entry: 7
-      Data: 480|System.Collections.Generic.List`1[[System.Attribute, mscorlib]],
-        mscorlib
-    - Name: 
-      Entry: 12
-      Data: 0
-    - Name: 
-      Entry: 13
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: 
-      Entry: 7
-      Data: 
-    - Name: $k
-      Entry: 1
-      Data: seenEvents
-    - Name: $v
-      Entry: 7
-      Data: 481|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
-    - Name: <Name>k__BackingField
-      Entry: 1
-      Data: seenEvents
-    - Name: <UserType>k__BackingField
-      Entry: 9
-      Data: 131
-    - Name: <SystemType>k__BackingField
-      Entry: 9
-      Data: 131
-    - Name: <SyncMode>k__BackingField
-      Entry: 7
-      Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
-    - Name: 
-      Entry: 6
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: <IsSerialized>k__BackingField
-      Entry: 5
-      Data: false
-    - Name: _fieldAttributes
-      Entry: 7
-      Data: 482|System.Collections.Generic.List`1[[System.Attribute, mscorlib]],
-        mscorlib
-    - Name: 
-      Entry: 12
-      Data: 0
-    - Name: 
-      Entry: 13
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: 
-      Entry: 7
-      Data: 
-    - Name: $k
-      Entry: 1
-      Data: collectingEnabled
-    - Name: $v
-      Entry: 7
-      Data: 483|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
-    - Name: <Name>k__BackingField
-      Entry: 1
-      Data: collectingEnabled
-    - Name: <UserType>k__BackingField
-      Entry: 9
-      Data: 21
-    - Name: <SystemType>k__BackingField
-      Entry: 9
-      Data: 21
-    - Name: <SyncMode>k__BackingField
-      Entry: 7
-      Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
-    - Name: 
-      Entry: 6
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: <IsSerialized>k__BackingField
-      Entry: 5
-      Data: false
-    - Name: _fieldAttributes
-      Entry: 7
-      Data: 484|System.Collections.Generic.List`1[[System.Attribute, mscorlib]],
-        mscorlib
-    - Name: 
-      Entry: 12
-      Data: 0
-    - Name: 
-      Entry: 13
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: 
-      Entry: 7
-      Data: 
-    - Name: $k
-      Entry: 1
-      Data: collectingInitialised
-    - Name: $v
-      Entry: 7
-      Data: 485|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
-    - Name: <Name>k__BackingField
-      Entry: 1
-      Data: collectingInitialised
-    - Name: <UserType>k__BackingField
-      Entry: 9
-      Data: 21
-    - Name: <SystemType>k__BackingField
-      Entry: 9
-      Data: 21
-    - Name: <SyncMode>k__BackingField
-      Entry: 7
-      Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
-    - Name: 
-      Entry: 6
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: <IsSerialized>k__BackingField
-      Entry: 5
-      Data: false
-    - Name: _fieldAttributes
-      Entry: 7
-      Data: 486|System.Collections.Generic.List`1[[System.Attribute, mscorlib]],
-        mscorlib
-    - Name: 
-      Entry: 12
-      Data: 0
-    - Name: 
-      Entry: 13
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: 
-      Entry: 8
-      Data: 
-    - Name: 
-      Entry: 7
-      Data: 
-    - Name: $k
-      Entry: 1
-      Data: nextScanTime
-    - Name: $v
-      Entry: 7
-      Data: 487|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
-    - Name: <Name>k__BackingField
-      Entry: 1
-      Data: nextScanTime
-    - Name: <UserType>k__BackingField
-      Entry: 9
-      Data: 139
-    - Name: <SystemType>k__BackingField
-      Entry: 9
-      Data: 139
+      Data: 487
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -10530,19 +10501,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: loggedLostEvents
+      Data: hiddenLogCount
     - Name: $v
       Entry: 7
       Data: 489|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: loggedLostEvents
+      Data: hiddenLogCount
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 21
+      Data: 131
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 21
+      Data: 131
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -10579,19 +10550,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: loggedMotorMissing
+      Data: seenEvents
     - Name: $v
       Entry: 7
       Data: 491|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: loggedMotorMissing
+      Data: seenEvents
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 21
+      Data: 131
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 21
+      Data: 131
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -10628,13 +10599,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: loggedRootMissing
+      Data: collectingEnabled
     - Name: $v
       Entry: 7
       Data: 493|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: loggedRootMissing
+      Data: collectingEnabled
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 21
@@ -10677,13 +10648,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: loggedRootMismatch
+      Data: collectingInitialised
     - Name: $v
       Entry: 7
       Data: 495|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: loggedRootMismatch
+      Data: collectingInitialised
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 21
@@ -10726,19 +10697,19 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: loggedSelectionCapacity
+      Data: nextScanTime
     - Name: $v
       Entry: 7
       Data: 497|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: loggedSelectionCapacity
+      Data: nextScanTime
     - Name: <UserType>k__BackingField
       Entry: 9
-      Data: 21
+      Data: 139
     - Name: <SystemType>k__BackingField
       Entry: 9
-      Data: 21
+      Data: 139
     - Name: <SyncMode>k__BackingField
       Entry: 7
       Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
@@ -10775,13 +10746,13 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: loggedNoColliders
+      Data: loggedLostEvents
     - Name: $v
       Entry: 7
       Data: 499|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
-      Data: loggedNoColliders
+      Data: loggedLostEvents
     - Name: <UserType>k__BackingField
       Entry: 9
       Data: 21
@@ -10824,10 +10795,255 @@ MonoBehaviour:
       Data: 
     - Name: $k
       Entry: 1
-      Data: ownSizeFallbackRows
+      Data: loggedMotorMissing
     - Name: $v
       Entry: 7
       Data: 501|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
+    - Name: <Name>k__BackingField
+      Entry: 1
+      Data: loggedMotorMissing
+    - Name: <UserType>k__BackingField
+      Entry: 9
+      Data: 21
+    - Name: <SystemType>k__BackingField
+      Entry: 9
+      Data: 21
+    - Name: <SyncMode>k__BackingField
+      Entry: 7
+      Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
+    - Name: 
+      Entry: 6
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: <IsSerialized>k__BackingField
+      Entry: 5
+      Data: false
+    - Name: _fieldAttributes
+      Entry: 7
+      Data: 502|System.Collections.Generic.List`1[[System.Attribute, mscorlib]],
+        mscorlib
+    - Name: 
+      Entry: 12
+      Data: 0
+    - Name: 
+      Entry: 13
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 7
+      Data: 
+    - Name: $k
+      Entry: 1
+      Data: loggedRootMissing
+    - Name: $v
+      Entry: 7
+      Data: 503|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
+    - Name: <Name>k__BackingField
+      Entry: 1
+      Data: loggedRootMissing
+    - Name: <UserType>k__BackingField
+      Entry: 9
+      Data: 21
+    - Name: <SystemType>k__BackingField
+      Entry: 9
+      Data: 21
+    - Name: <SyncMode>k__BackingField
+      Entry: 7
+      Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
+    - Name: 
+      Entry: 6
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: <IsSerialized>k__BackingField
+      Entry: 5
+      Data: false
+    - Name: _fieldAttributes
+      Entry: 7
+      Data: 504|System.Collections.Generic.List`1[[System.Attribute, mscorlib]],
+        mscorlib
+    - Name: 
+      Entry: 12
+      Data: 0
+    - Name: 
+      Entry: 13
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 7
+      Data: 
+    - Name: $k
+      Entry: 1
+      Data: loggedRootMismatch
+    - Name: $v
+      Entry: 7
+      Data: 505|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
+    - Name: <Name>k__BackingField
+      Entry: 1
+      Data: loggedRootMismatch
+    - Name: <UserType>k__BackingField
+      Entry: 9
+      Data: 21
+    - Name: <SystemType>k__BackingField
+      Entry: 9
+      Data: 21
+    - Name: <SyncMode>k__BackingField
+      Entry: 7
+      Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
+    - Name: 
+      Entry: 6
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: <IsSerialized>k__BackingField
+      Entry: 5
+      Data: false
+    - Name: _fieldAttributes
+      Entry: 7
+      Data: 506|System.Collections.Generic.List`1[[System.Attribute, mscorlib]],
+        mscorlib
+    - Name: 
+      Entry: 12
+      Data: 0
+    - Name: 
+      Entry: 13
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 7
+      Data: 
+    - Name: $k
+      Entry: 1
+      Data: loggedSelectionCapacity
+    - Name: $v
+      Entry: 7
+      Data: 507|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
+    - Name: <Name>k__BackingField
+      Entry: 1
+      Data: loggedSelectionCapacity
+    - Name: <UserType>k__BackingField
+      Entry: 9
+      Data: 21
+    - Name: <SystemType>k__BackingField
+      Entry: 9
+      Data: 21
+    - Name: <SyncMode>k__BackingField
+      Entry: 7
+      Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
+    - Name: 
+      Entry: 6
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: <IsSerialized>k__BackingField
+      Entry: 5
+      Data: false
+    - Name: _fieldAttributes
+      Entry: 7
+      Data: 508|System.Collections.Generic.List`1[[System.Attribute, mscorlib]],
+        mscorlib
+    - Name: 
+      Entry: 12
+      Data: 0
+    - Name: 
+      Entry: 13
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 7
+      Data: 
+    - Name: $k
+      Entry: 1
+      Data: loggedNoColliders
+    - Name: $v
+      Entry: 7
+      Data: 509|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
+    - Name: <Name>k__BackingField
+      Entry: 1
+      Data: loggedNoColliders
+    - Name: <UserType>k__BackingField
+      Entry: 9
+      Data: 21
+    - Name: <SystemType>k__BackingField
+      Entry: 9
+      Data: 21
+    - Name: <SyncMode>k__BackingField
+      Entry: 7
+      Data: System.Nullable`1[[UdonSharp.UdonSyncMode, UdonSharp.Runtime]], mscorlib
+    - Name: 
+      Entry: 6
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: <IsSerialized>k__BackingField
+      Entry: 5
+      Data: false
+    - Name: _fieldAttributes
+      Entry: 7
+      Data: 510|System.Collections.Generic.List`1[[System.Attribute, mscorlib]],
+        mscorlib
+    - Name: 
+      Entry: 12
+      Data: 0
+    - Name: 
+      Entry: 13
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 8
+      Data: 
+    - Name: 
+      Entry: 7
+      Data: 
+    - Name: $k
+      Entry: 1
+      Data: ownSizeFallbackRows
+    - Name: $v
+      Entry: 7
+      Data: 511|UdonSharp.Compiler.FieldDefinition, UdonSharp.Editor
     - Name: <Name>k__BackingField
       Entry: 1
       Data: ownSizeFallbackRows
@@ -10851,7 +11067,7 @@ MonoBehaviour:
       Data: false
     - Name: _fieldAttributes
       Entry: 7
-      Data: 502|System.Collections.Generic.List`1[[System.Attribute, mscorlib]],
+      Data: 512|System.Collections.Generic.List`1[[System.Attribute, mscorlib]],
         mscorlib
     - Name: 
       Entry: 12

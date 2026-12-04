@@ -295,6 +295,8 @@ namespace VRCKatamari.Pickup
         [SerializeField] private int eraseDiameterPer10000 = ScaleEraseMath.DefaultParam;
         [Tooltip("Half-angle of the cone counted as 'might be on screen' around the player's head. Wider than any real field of view on purpose.")]
         [SerializeField] private float eraseViewHalfAngleDeg = ScaleEraseMath.DefaultViewHalfAngleDeg;
+        [Tooltip("DEBUG ONLY, leave 0. When above 0 the erase rule reads this as the ball diameter (metres) instead of the real one, so the rule can be tested at a size the ball has not reached. It changes nothing else: the ball, its ledger, scores and the absorb gate never read it. Set it from a Play-mode session (SetProgramVariable); a scene saved with a value does erase at that size, so it must be 0 in every shipped scene (the ready line prints debugEraseBall=).")]
+        [SerializeField] private float debugEraseBallDiameterM = 0f;
 
         [Header("Prop obstacles (absorb-proof props block or support the ball)")]
         // Named as the DISABLED flag on purpose: a field that is absent from an already
@@ -367,6 +369,7 @@ namespace VRCKatamari.Pickup
         private int loggedScanInRange;
         private int loggedScanWithinLimit;
         private int loggedScanQueued;
+        private int loggedScanErased;
         private float nextScanLogTime;
 
         // ---- Prop-obstacle store (allocated in Start, never serialized) ----
@@ -523,6 +526,9 @@ namespace VRCKatamari.Pickup
         private int[] displayRendererStart;
         private int[] displayRendererLength;
         private int displayShownCount;
+        // Scratch of CopyDisplayRows, allocated on its first call.
+        private int[] shareBig;
+        private int[] shareRecent;
         private int buriedCount;
         private int displayCheckedRadiusMm;
         private int displayCheckedAttached;
@@ -593,7 +599,8 @@ namespace VRCKatamari.Pickup
                 + " ownSize=" + (ownSizeFallbackRows > 0 ? "fallback" : "local")
                 + " activationR=" + activationRadiusM
                 + " scanInterval=" + scanIntervalSeconds
-                + " erase=" + eraseDiameterPer10000 + "/10000 exempt=" + eraseExemptCount);
+                + " erase=" + eraseDiameterPer10000 + "/10000 exempt=" + eraseExemptCount
+                + " debugEraseBall=" + debugEraseBallDiameterM);
         }
 
         /// <summary>
@@ -858,6 +865,41 @@ namespace VRCKatamari.Pickup
         public int GetDisplayedCount()
         {
             return displayShownCount;
+        }
+
+        /// <summary>
+        /// The rows a smaller display cap would draw, for a copy of this ball somewhere else (the
+        /// versus remote ball shows 5 + 5 of the same attach history): the <paramref name="bigCap"/>
+        /// biggest live props first, then the <paramref name="recentCap"/> most recent ones that are
+        /// not among them (<see cref="AttachedDisplayMath.TryRebuild"/>, the same rule as the cap of
+        /// this host). Read-only: no renderer and no group of this host changes. Returns how many
+        /// rows were written to <paramref name="rowsOut"/> (at most its length); 0 when nothing is
+        /// attached, a cap is not positive, or the display store is not ready.
+        /// </summary>
+        public int CopyDisplayRows(int bigCap, int recentCap, int[] rowsOut)
+        {
+            if (rowsOut == null || !DisplayStoreReady()) return 0;
+            if (bigCap < 0 || recentCap < 0 || bigCap + recentCap <= 0) return 0;
+            if (shareBig == null || shareBig.Length < bigCap) shareBig = new int[bigCap > 0 ? bigCap : 1];
+            if (shareRecent == null || shareRecent.Length < recentCap)
+                shareRecent = new int[recentCap > 0 ? recentCap : 1];
+            int bigCount = 0;
+            int recentCount = 0;
+            if (!AttachedDisplayMath.TryRebuild(displayKey, displaySeq, displayBuried, displayHist,
+                displayHistCount, shareBig, ref bigCount, bigCap, shareRecent, ref recentCount,
+                recentCap)) return 0;
+            int written = 0;
+            for (int i = 0; i < bigCount && written < rowsOut.Length; i++)
+            {
+                rowsOut[written] = shareBig[i];
+                written = written + 1;
+            }
+            for (int i = 0; i < recentCount && written < rowsOut.Length; i++)
+            {
+                rowsOut[written] = shareRecent[i];
+                written = written + 1;
+            }
+            return written;
         }
 
         /// <summary>Attached props buried inside the ball: never drawn again this round.</summary>
@@ -2245,7 +2287,9 @@ namespace VRCKatamari.Pickup
         {
             if (eraseDiameterPer10000 <= 0 || decorativeOnly || rowEraseExempt == null) return;
             float ballMm;
-            if (!PickupAbsorbMath.TryFloorMillimetres(motor.GetSemanticDiameterWorldM(), out ballMm)) return;
+            float ballM = ScaleEraseMath.ResolveBallDiameterM(motor.GetSemanticDiameterWorldM(),
+                debugEraseBallDiameterM);
+            if (!PickupAbsorbMath.TryFloorMillimetres(ballM, out ballMm)) return;
             int eraseMm = ScaleEraseMath.EraseDiameterMm((int)ballMm, eraseDiameterPer10000);
             if (eraseMm <= 0) return;
 
@@ -2313,6 +2357,7 @@ namespace VRCKatamari.Pickup
                 eraseLogCount = eraseLogCount + 1;
                 Debug.Log("[PickupFieldHost] erased id=" + itemIds[index] + " reqMm=" + propReqMm[index]
                     + " eraseMm=" + eraseMm + " erased=" + erasedCount
+                    + (debugEraseBallDiameterM > 0f ? " (debug ball " + debugEraseBallDiameterM + " m)" : "")
                     + (eraseLogCount == EraseLogLimit ? " (further erases are silent)" : ""));
             }
         }
@@ -2592,11 +2637,13 @@ namespace VRCKatamari.Pickup
             if (now < nextScanLogTime) return;
             if (lastScanInRange == loggedScanInRange
                 && lastScanWithinLimit == loggedScanWithinLimit
-                && lastScanQueued == loggedScanQueued) return;
+                && lastScanQueued == loggedScanQueued
+                && erasedCount == loggedScanErased) return;
             nextScanLogTime = now + ScanLogIntervalSeconds;
             loggedScanInRange = lastScanInRange;
             loggedScanWithinLimit = lastScanWithinLimit;
             loggedScanQueued = lastScanQueued;
+            loggedScanErased = erasedCount;
             Debug.Log("[PickupFieldHost] scan inRange=" + lastScanInRange
                 + " withinLimit=" + lastScanWithinLimit
                 + " selected=" + lastScanSelected

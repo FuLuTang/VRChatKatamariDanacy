@@ -89,10 +89,12 @@ namespace VRCKatamari.Versus
             // Inside a round: go home when it is over.
             if (enteredStart >= 0.0 && returnedStart != enteredStart)
             {
-                if (VersusMatchMath.ShouldReturn(phase, now, enteredStart, start))
+                // A forfeit (the in-field button) flags this client's cell; the round goes on for the others.
+                bool forfeited = VersusMatchMath.HasForfeited(match.GetRosterId(enteredCell), me.playerId);
+                if (forfeited || VersusMatchMath.ShouldReturn(phase, now, enteredStart, start))
                 {
                     returnCause = "phase=" + phase + " clockEnd=" + (now >= VersusMatchMath.PlayEnd(enteredStart))
-                        + " newRound=" + (start != enteredStart);
+                        + " newRound=" + (start != enteredStart) + " forfeit=" + forfeited;
                     TryReturn();
                 }
                 return;

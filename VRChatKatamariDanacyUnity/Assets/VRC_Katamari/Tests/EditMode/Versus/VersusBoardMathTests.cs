@@ -291,13 +291,25 @@ namespace VRCKatamari.Tests.EditMode.Versus
         [Test]
         public void TheBlackboardShowsTheHintTheLastRoundOrTheRunningMatch()
         {
-            Assert.That(VersusBoardMath.NorthMode(Lobby, false), Is.EqualTo(VersusBoardMath.NorthIdle));
-            Assert.That(VersusBoardMath.NorthMode(Lobby, true), Is.EqualTo(VersusBoardMath.NorthLast));
-            Assert.That(VersusBoardMath.NorthMode(Ready, true), Is.EqualTo(VersusBoardMath.NorthLast));
-            Assert.That(VersusBoardMath.NorthMode(Locked, false), Is.EqualTo(VersusBoardMath.NorthIdle));
-            Assert.That(VersusBoardMath.NorthMode(Results, true), Is.EqualTo(VersusBoardMath.NorthLast));
-            Assert.That(VersusBoardMath.NorthMode(Playing, false), Is.EqualTo(VersusBoardMath.NorthPlay));
-            Assert.That(VersusBoardMath.NorthMode(Playing, true), Is.EqualTo(VersusBoardMath.NorthPlay));
+            Assert.That(VersusBoardMath.NorthMode(Lobby, false, -1.0), Is.EqualTo(VersusBoardMath.NorthIdle));
+            Assert.That(VersusBoardMath.NorthMode(Lobby, true, 600.0), Is.EqualTo(VersusBoardMath.NorthLast));
+            Assert.That(VersusBoardMath.NorthMode(Ready, true, 600.0), Is.EqualTo(VersusBoardMath.NorthLast));
+            Assert.That(VersusBoardMath.NorthMode(Locked, false, -1.0), Is.EqualTo(VersusBoardMath.NorthIdle));
+            Assert.That(VersusBoardMath.NorthMode(Playing, false, -1.0), Is.EqualTo(VersusBoardMath.NorthPlay));
+            Assert.That(VersusBoardMath.NorthMode(Playing, true, 600.0), Is.EqualTo(VersusBoardMath.NorthPlay));
+        }
+
+        [Test]
+        public void TheBlackboardPlaysTheShowForEighteenSecondsThenShowsTheLastRound()
+        {
+            Assert.That(VersusBoardMath.NorthMode(Results, true, 0.0), Is.EqualTo(VersusBoardMath.NorthShow));
+            Assert.That(VersusBoardMath.NorthMode(Results, true, 17.9), Is.EqualTo(VersusBoardMath.NorthShow));
+            // The lobby a moment early (owner clock) still finishes the show; from 18 s it is the last round.
+            Assert.That(VersusBoardMath.NorthMode(Lobby, true, 17.95), Is.EqualTo(VersusBoardMath.NorthShow));
+            Assert.That(VersusBoardMath.NorthMode(Lobby, true, 18.0), Is.EqualTo(VersusBoardMath.NorthLast));
+            Assert.That(VersusBoardMath.NorthMode(Results, true, 18.2), Is.EqualTo(VersusBoardMath.NorthLast));
+            // A clock slightly behind the end stamp keeps the show (its opening), so the new ranking is not given away.
+            Assert.That(VersusBoardMath.NorthMode(Results, true, -0.2), Is.EqualTo(VersusBoardMath.NorthShow));
         }
 
         [TestCase(Playing, 61f, false)]

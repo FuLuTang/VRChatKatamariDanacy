@@ -249,6 +249,58 @@ namespace VRCKatamari.Tests.EditMode.Versus
             Assert.That(string.Join(" | ", errors.ToArray()), Does.Contain(word));
         }
 
+        [Test]
+        public void TheCommittedShowBlockPutsEightPillarsInFrontOfTheBlackboard()
+        {
+            object layout = ParseOk(text);
+            object show = layoutType.GetField("Show").GetValue(layout);
+            object centre = Field(show, "RowCentre");
+            Assert.AreEqual(-5.6f, (float)Field(centre, "x"), 1e-4f, "centred on the blackboard (x -5.6)");
+            Assert.AreEqual(2.9f, (float)Field(centre, "z"), 1e-4f, "the row at z 2.9 (1204-5)");
+            Assert.AreEqual(0.5f, (float)Field(show, "PitchManyM"), 1e-6f);
+            Assert.AreEqual(0.9f, (float)Field(show, "PitchFewM"), 1e-6f);
+            Assert.AreEqual(4, (int)Field(show, "FewMax"));
+            Assert.AreEqual(VersusShowMath.DefaultOpeningHeightM, (float)Field(show, "OpeningHeightM"), 1e-6f);
+            Assert.AreEqual(VersusShowMath.DefaultMaxHeightM, (float)Field(show, "MaxHeightM"), 1e-6f);
+            Assert.AreEqual(VersusShowMath.DefaultWinnerBumpM, (float)Field(show, "WinnerBumpM"), 1e-6f);
+            Assert.AreEqual(VersusShowMath.DefaultBallDiameterM, (float)Field(show, "BallDiameterM"), 1e-6f);
+            // The committed numbers are the defaults, and they keep the tallest thing out of the blackboard's sight lines.
+            Assert.AreEqual(VersusShowMath.DefaultMaxHeightM, (float)Field(show, "MaxHeightM"), 1e-6f);
+            Assert.AreEqual(VersusShowMath.DefaultFinalSpanM, (float)Field(show, "FinalSpanM"), 1e-6f);
+            // Eight pillars are narrower than the 4 m board, and the row stands in front of it.
+            float width = 7 * (float)Field(show, "PitchManyM") + (float)Field(show, "PillarWidthM");
+            Assert.LessOrEqual(width, 4.0f);
+            object north = Field(Field(Field(layout, "North"), "Board"), "Center");
+            Assert.Less((float)Field(centre, "z"), (float)Field(north, "z"));
+        }
+
+        [Test]
+        public void ALayoutWithoutTheShowBlockKeepsTheDesignNumbers()
+        {
+            Assert.GreaterOrEqual(text.IndexOf("\"show\"", StringComparison.Ordinal), 0, "the committed layout has the block");
+            object layout = ParseOk(text.Replace("\"show\"", "\"showX\""));
+            object show = layoutType.GetField("Show").GetValue(layout);
+            Assert.AreEqual(VersusShowMath.DefaultPitchManyM, (float)Field(show, "PitchManyM"), 1e-6f);
+            Assert.AreEqual(VersusShowMath.DefaultFinalSpanM, (float)Field(show, "FinalSpanM"), 1e-6f);
+        }
+
+        [TestCase("\"pitchManyM\": 0.5", "\"pitchManyM\": 0.3", "pitchManyM")]
+        [TestCase("\"pitchFewM\": 0.9", "\"pitchFewM\": 0.4", "pitchFewM")]
+        [TestCase("\"fewMax\": 4", "\"fewMax\": 9", "fewMax")]
+        [TestCase("\"maxHeightM\": 0.98", "\"maxHeightM\": 3.0", "maxHeightM")]
+        [TestCase("\"maxHeightM\": 0.98", "\"maxHeightM\": 1.3", "bonus rows")]
+        [TestCase("\"heightM\": 1.8", "\"heightM\": 2.4", "show's text")]
+        [TestCase("\"openingHeightM\": 0.4", "\"openingHeightM\": 1.5", "openingHeightM")]
+        [TestCase("\"rowCentre\": [-5.6, 0.0, 2.9]", "\"rowCentre\": [-5.6, 2.9]", "rowCentre")]
+        [TestCase("\"plate\": [0.6, 0.26]", "\"plate\": [0.6, 0.5]", "plate")]
+        [TestCase("\"alpha\": 0.35", "\"alpha\": 0.0", "beam.alpha")]
+        public void AShowNumberThatContradictsTheOthersIsRefused(string from, string to, string word)
+        {
+            Assert.That(text, Does.Contain(from));
+            List<string> errors = ParseFail(text.Replace(from, to));
+            Assert.That(string.Join(" | ", errors.ToArray()), Does.Contain(word));
+        }
+
         // ------------------------------------------------------------------ helpers
 
         private object ParseOk(string json)

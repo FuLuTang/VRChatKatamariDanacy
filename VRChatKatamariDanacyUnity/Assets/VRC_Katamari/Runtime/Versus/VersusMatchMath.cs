@@ -222,6 +222,15 @@ namespace VRCKatamari.Versus
             return now >= PlayEnd(start);
         }
 
+        /// <summary>
+        /// True when the roster cell a client entered with holds its own id flagged as gone (<see cref="MarkLeft"/>): the
+        /// player forfeited a locked round and goes home while the others play on.
+        /// </summary>
+        public static bool HasForfeited(int cellId, int playerId)
+        {
+            return playerId > 0 && cellId == -playerId;
+        }
+
         // ------------------------------------------------------------------ roster
 
         /// <summary>Cells in use (non-zero), positive or negative.</summary>

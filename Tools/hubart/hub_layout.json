@@ -873,6 +873,28 @@
     "alpha": 0.28,
     "ringWidthM": 0.5
    }
+  },
+  "show": {
+   "notes": "The result show in front of the north-wall blackboard (VERSUS_MODE 2.5, panel-design 1204-5, direction A: one slot-coloured pillar per player with a stand-in ball on top). Built by Editor/Hub/VersusAssembler.Show.cs; the timeline (when each beat happens) is VersusShowMath's, not tuning. rowCentre = the middle of the pillar row on the floor [x, y, z] (y = the hub floor); pillars stand left to right in roster order, pitchManyM apart, pitchFewM apart for fewMax players or fewer, each pillarWidthM square; openingHeightM = the height they rise to first, finalSpanM = what the best total adds (a pillar's final height is openingHeightM + finalSpanM x total / best total), maxHeightM caps it, winnerBumpM = the first place's extra; ballDiameterM = the stand-in ball on top (our own ball skins, the same as the remote balls'); plate = the name plate at the pillar's foot [width, height] in metres (narrowed to the pitch less 4 cm when pillars stand closer); bubble = the value bubble over the ball [width, height]; beam = the light beam over a winner, a cone standing on the floor: heightM tall (its top, not its length above the pillar), topRadiusM / bottomRadiusM, color / alpha translucent. Heights are bounded by the viewers' sight lines to the blackboard (VersusShowMath.ClearTopM, eye 1.6 m, 3.5-4.5 m from the row, board 0.92 m behind it): maxHeightM + winnerBumpM + ballDiameterM must stay below the last-round board's bonus rows (1.49 m; 0.98 + 0.15 + 0.32 = 1.45), the beam below the show's lowest text (1.86 m); VersusLayout checks both.",
+   "rowCentre": [-5.6, 0.0, 2.9],
+   "pillarWidthM": 0.4,
+   "pitchManyM": 0.5,
+   "pitchFewM": 0.9,
+   "fewMax": 4,
+   "openingHeightM": 0.4,
+   "finalSpanM": 0.58,
+   "maxHeightM": 0.98,
+   "winnerBumpM": 0.15,
+   "ballDiameterM": 0.32,
+   "plate": [0.6, 0.26],
+   "bubble": [0.44, 0.16],
+   "beam": {
+    "heightM": 1.8,
+    "topRadiusM": 0.1,
+    "bottomRadiusM": 0.26,
+    "color": "#FFE08A",
+    "alpha": 0.35
+   }
   }
  },
  "hall": {

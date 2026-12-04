@@ -100,7 +100,7 @@ namespace VRCKatamari.Versus
         [UdonSynced] private int lastMapIndex;
         [UdonSynced] private double lastEndTime;
         // The three judged items of the last round, in tier order (VersusAwardMath.Item*), and each player's
-        // value per tier (tier * 8 + roster cell). The values are written by the scoring (B5); zeros until then.
+        // value per tier (tier * 8 + roster cell), from the ledger when the round ends.
         [UdonSynced] private byte[] awardMetric = new byte[3];
         [UdonSynced] private int[] awardValue = new int[24];
 
@@ -248,16 +248,17 @@ namespace VRCKatamari.Versus
             int[] objects = new int[8];
             int[] diameters = new int[8];
             int[] dashes = new int[8];
+            int[] clumps = new int[8];
             if (ledger != null && ledger.IsCurrent())
             {
                 ledger.CopyScores(ledgerScores);
                 ledger.CopyObjectCounts(objects);
                 ledger.CopyMaxDiameters(diameters);
                 ledger.CopyDashCounts(dashes);
+                ledger.CopyClumpCounts(clumps);
             }
-            // Opponents rolled up arrive with the swallow rule (B5): zero until then.
             int[] values = new int[awardValue.Length];
-            VersusLedgerMath.BuildAwardValues(items, objects, diameters, dashes, null, 8, values);
+            VersusLedgerMath.BuildAwardValues(items, objects, diameters, dashes, clumps, 8, values);
             bool[] judged = new bool[8];
             for (int i = 0; i < 8; i++) judged[i] = rosterIds[i] > 0;
             int[] finalScores = new int[8];
@@ -688,6 +689,15 @@ namespace VRCKatamari.Versus
         {
             if (returnPoints == null || cell < 0 || cell >= returnPoints.Length) return null;
             return returnPoints[cell];
+        }
+
+        /// <summary>Spawn marker <paramref name="slot"/> (0..7) of the decided map, or null: the respawn candidates.</summary>
+        public Transform GetSpawnMarker(int slot)
+        {
+            if (spawnMarkers == null || slot < 0 || slot >= VersusSpawnMath.SlotCount) return null;
+            int at = mapIndex * VersusSpawnMath.SlotCount + slot;
+            if (mapIndex < 0 || at >= spawnMarkers.Length) return null;
+            return spawnMarkers[at];
         }
 
         /// <summary>The spawn marker of a player's slot on the decided map, or null.</summary>

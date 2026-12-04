@@ -72,6 +72,32 @@ namespace VRCKatamari.Editor.Hub
             public float RingWidthM = 0.5f;
         }
 
+        /// <summary>
+        /// The result show of <c>versus.show</c> (VERSUS_MODE 2.5, panel-design 1204-5): where the pillar row stands and how
+        /// large things are. The block is optional; the defaults are the design's numbers
+        /// (<see cref="VRCKatamari.Versus.VersusShowMath"/>). The timeline is not here: it is VersusShowMath's.
+        /// </summary>
+        public sealed class ShowSpec
+        {
+            public Vector3 RowCentre = new Vector3(-5.6f, 0f, 2.9f);
+            public float PillarWidthM = 0.4f;
+            public float PitchManyM = VRCKatamari.Versus.VersusShowMath.DefaultPitchManyM;
+            public float PitchFewM = VRCKatamari.Versus.VersusShowMath.DefaultPitchFewM;
+            public int FewMax = VRCKatamari.Versus.VersusShowMath.DefaultFewMax;
+            public float OpeningHeightM = VRCKatamari.Versus.VersusShowMath.DefaultOpeningHeightM;
+            public float FinalSpanM = VRCKatamari.Versus.VersusShowMath.DefaultFinalSpanM;
+            public float MaxHeightM = VRCKatamari.Versus.VersusShowMath.DefaultMaxHeightM;
+            public float WinnerBumpM = VRCKatamari.Versus.VersusShowMath.DefaultWinnerBumpM;
+            public float BallDiameterM = VRCKatamari.Versus.VersusShowMath.DefaultBallDiameterM;
+            public Vector2 PlateM = new Vector2(0.6f, 0.26f);
+            public Vector2 BubbleM = new Vector2(0.44f, 0.16f);
+            public float BeamHeightM = 1.8f;
+            public float BeamTopRadiusM = 0.1f;
+            public float BeamBottomRadiusM = 0.26f;
+            public Color BeamColor = new Color(1f, 0.878f, 0.541f, 1f);
+            public float BeamAlpha = 0.35f;
+        }
+
         /// <summary>A wall board a display sits on: where its canvas is, how it faces, how large it is in canvas units.</summary>
         public sealed class BoardSpec
         {
@@ -91,6 +117,7 @@ namespace VRCKatamari.Editor.Hub
         public float CanvasMetresPerUnit = 0.001f;
         public BallSyncSpec BallSync = new BallSyncSpec();
         public LedgerSpec Ledger = new LedgerSpec();
+        public ShowSpec Show = new ShowSpec();
 
         /// <summary>The roster slot colours, slot 0-7.</summary>
         public readonly List<Color> SlotColors = new List<Color>();
@@ -208,9 +235,98 @@ namespace VRCKatamari.Editor.Hub
 
             ReadBallSync(versus.Get("ballSync"), l.BallSync, errors);
             ReadLedger(versus.Get("ledger"), l.Ledger, errors);
+            ReadShow(versus.Get("show"), l.Show, errors);
 
             layout = l;
             return errors.Count == before;
+        }
+
+        // Absent block: the defaults. Present: every number must be sound together.
+        private static void ReadShow(LevelJsonNode node, ShowSpec s, List<string> errors)
+        {
+            if (node == null || !node.IsObject) return;
+            const string at = "hub layout versus.show.";
+            float[] centre;
+            LevelJsonNode centreNode = node.Get("rowCentre");
+            if (centreNode != null)
+            {
+                if (!LevelJsonValues.TryNumbersFlat(centreNode, out centre) || centre.Length != 3)
+                    errors.Add(at + "rowCentre must be [x, y, z]");
+                else s.RowCentre = new Vector3(centre[0], centre[1], centre[2]);
+            }
+            s.PillarWidthM = node.GetFloat("pillarWidthM", s.PillarWidthM);
+            s.PitchManyM = node.GetFloat("pitchManyM", s.PitchManyM);
+            s.PitchFewM = node.GetFloat("pitchFewM", s.PitchFewM);
+            s.FewMax = node.GetInt("fewMax", s.FewMax);
+            s.OpeningHeightM = node.GetFloat("openingHeightM", s.OpeningHeightM);
+            s.FinalSpanM = node.GetFloat("finalSpanM", s.FinalSpanM);
+            s.MaxHeightM = node.GetFloat("maxHeightM", s.MaxHeightM);
+            s.WinnerBumpM = node.GetFloat("winnerBumpM", s.WinnerBumpM);
+            s.BallDiameterM = node.GetFloat("ballDiameterM", s.BallDiameterM);
+            s.PlateM = ReadPair(node.Get("plate"), s.PlateM, at + "plate", errors);
+            s.BubbleM = ReadPair(node.Get("bubble"), s.BubbleM, at + "bubble", errors);
+            LevelJsonNode beam = node.Get("beam");
+            if (beam != null && beam.IsObject)
+            {
+                s.BeamHeightM = beam.GetFloat("heightM", s.BeamHeightM);
+                s.BeamTopRadiusM = beam.GetFloat("topRadiusM", s.BeamTopRadiusM);
+                s.BeamBottomRadiusM = beam.GetFloat("bottomRadiusM", s.BeamBottomRadiusM);
+                s.BeamAlpha = beam.GetFloat("alpha", s.BeamAlpha);
+                string color = beam.GetString("color", "");
+                if (color.Length > 0 && !TryParseHex(color, out s.BeamColor))
+                    errors.Add(at + "beam.color '" + color + "' is not a #RRGGBB colour");
+            }
+
+            if (!(s.PillarWidthM >= 0.1f && s.PillarWidthM <= 1f))
+                errors.Add(at + "pillarWidthM " + s.PillarWidthM + " is not in 0.1-1");
+            if (!(s.PitchManyM > s.PillarWidthM))
+                errors.Add(at + "pitchManyM " + s.PitchManyM + " must exceed pillarWidthM (the pillars would touch)");
+            if (!(s.PitchFewM >= s.PitchManyM && s.PitchFewM <= 2f))
+                errors.Add(at + "pitchFewM " + s.PitchFewM + " must be at least pitchManyM (and at most 2)");
+            if (s.FewMax < 1 || s.FewMax > VRCKatamari.Versus.VersusMatchMath.MaxPlayers)
+                errors.Add(at + "fewMax " + s.FewMax + " is not in 1-" + VRCKatamari.Versus.VersusMatchMath.MaxPlayers);
+            // Eight pillars must fit the 4 m blackboard they stand in front of.
+            if (!(s.PitchManyM * (VRCKatamari.Versus.VersusMatchMath.MaxPlayers - 1) + s.PillarWidthM <= 4.5f))
+                errors.Add(at + "pitchManyM " + s.PitchManyM + " makes eight pillars wider than 4.5 m");
+            if (!(s.OpeningHeightM > 0f && s.OpeningHeightM < s.MaxHeightM))
+                errors.Add(at + "openingHeightM " + s.OpeningHeightM + " must be positive and below maxHeightM");
+            if (!(s.FinalSpanM > 0f)) errors.Add(at + "finalSpanM must be positive");
+            if (!(s.MaxHeightM <= 2f)) errors.Add(at + "maxHeightM " + s.MaxHeightM + " is above 2 (it would hide the blackboard)");
+            if (!(s.WinnerBumpM >= 0f && s.WinnerBumpM <= 0.5f))
+                errors.Add(at + "winnerBumpM " + s.WinnerBumpM + " is not in 0-0.5");
+            if (!(s.BallDiameterM > 0f && s.BallDiameterM <= s.PitchManyM))
+                errors.Add(at + "ballDiameterM " + s.BallDiameterM + " must be positive and at most pitchManyM");
+            if (!(s.PlateM.x > 0f && s.PlateM.y > 0f && s.PlateM.y < s.OpeningHeightM))
+                errors.Add(at + "plate must be positive and lower than openingHeightM");
+            if (!(s.BubbleM.x > 0f && s.BubbleM.y > 0f)) errors.Add(at + "bubble must be positive");
+            if (!(s.BeamHeightM >= 0.5f && s.BeamHeightM <= 5f))
+                errors.Add(at + "beam.heightM " + s.BeamHeightM + " is not in 0.5-5");
+            // What stands in front of the board must not cover its writing for anyone on the landing spots
+            // (VersusShowMath.ClearTopM): the tallest pillar with its bump and ball stays below the last-round
+            // board's bonus rows, the beam (it stands on the floor) below the show's lowest line of text.
+            float tallest = VRCKatamari.Versus.VersusShowMath.TallestTopM(s.MaxHeightM, s.WinnerBumpM, s.BallDiameterM);
+            float tallestLimit = VRCKatamari.Versus.VersusShowMath.ClearTopForViewersM(VRCKatamari.Versus.VersusShowMath.AwardRowsLowestM());
+            if (!(tallest <= tallestLimit))
+                errors.Add(at + "maxHeightM + winnerBumpM + ballDiameterM = " + tallest + " m would stand in front of the bonus rows of the last-round board (limit "
+                    + tallestLimit + " m)");
+            float beamLimit = VRCKatamari.Versus.VersusShowMath.ClearTopForViewersM(VRCKatamari.Versus.VersusShowMath.ShowTextLowestM());
+            if (!(s.BeamHeightM <= beamLimit))
+                errors.Add(at + "beam.heightM " + s.BeamHeightM + " would stand in front of the show's text (limit " + beamLimit + " m)");
+            if (!(s.BeamTopRadiusM >= 0f && s.BeamBottomRadiusM > 0f))
+                errors.Add(at + "beam radii must be positive");
+            if (!(s.BeamAlpha > 0f && s.BeamAlpha <= 1f)) errors.Add(at + "beam.alpha " + s.BeamAlpha + " is not in (0, 1]");
+        }
+
+        private static Vector2 ReadPair(LevelJsonNode node, Vector2 fallback, string where, List<string> errors)
+        {
+            if (node == null) return fallback;
+            float[] pair;
+            if (!LevelJsonValues.TryNumbersFlat(node, out pair) || pair.Length != 2)
+            {
+                errors.Add(where + " must be [width, height]");
+                return fallback;
+            }
+            return new Vector2(pair[0], pair[1]);
         }
 
         // Absent block: the defaults. Present: every number must be sound together.

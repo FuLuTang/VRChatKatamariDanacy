@@ -84,6 +84,7 @@ namespace VRCKatamari.Tests.EditMode.Versus
             all.Add(VersusStatusText.AwardLine("x、y"));
             for (int t = 0; t < 3; t++) all.Add(VersusStatusText.TierName(t));
             for (int item = 0; item < VersusAwardMath.PoolSize; item++) all.Add(VersusStatusText.ItemName(item));
+            all.AddRange(ShowStrings());
             all.Add(VersusStatusText.NorthPlayTitle);
             all.Add(VersusStatusText.NorthPlayHint1);
             all.Add(VersusStatusText.NorthPlayHint2);
@@ -109,6 +110,94 @@ namespace VRCKatamari.Tests.EditMode.Versus
             for (int kind = VersusBoardMath.SlotNone; kind <= VersusBoardMath.SlotLockedJoin; kind++)
                 all.Add(VersusBoardMath.SlotLabel(kind, 1, 8));
             return all;
+        }
+
+        // Every string of the result show, for every tier and item ("x" stands for player names: those use the
+        // fallback font).
+        private static List<string> ShowStrings()
+        {
+            var all = new List<string>();
+            all.Add(VersusStatusText.ShowOpening);
+            all.Add(VersusStatusText.ShowOpeningSub("海边小镇", 5));
+            all.Add(VersusStatusText.ShowFinal);
+            all.Add(VersusStatusText.ShowNobody);
+            all.Add(VersusStatusText.ShowBonus);
+            all.Add(VersusStatusText.ShowFirst("x"));
+            all.Add(VersusStatusText.JoinNames(new[] { "x", "y", "z" }, new[] { true, true, true }));
+            all.Add(VersusStatusText.JoinNames(new[] { "x", "y", "z", "w" }, new[] { true, true, true, true }));
+            for (int tier = 0; tier < VersusAwardMath.TierCount; tier++)
+            {
+                all.Add(VersusStatusText.TierLead(tier));
+                for (int item = 0; item < VersusAwardMath.PoolSize; item++)
+                {
+                    all.Add(VersusStatusText.ShowTierLine(tier, item));
+                    all.Add(VersusStatusText.ShowAnnounce(tier, item));
+                }
+            }
+            for (int item = 0; item < VersusAwardMath.PoolSize; item++)
+            {
+                all.Add(VersusStatusText.ItemAsked(item));
+                all.Add(VersusStatusText.RevealHead(item));
+                all.Add(VersusStatusText.ShowReveal(item, "x"));
+                all.Add(VersusStatusText.ShowValue(item, 2580));
+                all.Add(VersusStatusText.ShowValue(item, 583));
+            }
+            return all;
+        }
+
+        [Test]
+        public void EveryShowStringIsNotEmpty()
+        {
+            foreach (string text in ShowStrings()) Assert.That(text, Is.Not.Null.And.Not.Empty);
+        }
+
+        [Test]
+        public void TheShowSpeaksLikeTheKing()
+        {
+            Assert.That(VersusStatusText.ShowAnnounce(0, VersusAwardMath.ItemObjects), Is.EqualTo("第一项扑通扑通奖是……滚进的东西数！"));
+            Assert.That(VersusStatusText.ShowAnnounce(1, VersusAwardMath.ItemDashes), Is.EqualTo("下一项美滋滋奖是……冲刺的次数！"));
+            Assert.That(VersusStatusText.ShowAnnounce(2, VersusAwardMath.ItemDiameter), Is.EqualTo("最后一项捏把汗奖是……球滚得最大的那一刻！"));
+            Assert.That(VersusStatusText.ShowReveal(VersusAwardMath.ItemObjects, "FuLuTang"), Is.EqualTo("滚进东西最多的是……FuLuTang！"));
+            Assert.That(VersusStatusText.ShowReveal(VersusAwardMath.ItemClumps, "A"), Is.EqualTo("吸走对手最多的是……A！"));
+            Assert.That(VersusStatusText.ShowNobody, Is.EqualTo("这一项……谁都没做到！"));
+            Assert.That(VersusStatusText.ShowFirst("FuLuTang"), Is.EqualTo("第一名是……FuLuTang！"));
+            Assert.That(VersusStatusText.ShowTierLine(0, VersusAwardMath.ItemObjects), Is.EqualTo("扑通扑通奖 · 滚进的东西数"));
+            Assert.That(VersusStatusText.ShowOpeningSub("海边小镇", 5), Is.EqualTo("海边小镇 · 5 人"));
+        }
+
+        [Test]
+        public void TiedNamesAreJoinedAndTooManyAreCounted()
+        {
+            string[] names = { "もちもち", "Kaze_07", "FuLu", "Owl", "Bear" };
+            Assert.That(VersusStatusText.JoinNames(names, new[] { false, true, false, false, false }), Is.EqualTo("Kaze_07"));
+            Assert.That(VersusStatusText.JoinNames(names, new[] { true, true, false, false, false }), Is.EqualTo("もちもち 和 Kaze_07"));
+            Assert.That(VersusStatusText.JoinNames(names, new[] { true, false, true, true, false }), Is.EqualTo("もちもち、FuLu 和 Owl"));
+            Assert.That(VersusStatusText.JoinNames(names, new[] { true, true, true, true, false }), Is.EqualTo("もちもち 等 4 人"));
+            Assert.That(VersusStatusText.JoinNames(names, new[] { false, false, false, false, false }), Is.EqualTo(""));
+            string[] longNames = { "AVeryLongDisplayName01", "AnotherLongName02", "ThirdLongName03" };
+            Assert.That(VersusStatusText.JoinNames(longNames, new[] { true, true, true }), Is.EqualTo("AVeryLongDisplayName01 等 3 人"),
+                "three long names do not fit the banner");
+        }
+
+        [TestCase(2580, "2.58 m")]
+        [TestCase(1000, "1.00 m")]
+        [TestCase(1004, "1.00 m")]
+        [TestCase(1995, "2.00 m")]
+        [TestCase(2405, "2.41 m")]
+        [TestCase(583, "58.3 cm")]
+        [TestCase(50, "5.0 cm")]
+        [TestCase(0, "-")]
+        public void TheShowsDiameterTellsCloseValuesApart(int millimetres, string text)
+        {
+            Assert.That(VersusStatusText.ShowDiameter(millimetres), Is.EqualTo(text));
+            Assert.That(VersusStatusText.ShowValue(VersusAwardMath.ItemDiameter, millimetres), Is.EqualTo(text));
+        }
+
+        [Test]
+        public void CountItemsShowTheirNumber()
+        {
+            Assert.That(VersusStatusText.ShowValue(VersusAwardMath.ItemObjects, 359), Is.EqualTo("359"));
+            Assert.That(VersusStatusText.ShowValue(VersusAwardMath.ItemClumps, 0), Is.EqualTo("0"));
         }
 
         [Test]

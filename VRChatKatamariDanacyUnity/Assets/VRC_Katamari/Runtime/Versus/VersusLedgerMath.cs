@@ -239,7 +239,7 @@ namespace VRCKatamari.Versus
 
         /// <summary>
         /// One player's value for a bonus item: objects rolled up, the largest diameter reached (whole
-        /// millimetres), dashes made, other players rolled up (0 until the clump rule exists).
+        /// millimetres), dashes made, other players rolled up (the swallows the owner decided).
         /// </summary>
         public static int MetricValue(int item, int objects, int maxDiameterMm, int dashes, int clumps)
         {

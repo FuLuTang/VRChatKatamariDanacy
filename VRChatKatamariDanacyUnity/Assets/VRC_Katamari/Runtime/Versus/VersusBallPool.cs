@@ -19,7 +19,9 @@ namespace VRCKatamari.Versus
     /// Bounce (B3). While the local ball is in the round, each frame the drawn remote ball nearest in time
     /// is tested against it (<see cref="VersusBounceMath.TryBounce"/>) and the local ball's own velocity gets
     /// the push (<c>KatamariBallMotor.AddPlanarVelocity</c>). Only the local ball is touched; the other
-    /// player's client does the same for theirs. No swallowing, no score (B5).
+    /// player's client does the same for theirs. A ratio large enough to swallow is the ledger's business
+    /// (<see cref="VersusSwallowClient"/> asks it); the bounce stays as it is. A local ball that waits to respawn after
+    /// being swallowed is not pushed.
     /// </para>
     /// <para>
     /// The <c>[versus-sync]</c> line, every <c>logIntervalSeconds</c> while the local player is in the round:
@@ -39,6 +41,8 @@ namespace VRCKatamari.Versus
         [Tooltip("The eight ball objects, by roster cell.")]
         [SerializeField] private VersusBallSync[] balls;
         [SerializeField] private VersusBallProps[] props;
+        [Tooltip("The shared ledger: the local ball is not pushed while it waits to respawn.")]
+        [SerializeField] private VersusLedger ledger;
 
         [Header("Bounce")]
         [SerializeField] private bool bounceEnabled = true;
@@ -66,8 +70,15 @@ namespace VRCKatamari.Versus
             wasInRound = inRound;
             if (!inRound) return;
 
-            if (bounceEnabled && motor != null) Bounce(me);
+            if (bounceEnabled && motor != null && !OwnBallWaits(me)) Bounce(me);
             if (Time.time - windowStart >= logIntervalSeconds) LogWindow(me);
+        }
+
+        private bool OwnBallWaits(VRCPlayerApi me)
+        {
+            if (ledger == null) return false;
+            int cell = match.RosterIndexOf(me.playerId);
+            return cell >= 0 && ledger.GetLifeState(cell) == VersusSwallowMath.LifeRespawnPending;
         }
 
         private void Bounce(VRCPlayerApi me)

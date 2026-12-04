@@ -28,7 +28,11 @@ namespace VRCKatamari.Versus
     /// a fixed delay in the past by <see cref="VersusBallInterpMath"/> (interpolated between messages, bounded
     /// extrapolation past the newest one) so it moves evenly whatever the arrival jitter. The ball is the
     /// skin the assembler put under <c>displayRoot</c>; its diameter is the sent one. It is drawn only while
-    /// the local player is in the same round (<see cref="VersusBallPoolMath.ShowsRemote"/>).
+    /// the local player is in the same round (<see cref="VersusBallPoolMath.ShowsRemote"/>), and not while the ledger
+    /// has the cell waiting to respawn after being swallowed (B5: the life state is the ledger's, nothing extra is synced
+    /// here); while the cell is protected after its respawn a translucent shell (<c>protectHalo</c>) is drawn round it.
+    /// The newest message is kept readable whether drawn or not (<see cref="GetLatestPosition"/>): the ledger's owner
+    /// judges swallows and picks respawn points from it.
     /// </para>
     /// <para>
     /// Measuring. <see cref="OnPostSerialization"/> counts every outgoing message and its byte count, and the
@@ -50,6 +54,12 @@ namespace VRCKatamari.Versus
         [SerializeField] private Transform displayRoot;
         [Tooltip("Scaled to the displayed diameter; the skin is its child.")]
         [SerializeField] private Transform coreMesh;
+        [Tooltip("The shared ledger: the cell's life state (hidden while it waits to respawn).")]
+        [SerializeField] private VersusLedger ledger;
+        [Tooltip("A translucent shell under displayRoot, shown while the cell is protected after a respawn.")]
+        [SerializeField] private Transform protectHalo;
+        [Tooltip("The shell's diameter as a multiple of the ball's.")]
+        [SerializeField] private float protectHaloScale = 1.15f;
 
         [Header("Sending (VERSUS_MODE 3.3 defaults)")]
         [SerializeField] private float minIntervalSeconds = VersusBallSyncMath.DefaultMinIntervalSeconds;
@@ -102,6 +112,7 @@ namespace VRCKatamari.Versus
         private float newestVelocityX;
         private float newestVelocityZ;
         private bool wasStale;
+        private bool haloOn;
 
         // ---- Statistics (read and reset by the pool) ----
         private int outMessages;
@@ -291,6 +302,16 @@ namespace VRCKatamari.Versus
                 newestVelocityX = samples[newest + VersusBallInterpMath.VX];
                 newestVelocityZ = samples[newest + VersusBallInterpMath.VZ];
             }
+            // Swallowed and waiting to respawn: not drawn, and the frozen messages of that wait are dropped so the ball
+            // reappears at the respawn point instead of gliding there.
+            int life = ledger != null ? ledger.GetLifeState(cell) : VersusSwallowMath.LifeActive;
+            if (life == VersusSwallowMath.LifeRespawnPending)
+            {
+                sampleCount = 0;
+                SetShowing(false);
+                return;
+            }
+
             bool stale = VersusBallPoolMath.IsStale(Time.time, lastReceived, staleSeconds);
             if (hasSamples && stale && !wasStale)
             {
@@ -323,11 +344,18 @@ namespace VRCKatamari.Versus
                 drawn[VersusBallInterpMath.OutZ]);
             displayRoot.rotation = new Quaternion(drawn[VersusBallInterpMath.OutQX], drawn[VersusBallInterpMath.OutQY],
                 drawn[VersusBallInterpMath.OutQZ], drawn[VersusBallInterpMath.OutQW]);
-            if (coreMesh != null)
-            {
-                float diameter = drawn[VersusBallInterpMath.OutDiameter];
-                if (diameter > 0f) coreMesh.localScale = Vector3.one * diameter;
-            }
+            float diameter = drawn[VersusBallInterpMath.OutDiameter];
+            if (coreMesh != null && diameter > 0f) coreMesh.localScale = Vector3.one * diameter;
+            SetHalo(life == VersusSwallowMath.LifeProtected, diameter);
+        }
+
+        private void SetHalo(bool on, float diameter)
+        {
+            if (protectHalo == null) return;
+            if (on && diameter > 0f) protectHalo.localScale = Vector3.one * (diameter * protectHaloScale);
+            if (haloOn == on) return;
+            haloOn = on;
+            protectHalo.gameObject.SetActive(on);
         }
 
         private void SetShowing(bool on)
@@ -362,6 +390,33 @@ namespace VRCKatamari.Versus
         public Vector3 GetNewestVelocity() { return new Vector3(newestVelocityX, 0f, newestVelocityZ); }
 
         public float GetSecondsSinceReceived() { return Time.time - lastReceived; }
+
+        /// <summary>True when a message of this round is held (drawn or not).</summary>
+        public bool HasLatest() { return sampleCount > 0; }
+
+        /// <summary>The newest received centre (valid while <see cref="HasLatest"/>), whether the ball is drawn or not.</summary>
+        public Vector3 GetLatestPosition()
+        {
+            if (sampleCount <= 0) return Vector3.zero;
+            int at = (sampleCount - 1) * VersusBallInterpMath.Stride;
+            return new Vector3(samples[at + VersusBallInterpMath.PX], samples[at + VersusBallInterpMath.PY],
+                samples[at + VersusBallInterpMath.PZ]);
+        }
+
+        /// <summary>The newest received radius in metres (half the sent diameter).</summary>
+        public float GetLatestRadius()
+        {
+            if (sampleCount <= 0) return 0f;
+            return 0.5f * samples[(sampleCount - 1) * VersusBallInterpMath.Stride + VersusBallInterpMath.Diameter];
+        }
+
+        /// <summary>True when the newest message says the ball is in play (the live flag).</summary>
+        public bool IsLatestLive()
+        {
+            if (sampleCount <= 0) return false;
+            int flags = (int)samples[(sampleCount - 1) * VersusBallInterpMath.Stride + VersusBallInterpMath.Flags];
+            return (flags & VersusBallSyncMath.FlagLive) != 0;
+        }
 
         // Statistics for the [versus-sync] line.
         public int GetOutMessages() { return outMessages; }

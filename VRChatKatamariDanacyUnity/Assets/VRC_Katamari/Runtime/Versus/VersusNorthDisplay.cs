@@ -9,8 +9,9 @@ namespace VRCKatamari.Versus
     /// <summary>
     /// The north-wall blackboard (panel-design 1204-4), read only: with no match running it shows the last
     /// round's ranking and its three bonuses (or the empty hint before the first round); while a match runs
-    /// it shows the clock and the ranking, with the scores hidden as "?????" in the last minute. The
-    /// spectator picture and the result show are B6 / B5 and are not drawn here.
+    /// it shows the clock and the ranking, with the scores hidden as "?????" in the last minute. For the first
+    /// 18 s after a round ended it switches to the show group, whose words and rows <see cref="VersusResultShow"/>
+    /// writes on the show's own timeline (states 5-8). The spectator picture is B6 and is not drawn here.
     /// </summary>
     /// <remarks>
     /// Rows are laid out for the design's pitch (220) and shrunk uniformly when more players than fit are
@@ -32,6 +33,8 @@ namespace VRCKatamari.Versus
         [SerializeField] private GameObject idleGroup;
         [SerializeField] private GameObject lastGroup;
         [SerializeField] private GameObject playGroup;
+        // The result show's group: switched here, filled by VersusResultShow.
+        [SerializeField] private GameObject showGroup;
 
         // ---- the last round: eight ranking rows, three bonus lines ----
         [SerializeField] private TextMeshProUGUI lastTitle;
@@ -85,10 +88,11 @@ namespace VRCKatamari.Versus
         {
             if (match == null) return;
             int phase = match.GetPhase();
-            int mode = VersusBoardMath.NorthMode(phase, match.HasLastRound());
+            int mode = VersusBoardMath.NorthMode(phase, match.HasLastRound(), match.GetSecondsSinceLastEnd());
             SetActive(idleGroup, mode == VersusBoardMath.NorthIdle);
             SetActive(lastGroup, mode == VersusBoardMath.NorthLast);
             SetActive(playGroup, mode == VersusBoardMath.NorthPlay);
+            SetActive(showGroup, mode == VersusBoardMath.NorthShow);
             if (mode == VersusBoardMath.NorthLast) DrawLast();
             else if (mode == VersusBoardMath.NorthPlay) DrawPlay(phase);
         }
@@ -188,8 +192,7 @@ namespace VRCKatamari.Versus
         private void PlaceRows(RectTransform[] rows, int count, float top, float bottom, float left)
         {
             if (count < 1) return;
-            float pitch = (bottom - top) / count;
-            if (pitch > DesignPitch) pitch = DesignPitch;
+            float pitch = VersusBoardMath.RowPitch(count, top, bottom, DesignPitch);
             float scale = pitch / DesignPitch;
             for (int r = 0; r < rows.Length; r++)
             {

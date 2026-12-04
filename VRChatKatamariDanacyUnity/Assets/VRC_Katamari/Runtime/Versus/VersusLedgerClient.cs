@@ -360,7 +360,8 @@ namespace VRCKatamari.Versus
         {
             int zone = ledger.GetActiveAnchor();
             bool wants = false;
-            if (zone >= 0 && ledger.GetHopsLeft(cell) >= 1)
+            // Waiting to respawn or protected after it: no banking (the owner refuses it too).
+            if (zone >= 0 && ledger.GetHopsLeft(cell) >= 1 && VersusSwallowMath.MayBank(ledger.GetLifeState(cell)))
             {
                 Transform marker = ledger.GetAnchorMarker(zone);
                 if (marker != null)

@@ -291,12 +291,36 @@ namespace VRCKatamari.Versus
         public const int NorthIdle = 0;
         public const int NorthLast = 1;
         public const int NorthPlay = 2;
+        /// <summary>The result show (1204-4 states 5-8): the first 18 s after a round ended.</summary>
+        public const int NorthShow = 3;
 
-        /// <summary>What the blackboard shows: the empty hint, the last round's result, or the running match.</summary>
-        public static int NorthMode(int phase, bool hasLastRound)
+        /// <summary>
+        /// What the blackboard shows: the empty hint, the result show (the first 18 s after the last round ended,
+        /// <paramref name="secondsSinceLastEnd"/> on the server clock, negative when none ended), the last round's
+        /// result after it, or the running match.
+        /// </summary>
+        public static int NorthMode(int phase, bool hasLastRound, double secondsSinceLastEnd)
         {
             if (phase == VersusMatchMath.PhasePlaying) return NorthPlay;
-            return hasLastRound ? NorthLast : NorthIdle;
+            if (!hasLastRound) return NorthIdle;
+            float t = (float)secondsSinceLastEnd;
+            if (VersusShowMath.IsOnBoard(t)) return NorthShow;
+            // A clock a little behind the end stamp must not show the new ranking before the show reveals it.
+            if (phase == VersusMatchMath.PhaseResults && t < VersusShowMath.ShowEndAt) return NorthShow;
+            return NorthLast;
+        }
+
+        /// <summary>
+        /// The pitch of a list of <paramref name="count"/> rows stacked from <paramref name="top"/> that must end above
+        /// <paramref name="bottom"/> (canvas mm): the design pitch, or less when the rows would not fit. The rows are then
+        /// scaled by pitch / design pitch, so a long list gets a smaller block and nothing overlaps.
+        /// </summary>
+        public static float RowPitch(int count, float top, float bottom, float designPitch)
+        {
+            if (count < 1) return designPitch;
+            float pitch = (bottom - top) / count;
+            if (pitch > designPitch) pitch = designPitch;
+            return pitch;
         }
 
         /// <summary>Scores are hidden (all "?????", only the order shown) in the last minute of the match.</summary>

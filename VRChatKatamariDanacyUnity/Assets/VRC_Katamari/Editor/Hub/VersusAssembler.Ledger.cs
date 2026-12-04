@@ -166,7 +166,7 @@ namespace VRCKatamari.Editor.Hub
             lines.Add("versus: ledger on " + RoundName + " (VersusLedger + VersusLedgerSnapshot + VersusLedgerClient), maps="
                 + maps.Count + ", prop rows=" + growth.Count + " (" + zeroGain + " without a growth value), zones=" + zonesTotal
                 + " (beams " + CountNonNull(beams) + "), size model cap=" + KatamariBallMotor.GlobalMaxBallDiameterM
-                + " m ratios " + collisionRatio + "/" + semanticRatio + ", sync: ledger rows+ring ~330 B, snapshot "
+                + " m ratios " + collisionRatio + "/" + semanticRatio + ", sync: ledger rows+ring+swallows ~420 B, snapshot "
                 + VersusLedgerMath.PackedLength(VersusLedgerMath.MaxRows) + " B");
         }
 

@@ -223,6 +223,9 @@ namespace VRCKatamari.Editor.Hub
             // ---- the shared ledger, the bank zones and their beams (B4) ----
             AssembleLedger(layout, match, flow, levelSwitch, mapSources, hubIndices, round, c, lines);
 
+            // ---- swallow, respawn and the in-field forfeit (B5 part A) ----
+            AssembleSwallow(layout, match, flow, round, mapSources, c, lines);
+
             // ---- the two boards ----
             var kit = new Kit { C = c };
             kit.Font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(HubAssembler.PanelFontPath);
@@ -232,6 +235,9 @@ namespace VRCKatamari.Editor.Hub
             DestroyBoard(scene, NorthBoardName, c);
             BuildWestBoard(scene, kit, layout, center, match, names, thumbnails);
             BuildNorthBoard(scene, kit, layout, center, match);
+
+            // ---- the result show in front of the north board (B5 part B) ----
+            AssembleShow(scene, kit, layout, center, match, c, lines);
             if (kit.MissingSprites.Count > 0)
             {
                 c.Problems.Add("versus: board sprites missing: " + string.Join(", ", kit.MissingSprites.ToArray())
@@ -260,6 +266,8 @@ namespace VRCKatamari.Editor.Hub
             if (flow != null) HubAssembler.VerifyTable(flow, new[] { "match", "launcher", "levelSwitch" }, c);
             VerifyBalls(match, c);
             VerifyLedger(match, c);
+            VerifySwallow(match, c);
+            VerifyShow(match, c);
 
             VersusBoardDisplay display = HubAssembler.FindOptional<VersusBoardDisplay>();
             if (display != null)
@@ -281,7 +289,7 @@ namespace VRCKatamari.Editor.Hub
             {
                 HubAssembler.VerifyTable(north, new[]
                 {
-                    "match", "slotColors", "idleGroup", "lastGroup", "playGroup", "lastTitle", "lastAgo", "lastRows",
+                    "match", "slotColors", "idleGroup", "lastGroup", "playGroup", "showGroup", "lastTitle", "lastAgo", "lastRows",
                     "lastDot", "lastDotNumber", "lastRank", "lastName", "lastScore", "awardTier", "awardItem",
                     "awardWinners", "playClock", "playFooter", "playRows", "playDot", "playDotNumber", "playName",
                     "playScore"

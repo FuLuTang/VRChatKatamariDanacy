@@ -200,6 +200,131 @@ namespace VRCKatamari.Versus
             return "吸走对手的次数";
         }
 
+        // ------------------------------------------------------------------ the result show (panel-design 1204-2, 1204-4, 1204-5)
+
+        public const string ShowOpening = "结果发表！";
+        public const string ShowFinal = "最终结果是……";
+        public const string ShowNobody = "这一项……谁都没做到！";
+        public const string ShowBonus = "+50";
+
+        /// <summary>Under the opening banner: "海边小镇 · 5 人".</summary>
+        public static string ShowOpeningSub(string mapName, int players)
+        {
+            return mapName + " · " + players + " 人";
+        }
+
+        /// <summary>The small line over the banner during an item: "扑通扑通奖 · 滚进的东西数".</summary>
+        public static string ShowTierLine(int tier, int item)
+        {
+            return TierName(tier) + " · " + ItemName(item);
+        }
+
+        /// <summary>
+        /// The first beat of an item: "第一项扑通扑通奖是……滚进的东西数！". The opening word follows the tier (the
+        /// original's First / next / And finally); the numerals two and three are not in the panel font, so
+        /// the middle item is the next one, not the second (1204-2).
+        /// </summary>
+        public static string ShowAnnounce(int tier, int item)
+        {
+            return TierLead(tier) + TierName(tier) + "是……" + ItemAsked(item) + "！";
+        }
+
+        public static string TierLead(int tier)
+        {
+            if (tier == 0) return "第一项";
+            if (tier == 1) return "下一项";
+            return "最后一项";
+        }
+
+        /// <summary>How an item is asked in the first beat.</summary>
+        public static string ItemAsked(int item)
+        {
+            if (item == VersusAwardMath.ItemObjects) return "滚进的东西数";
+            if (item == VersusAwardMath.ItemDiameter) return "球滚得最大的那一刻";
+            if (item == VersusAwardMath.ItemDashes) return "冲刺的次数";
+            return "吸走对手的次数";
+        }
+
+        /// <summary>The second beat: "滚进东西最多的是……FuLuTang！" (names already joined, <see cref="JoinNames"/>).</summary>
+        public static string ShowReveal(int item, string names)
+        {
+            return RevealHead(item) + names + "！";
+        }
+
+        public static string RevealHead(int item)
+        {
+            if (item == VersusAwardMath.ItemObjects) return "滚进东西最多的是……";
+            if (item == VersusAwardMath.ItemDiameter) return "球滚得最大的是……";
+            if (item == VersusAwardMath.ItemDashes) return "冲刺最多的是……";
+            return "吸走对手最多的是……";
+        }
+
+        /// <summary>"第一名是……FuLuTang！" (ties joined like the bonuses).</summary>
+        public static string ShowFirst(string names)
+        {
+            return "第一名是……" + names + "！";
+        }
+
+        /// <summary>Longest joined list of names a banner takes before it says "XX 等 N 人" instead.</summary>
+        public const int JoinMaxChars = 24;
+
+        /// <summary>
+        /// The chosen names for a banner: "XX", "XX 和 YY", "XX、YY 和 ZZ"; four or more, or a list longer than
+        /// <see cref="JoinMaxChars"/>, is "XX 等 N 人" (1204-2).
+        /// </summary>
+        public static string JoinNames(string[] names, bool[] chosen)
+        {
+            if (names == null || chosen == null) return "";
+            int count = 0;
+            string first = "";
+            for (int i = 0; i < names.Length && i < chosen.Length; i++)
+            {
+                if (!chosen[i]) continue;
+                if (count == 0) first = names[i];
+                count = count + 1;
+            }
+            if (count == 0) return "";
+            if (count == 1) return first;
+
+            string joined = "";
+            int seen = 0;
+            for (int i = 0; i < names.Length && i < chosen.Length; i++)
+            {
+                if (!chosen[i]) continue;
+                seen = seen + 1;
+                if (seen == 1) joined = names[i];
+                else if (seen == count) joined = joined + " 和 " + names[i];
+                else joined = joined + "、" + names[i];
+            }
+            if (count >= 4 || joined.Length > JoinMaxChars) return first + " 等 " + count + " 人";
+            return joined;
+        }
+
+        /// <summary>A bubble / board value: the diameter (whole millimetres) in metres or centimetres, other items as counts.</summary>
+        public static string ShowValue(int item, int value)
+        {
+            if (item == VersusAwardMath.ItemDiameter) return ShowDiameter(value);
+            return "" + value;
+        }
+
+        /// <summary>
+        /// A diameter in millimetres with enough digits to tell close values apart: "2.58 m" from 1 m, "58.3 cm"
+        /// below (the bubbles compare players, the map rows' one-decimal form would show ties that are not).
+        /// </summary>
+        public static string ShowDiameter(int millimetres)
+        {
+            if (millimetres <= 0) return "-";
+            if (millimetres >= 1000)
+            {
+                int cm = (millimetres + 5) / 10;
+                int rest = cm % 100;
+                string pad = "";
+                if (rest < 10) pad = "0";
+                return (cm / 100) + "." + pad + rest + " m";
+            }
+            return (millimetres / 10) + "." + (millimetres % 10) + " cm";
+        }
+
         public const string NorthPlayTitle = "比赛进行中";
         public const string NorthPlayHint1 = "在西墙木板上点「打开观战」，";
         public const string NorthPlayHint2 = "画面就显示在这里";

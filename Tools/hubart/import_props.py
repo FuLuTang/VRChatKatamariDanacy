@@ -54,6 +54,12 @@ def bind_extra_textures(mat, extra):
             img.image = bpy.data.images.load(extra[key])
             img.image.colorspace_settings.name = "Non-Color"
             nt.links.new(img.outputs["Color"], bsdf.inputs[socket])
+    if "occlusion" in extra:
+        # a separate AO image (the Fab stool's _AO.tga): kept on the material for _occlusion_map
+        img = nt.nodes.new("ShaderNodeTexImage")
+        img.image = bpy.data.images.load(extra["occlusion"])
+        img.image.colorspace_settings.name = "Non-Color"
+        img.name = img.label = "ExtraOcclusion"
     if "normal" in extra:
         img = nt.nodes.new("ShaderNodeTexImage")
         img.image = bpy.data.images.load(extra["normal"])
@@ -310,6 +316,310 @@ def decimate(ob, spec):
     print("[props] %s decimate %d -> %d tris" % (ob.name, tris, after), flush=True)
 
 
+# Reach of the ambient occlusion baked into a re-unwrapped prop (the bookcase: its shelf depth).
+BAKE_AO_DISTANCE_M = 0.3
+
+
+def _bake_into(ob, name, size, kind, scene):
+    """Bakes one Cycles pass (NORMAL in tangent space, or AO) of ob into a new Non-Color image on
+    its active UVs, through an image node made active in every material."""
+    img = bpy.data.images.new(name, size, size, alpha=False)
+    img.colorspace_settings.name = "Non-Color"
+    for m in ob.data.materials:
+        nt = m.node_tree
+        node = nt.nodes.new("ShaderNodeTexImage")
+        node.image = img
+        for n in nt.nodes:
+            n.select = False
+        node.select = True
+        nt.nodes.active = node
+    bpy.ops.object.select_all(action="DESELECT")
+    ob.select_set(True)
+    bpy.context.view_layer.objects.active = ob
+    if kind == "NORMAL":
+        bpy.ops.object.bake(type="NORMAL", normal_space="TANGENT", margin=4, use_clear=True)
+    else:
+        bpy.ops.object.bake(type="AO", margin=4, use_clear=True)
+    for m in ob.data.materials:  # the bake nodes would be exported as extra images
+        for n in [n for n in m.node_tree.nodes if n.type == "TEX_IMAGE" and n.image is img]:
+            m.node_tree.nodes.remove(n)
+    return img
+
+
+# What a prop's COLOR_0 becomes (Lead 2026-11-29: the probe-lit props need their occlusion):
+# colourful (chroma >= VC_COLOUR_CHROMA, one opaque material) -> baked into the base colour on new
+# UVs (bake_vertex_colour); grey ambient occlusion darker than VC_OCCLUSION_MEAN on average -> an
+# occlusion image, on UV0 when its charts overlap at most VC_UV0_OVERLAP, else on new UVs
+# together with the base colour and normal map (unwrap_with_occlusion). Anything else is dropped
+# (printed).
+VC_COLOUR_CHROMA = 0.1
+# A vertex colour corner greyer than this (max - min channel) is occlusion, not colour.
+VC_GREY_CHROMA = 0.06
+VC_OCCLUSION_MEAN = 0.95
+VC_UV0_OVERLAP = 0.08
+
+
+def uv_overlap(me, grid=256):
+    """Share of the used UV0 texels (grid x grid) covered by more than one triangle."""
+    import numpy as np
+    uv = me.uv_layers.active
+    if uv is None:
+        return 1.0
+    me.calc_loop_triangles()
+    cov = np.zeros((grid, grid), np.int32)
+    for t in me.loop_triangles:
+        pts = np.array([uv.data[l].uv[:] for l in t.loops]) * grid
+        lo = np.floor(pts.min(0)).astype(int)
+        hi = np.ceil(pts.max(0)).astype(int)
+        xs, ys = np.meshgrid(np.arange(max(lo[0], 0), min(hi[0], grid)) + .5, np.arange(max(lo[1], 0), min(hi[1], grid)) + .5)
+        if xs.size == 0:
+            continue
+        a, b, c = pts
+        d1 = (b[0] - a[0]) * (ys - a[1]) - (b[1] - a[1]) * (xs - a[0])
+        d2 = (c[0] - b[0]) * (ys - b[1]) - (c[1] - b[1]) * (xs - b[0])
+        d3 = (a[0] - c[0]) * (ys - c[1]) - (a[1] - c[1]) * (xs - c[0])
+        inside = ((d1 >= 0) & (d2 >= 0) & (d3 >= 0)) | ((d1 <= 0) & (d2 <= 0) & (d3 <= 0))
+        cov[ys[inside].astype(int), xs[inside].astype(int)] += 1
+    return float((cov > 1).sum()) / max(int((cov > 0).sum()), 1)
+
+
+def vertex_colour_plan(ob, entry, all_meshes_coloured):
+    """'colour', 'occlusion-uv0', 'occlusion-unwrap' or 'none' for the prop's COLOR_0 (see above)."""
+    import numpy as np
+    if entry.get("bakeVertexColour"):
+        return "colour"
+    me = ob.data
+    if not me.color_attributes or not all_meshes_coloured:
+        return "none"
+    a = me.color_attributes[0]
+    arr = np.zeros(len(a.data) * 4, dtype=np.float32)
+    a.data.foreach_get("color", arr)
+    rgb = arr.reshape(-1, 4)[:, :3]
+    chroma = float((rgb.max(axis=1) - rgb.min(axis=1)).mean())
+    mean = float(rgb.mean())
+    mats = [m for m in me.materials if m is not None]
+    opaque = all(m.blend_method == "OPAQUE" for m in mats)
+    emissive = any(n.type == "BSDF_PRINCIPLED" and max(list(n.inputs["Emission"].default_value)[:3]) > 0.01
+                   for m in mats if m.use_nodes for n in m.node_tree.nodes)
+    overlap = uv_overlap(me)
+    print("[props] %s vertex colour mean %.3f chroma %.3f, UV0 overlap %.1f%%" % (ob.name, mean, chroma, 100 * overlap), flush=True)
+    if chroma >= VC_COLOUR_CHROMA:
+        return "colour" if len(mats) == 1 and opaque else "none"
+    if mean >= VC_OCCLUSION_MEAN:
+        return "none"
+    if overlap <= VC_UV0_OVERLAP:
+        return "occlusion-uv0"
+    return "occlusion-unwrap" if len(mats) == 1 and opaque and not emissive else "none"
+
+
+def _occlusion_emission(mat, colour_name):
+    """Points the material's output at an emission of vertex colour x its glTF occlusion (when
+    linked); returns the previous surface link's socket to restore."""
+    nt = mat.node_tree
+    out = next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL")
+    prev = out.inputs["Surface"].links[0].from_socket if out.inputs["Surface"].links else None
+    vc = nt.nodes.new("ShaderNodeVertexColor")
+    vc.layer_name = colour_name
+    em = nt.nodes.new("ShaderNodeEmission")
+    sock = _occlusion_socket(mat)
+    if sock is not None:
+        mul = nt.nodes.new("ShaderNodeMath")
+        mul.operation = "MULTIPLY"
+        sep = nt.nodes.new("ShaderNodeSeparateColor")
+        nt.links.new(vc.outputs["Color"], sep.inputs["Color"])
+        nt.links.new(sep.outputs["Red"], mul.inputs[0])
+        nt.links.new(sock.links[0].from_socket, mul.inputs[1])
+        nt.links.new(mul.outputs["Value"], em.inputs["Color"])
+    else:
+        nt.links.new(vc.outputs["Color"], em.inputs["Color"])
+    nt.links.new(em.outputs["Emission"], out.inputs["Surface"])
+    return prev
+
+
+def _bake_emission(ob, name, size, scene, colour=False):
+    """Bakes the materials' current emission into a new image on the active UVs (Non-Color, or
+    sRGB for a colour image)."""
+    img = bpy.data.images.new(name, size, size, alpha=False)
+    img.colorspace_settings.name = "sRGB" if colour else "Non-Color"
+    for m in ob.data.materials:
+        nt = m.node_tree
+        node = nt.nodes.new("ShaderNodeTexImage")
+        node.image = img
+        for n in nt.nodes:
+            n.select = False
+        node.select = True
+        nt.nodes.active = node
+    bpy.ops.object.select_all(action="DESELECT")
+    ob.select_set(True)
+    bpy.context.view_layer.objects.active = ob
+    bpy.ops.object.bake(type="EMIT", margin=4, use_clear=True)
+    for m in ob.data.materials:
+        for n in [n for n in m.node_tree.nodes if n.type == "TEX_IMAGE" and n.image is img]:
+            m.node_tree.nodes.remove(n)
+    return img
+
+
+def _spread(socket, uvs):
+    """Standard deviation of a scalar BSDF input over the sampled texels (0 for a constant)."""
+    import numpy as np
+    m = _scalar_map(socket)
+    if m is None or isinstance(m, float) or uvs is None:
+        return 0.0
+    h, w = m.shape
+    u = np.clip((uvs[:, 0] % 1.0) * w, 0, w - 1).astype(int)
+    v = np.clip((uvs[:, 1] % 1.0) * h, 0, h - 1).astype(int)
+    return float(m[v, u].std())
+
+
+def _bake_metallic_gloss(ob, mat, bsdf, slug, size, scene, out_dir):
+    """Bakes metallic and 1 - roughness (as emission, read on the source UVs) onto the active
+    (new) UVs and writes <slug>_mg0.png (R metallic, A smoothness, linear); returns its name."""
+    import numpy as np
+    nt = mat.node_tree
+    out = next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL")
+    prev = out.inputs["Surface"].links[0].from_socket if out.inputs["Surface"].links else None
+    em = nt.nodes.new("ShaderNodeEmission")
+    chans = []
+    for sock_name, invert in (("Metallic", False), ("Roughness", True)):
+        sock = bsdf.inputs[sock_name]
+        val = nt.nodes.new("ShaderNodeValue")
+        val.outputs[0].default_value = float(sock.default_value)
+        src = sock.links[0].from_socket if sock.links else val.outputs[0]
+        if invert:
+            inv = nt.nodes.new("ShaderNodeMath")
+            inv.operation = "SUBTRACT"
+            inv.inputs[0].default_value = 1.0
+            nt.links.new(src, inv.inputs[1])
+            src = inv.outputs[0]
+        nt.links.new(src, em.inputs["Color"])
+        nt.links.new(em.outputs["Emission"], out.inputs["Surface"])
+        chans.append(_pixels(_bake_emission(ob, "%s_%s" % (slug, sock_name), size, scene))[..., 0].copy())
+    if prev is not None:
+        nt.links.new(prev, out.inputs["Surface"])
+    h, w = chans[0].shape
+    px = np.zeros((h, w, 4), dtype=np.float32)
+    px[..., 0] = px[..., 1] = px[..., 2] = chans[0]
+    px[..., 3] = chans[1]
+    name = "%s_mg0" % slug
+    img = bpy.data.images.new(name, w, h, alpha=True)
+    img.colorspace_settings.name = "Non-Color"
+    img.pixels.foreach_set(px.ravel())
+    img.filepath_raw = os.path.join(out_dir, name + ".png")
+    img.file_format = "PNG"
+    img.save()
+    return name + ".png"
+
+
+def _cycles(scene, samples):
+    scene.render.engine = "CYCLES"
+    scene.cycles.samples = samples
+    scene.cycles.device = "CPU"
+
+
+def bake_vertex_occlusion_uv0(ob, out_dir, slug, size):
+    """The grey COLOR_0 (x the glTF occlusion) baked into <slug>_ao0.png on UV0, which every
+    material then names as its occlusion: its charts barely overlap, so nothing else changes."""
+    scene = bpy.context.scene
+    _cycles(scene, 1)
+    name = ob.data.color_attributes[0].name
+    prev = {m.name: _occlusion_emission(m, name) for m in ob.data.materials}
+    ao = _bake_emission(ob, slug + "_vcAO", size, scene)
+    for m in ob.data.materials:
+        out = next(n for n in m.node_tree.nodes if n.type == "OUTPUT_MATERIAL")
+        if prev[m.name] is not None:
+            m.node_tree.links.new(prev[m.name], out.inputs["Surface"])
+        m["occlusion_file"] = "%s_ao0.png" % slug
+    ao.filepath_raw = os.path.join(out_dir, "%s_ao0.png" % slug)
+    ao.file_format = "PNG"
+    ao.save()
+    print("[props] %s baked vertex-colour occlusion on UV0" % slug, flush=True)
+
+
+def unwrap_with_occlusion(ob, out_dir, slug, size, uvs_cap=None):
+    """For a single opaque material whose UV0 charts overlap (shared texels): new non-overlapping
+    UVs carrying the base colour, the shading normal (tangent space) and the grey COLOR_0 x glTF
+    occlusion, each baked from the source maps on the old UVs. Smoothness and metallic become the
+    source's means (a metallic-gloss image on the old UVs would not fit the new ones)."""
+    me = ob.data
+    mat = me.materials[0]
+    nt = mat.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    uvs = _uv_samples(ob, 0)
+    rough = min(1.0, max(0.0, _scalar(bsdf.inputs["Roughness"], uvs)))
+    metal = min(1.0, max(0.0, _scalar(bsdf.inputs["Metallic"], uvs)))
+    spread = max(_spread(bsdf.inputs["Roughness"], uvs), _spread(bsdf.inputs["Metallic"], uvs))
+    src_uv = me.uv_layers.active.name
+    bake_uv = me.uv_layers.new(name="BakeUV")
+    me.uv_layers.active = bake_uv
+    bpy.context.view_layer.objects.active = ob
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_all(action="SELECT")
+    bpy.ops.uv.smart_project(angle_limit=math.radians(66), island_margin=0.004)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    uvn = nt.nodes.new("ShaderNodeUVMap")
+    uvn.uv_map = src_uv
+    for n in list(nt.nodes):  # every source image reads the old UVs
+        if n.type == "TEX_IMAGE":
+            nt.links.new(uvn.outputs["UV"], n.inputs["Vector"])
+    scene = bpy.context.scene
+    _cycles(scene, 4)
+    base_src = base_colour_image(mat)
+    base = None
+    if base_src is not None:
+        # as emission (not Cycles' diffuse colour pass, which is black where the surface is metal)
+        out = next(n for n in nt.nodes if n.type == "OUTPUT_MATERIAL")
+        prev = out.inputs["Surface"].links[0].from_socket if out.inputs["Surface"].links else None
+        em = nt.nodes.new("ShaderNodeEmission")
+        nt.links.new(base_src.outputs["Color"], em.inputs["Color"])
+        nt.links.new(em.outputs["Emission"], out.inputs["Surface"])
+        base = _bake_emission(ob, slug + "_unwrapped", size, scene, colour=True)
+        if prev is not None:
+            nt.links.new(prev, out.inputs["Surface"])
+    normal = _bake_into(ob, slug + "_unwrappedN", size, "NORMAL", scene) if bsdf.inputs["Normal"].links else None
+    gloss = None
+    if spread >= GLOSS_MAP_STD:
+        # metallic (R) and smoothness (A) vary over the model (the gold cup on its black base):
+        # bake them onto the new UVs as one Unity metallic-gloss image
+        gloss = _bake_metallic_gloss(ob, mat, bsdf, slug, size, scene, out_dir)
+    prev = _occlusion_emission(mat, me.color_attributes[0].name)
+    ao = _bake_emission(ob, slug + "_vcAO", size, scene)
+    ao_file = "%s_ao0.png" % slug
+    ao.filepath_raw = os.path.join(out_dir, ao_file)
+    ao.file_format = "PNG"
+    ao.save()
+    new = bpy.data.materials.new(mat.name)  # same name: Unity's material record is found by it
+    mat.name = mat.name + "_source"
+    new.name = new.name.replace(".001", "")
+    new.use_nodes = True
+    new.use_backface_culling = mat.use_backface_culling  # the source's doubleSided
+    new.blend_method = mat.blend_method
+    n2 = new.node_tree
+    b2 = next(n for n in n2.nodes if n.type == "BSDF_PRINCIPLED")
+    b2.inputs["Roughness"].default_value = rough
+    b2.inputs["Metallic"].default_value = metal
+    if base is not None:
+        t = n2.nodes.new("ShaderNodeTexImage")
+        t.image = base
+        n2.links.new(t.outputs["Color"], b2.inputs["Base Color"])
+    else:
+        b2.inputs["Base Color"].default_value = bsdf.inputs["Base Color"].default_value
+    if normal is not None:
+        t = n2.nodes.new("ShaderNodeTexImage")
+        t.image = normal
+        nm = n2.nodes.new("ShaderNodeNormalMap")
+        n2.links.new(t.outputs["Color"], nm.inputs["Color"])
+        n2.links.new(nm.outputs["Normal"], b2.inputs["Normal"])
+    new["occlusion_file"] = ao_file
+    if gloss:
+        new["gloss_file"] = gloss
+    me.materials.clear()
+    me.materials.append(new)
+    me.uv_layers.remove(me.uv_layers[src_uv])
+    me.uv_layers["BakeUV"].name = "UVMap"
+    print("[props] %s unwrapped: base colour, normal and vertex-colour occlusion on new UVs (roughness %.3f, metallic %.3f)"
+          % (slug, rough, metal), flush=True)
+
+
 def vertex_colour_chroma(ob):
     """Mean colourfulness (max - min channel) of the mesh's first colour attribute, 0 when it
     has none. tevy uses COLOR_0 two ways: grey ambient occlusion (chroma ~0; dropping it only
@@ -332,6 +642,20 @@ def bake_vertex_colour(ob, out_dir, slug, size):
     has one material with that texture as UV0; its normal / ORM maps (on the old UVs) are
     dropped."""
     me = ob.data
+    # The source's COLOR_0 mixes real colour (the book spines) with grey ambient occlusion (the
+    # shelves' backs and undersides, down to 0.12): only the colour goes into the base colour, the
+    # occlusion comes back as the geometric AO image below (with both, the shelves were black
+    # holes, Lead 2026-11-29).
+    import numpy as np
+    col = me.color_attributes[0]
+    arr = np.zeros(len(col.data) * 4, dtype=np.float32)
+    col.data.foreach_get("color", arr)
+    rgba = arr.reshape(-1, 4)
+    grey = (rgba[:, :3].max(axis=1) - rgba[:, :3].min(axis=1)) < VC_GREY_CHROMA
+    rgba[grey, :3] = 1.0
+    col.data.foreach_set("color", rgba.ravel())
+    print("[props] %s vertex colour: %d of %d grey corners (occlusion) set to white, colour kept"
+          % (slug, int(grey.sum()), len(rgba)), flush=True)
     src_uv = me.uv_layers.active.name
     bake_uv = me.uv_layers.new(name="BakeUV")
     me.uv_layers.active = bake_uv
@@ -355,6 +679,11 @@ def bake_vertex_colour(ob, out_dir, slug, size):
         vc.layer_name = colour_name
         if base_img is not None:
             nt.links.new(uvn.outputs["UV"], base_img.inputs["Vector"])
+        nlinks = bsdf.inputs["Normal"].links
+        if nlinks and nlinks[0].from_node.type == "NORMAL_MAP":
+            nimg = upstream_image(nlinks[0].from_node.inputs["Color"])
+            if nimg is not None:  # the normal bake reads the source map on the source UVs
+                nt.links.new(uvn.outputs["UV"], nimg.inputs["Vector"])
             nt.links.new(base_img.outputs["Color"], mul.inputs["Color1"])
         else:
             mul.inputs["Color1"].default_value = tuple(bsdf.inputs["Base Color"].default_value)
@@ -379,15 +708,35 @@ def bake_vertex_colour(ob, out_dir, slug, size):
     target.filepath_raw = path
     target.file_format = "PNG"
     target.save()
-    # One plain material on the baked UVs.
+    # The source's normal map and its occlusion live on the old UVs too: bake the shading normal
+    # (tangent space of the new UVs) and the model's own ambient occlusion (its shelves and
+    # recesses; Unity lights the props by probes only, so this is the only occlusion they get).
+    normal = _bake_into(ob, slug + "_bakedN", size, "NORMAL", scene)
+    scene.cycles.samples = 64
+    scene.world = scene.world or bpy.data.worlds.new("BakeWorld")
+    scene.world.light_settings.distance = BAKE_AO_DISTANCE_M
+    ao = _bake_into(ob, slug + "_bakedAO", size, "AO", scene)
+    ao_file = "%s_ao0.png" % slug
+    ao.filepath_raw = os.path.join(out_dir, ao_file)
+    ao.file_format = "PNG"
+    ao.save()
+    # One plain material on the baked UVs (double-sided when any source material was).
+    culled = all(m.use_backface_culling for m in me.materials if m is not None)
     mat = bpy.data.materials.new(slug + "_baked")
     mat.use_nodes = True
+    mat.use_backface_culling = culled
     nt = mat.node_tree
     bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
     bsdf.inputs["Roughness"].default_value = 0.8
     tex = nt.nodes.new("ShaderNodeTexImage")
     tex.image = target
     nt.links.new(tex.outputs["Color"], bsdf.inputs["Base Color"])
+    ntex = nt.nodes.new("ShaderNodeTexImage")
+    ntex.image = normal
+    nmap = nt.nodes.new("ShaderNodeNormalMap")
+    nt.links.new(ntex.outputs["Color"], nmap.inputs["Color"])
+    nt.links.new(nmap.outputs["Normal"], bsdf.inputs["Normal"])
+    mat["occlusion_file"] = ao_file
     me.materials.clear()
     me.materials.append(mat)
     # Removing a layer invalidates Python references to the others: look the bake layer up again.
@@ -515,6 +864,72 @@ def _gloss_map(ob, mat, slug, index, out_dir, cap):
     return name + ".png"
 
 
+# An occlusion image is written only where it darkens something: its mean over the texels the
+# material shows is below this, or it varies at least OCCLUSION_STD.
+OCCLUSION_MEAN = 0.97
+OCCLUSION_STD = 0.02
+
+
+def _occlusion_socket(mat):
+    """The glTF importer's occlusion input ('glTF Material Output' group, Occlusion), when linked."""
+    for n in mat.node_tree.nodes:
+        if n.type == "GROUP" and n.node_tree is not None and n.node_tree.name.startswith("glTF") \
+                and "Occlusion" in n.inputs and n.inputs["Occlusion"].links:
+            return n.inputs["Occlusion"]
+    return None
+
+
+_OCCLUSION_DONE = {}  # (prop, source image) -> (file, stats): one occlusion image per source image
+
+
+def _occlusion_map(mat, slug, index, out_dir, cap, uvs):
+    """Writes <slug>_ao<index>.png (grey, linear) from the material's occlusion (glTF's ORM red
+    channel, or an extra AO image) and returns the file name, or None when there is none or it
+    is flat. Unity's Standard reads it as _OcclusionMap: the props are lit by light probes only,
+    so this is the occlusion they get (Lead 2026-11-29)."""
+    import numpy as np
+    extra = mat.node_tree.nodes.get("ExtraOcclusion")
+    sock = None if extra is not None and extra.image is not None else _occlusion_socket(mat)
+    source = extra if sock is None else upstream_image(sock)
+    key = (slug, source.image.name) if source is not None and source.image is not None else None
+    if key in _OCCLUSION_DONE:  # another material of this prop reads the same image (split faces)
+        return _OCCLUSION_DONE[key]
+    if extra is not None and extra.image is not None:
+        ao = _pixels(extra.image)[..., 0]
+    else:
+        ao = _scalar_map(sock) if sock is not None else None
+    if ao is None or isinstance(ao, float):
+        return None, None
+    ao = np.clip(ao, 0, 1)
+    if uvs is not None:
+        hh, ww = ao.shape
+        u = np.clip((uvs[:, 0] % 1.0) * ww, 0, ww - 1).astype(int)
+        v = np.clip((uvs[:, 1] % 1.0) * hh, 0, hh - 1).astype(int)
+        shown = ao[v, u]
+        mean, std = float(shown.mean()), float(shown.std())
+    else:
+        mean, std = float(ao.mean()), float(ao.std())
+    if mean > OCCLUSION_MEAN and std < OCCLUSION_STD:
+        return None, (mean, std)
+    h, w = ao.shape
+    px = np.empty((h, w, 4), dtype=np.float32)
+    px[..., 0] = px[..., 1] = px[..., 2] = ao
+    px[..., 3] = 1.0
+    name = "%s_ao%d" % (slug, index)
+    img = bpy.data.images.new(name, w, h, alpha=True, float_buffer=False)
+    img.colorspace_settings.name = "Non-Color"
+    img.pixels.foreach_set(px.ravel())
+    if max(w, h) > cap:
+        k = cap / max(w, h)
+        img.scale(max(1, int(round(w * k))), max(1, int(round(h * k))))
+    img.filepath_raw = os.path.join(out_dir, name + ".png")
+    img.file_format = "PNG"
+    img.save()
+    if key is not None:
+        _OCCLUSION_DONE[key] = (name + ".png", (mean, std))
+    return name + ".png", (mean, std)
+
+
 def _scalar(socket, uvs):
     """Mean value a scalar BSDF input takes over the material's texels: a constant, an image
     channel (through a Separate node), or a product with a factor (a Math multiply)."""
@@ -578,9 +993,18 @@ def analyse_materials(ob, entry, out_dir, slug):
                 u = np.clip((uvs[:, 0] % 1.0) * ww, 0, ww - 1).astype(int)
                 v = np.clip((uvs[:, 1] % 1.0) * hh, 0, hh - 1).astype(int)
                 spread = max(spread, float(m[v, u].std()))
-        gloss_file = _gloss_map(ob, mat, slug, index, out_dir, cap) if spread >= GLOSS_MAP_STD else None
+        if mat.get("gloss_file"):
+            gloss_file = mat["gloss_file"]  # baked onto new UVs (unwrap_with_occlusion)
+        else:
+            gloss_file = _gloss_map(ob, mat, slug, index, out_dir, cap) if spread >= GLOSS_MAP_STD else None
         print("[props]   %s roughness/metallic spread %.3f%s" % (
             mat.name, spread, " -> metallic-gloss map" if gloss_file else ""), flush=True)
+        if mat.get("occlusion_file"):
+            ao_file, ao_stats = mat["occlusion_file"], None
+        else:
+            ao_file, ao_stats = _occlusion_map(mat, slug, index, out_dir, cap, uvs)
+        print("[props]   %s occlusion %s%s" % (mat.name, "none" if ao_stats is None and not ao_file else
+              ("mean %.3f std %.3f" % ao_stats if ao_stats else "baked"), " -> " + ao_file if ao_file else ""), flush=True)
         _bake_scalar(nt, bsdf.inputs["Roughness"], roughness)
         _bake_scalar(nt, bsdf.inputs["Metallic"], metallic)
         # glTF MASK (leaves) and BLEND (the window: its panes are fully transparent texels) both
@@ -594,6 +1018,8 @@ def analyse_materials(ob, entry, out_dir, slug):
         }
         if gloss_file:
             record["metallicGloss"] = gloss_file
+        if ao_file:
+            record["occlusion"] = ao_file
         if cut:
             record["cutoff"] = round(float(mat.alpha_threshold), 3) if mat.blend_method == "CLIP" else 0.5
         # glTF doubleSided -> the importer turns back-face culling off; Standard culls, so the
@@ -630,6 +1056,294 @@ def analyse_materials(ob, entry, out_dir, slug):
     return records
 
 
+def split_faces(ob, spec, slug):
+    """Moves some faces of spec["material"] to a copy of it named spec["name"], so that material
+    can get its own shader (hub_props.json "shader"; owner 2026-11-30). Which faces:
+      "shade": {"maxHeightM", "minRadiusM"} - a lamp shade: within maxHeightM of the bottom and at
+               least minRadiusM from the vertical axis (both sides; the rod and canopy stay);
+      "alphaBelow": a - glass: faces whose base colour image is on average more transparent than
+               a over the face (sampled), e.g. a window's panes inside its cut-out frame."""
+    import numpy as np
+    me = ob.data
+    src = next((i for i, m in enumerate(me.materials) if m is not None and m.name == spec["material"]), None)
+    if src is None:
+        raise RuntimeError("%s: no material %s to split" % (slug, spec["material"]))
+    part = me.materials[src].copy()
+    part.name = spec["name"]
+    me.materials.append(part)
+    k = len(me.materials) - 1
+    pick = []
+    if "shade" in spec:
+        top, r0 = spec["shade"]["maxHeightM"], spec["shade"]["minRadiusM"]
+        pick = [p for p in me.polygons if p.material_index == src
+                and p.center.z <= top and math.hypot(p.center.x, p.center.y) >= r0]
+    elif "alphaBelow" in spec:
+        node = base_colour_image(me.materials[src])
+        if node is None:
+            raise RuntimeError("%s: %s has no base colour image to split by" % (slug, spec["material"]))
+        alpha = _pixels(node.image)[..., 3]
+        h, w = alpha.shape
+        uv = me.uv_layers.active
+        rng = np.random.default_rng(0)
+        for p in me.polygons:
+            if p.material_index != src:
+                continue
+            corners = np.array([uv.data[li].uv[:] for li in p.loop_indices])
+            wts = rng.random((16, len(corners)))
+            pts = (wts / wts.sum(axis=1, keepdims=True)) @ corners
+            u = np.clip((pts[:, 0] % 1.0) * (w - 1), 0, w - 1).astype(int)
+            v = np.clip((pts[:, 1] % 1.0) * (h - 1), 0, h - 1).astype(int)
+            if alpha[v, u].mean() < spec["alphaBelow"]:
+                pick.append(p)
+    else:
+        raise RuntimeError("%s: split %s needs 'shade' or 'alphaBelow'" % (slug, spec["name"]))
+    for p in pick:
+        p.material_index = k
+    area = sum(p.area for p in pick)
+    print("[props] %s split: %d faces (%.3f m2) of %s -> %s" % (slug, len(pick), area, spec["material"], spec["name"]),
+          flush=True)
+    if not pick:
+        raise RuntimeError("%s: split %s took no faces" % (slug, spec["name"]))
+
+
+def bake_bulb_data(ob, spec, slug):
+    """For HubLampShade: writes, per face corner, where the lamp's bulb is as seen from that
+    corner into the mesh's only colour attribute (exported linear): R = dot(normal, direction to
+    the bulb) * 0.5 + 0.5, G = distance to the bulb / 0.5 m (clamped to 1). The bulb is
+    spec["heightM"] above the model's origin (its bottom centre) on its vertical axis. The shader
+    reads these instead of the object transform: the hub's props are static-batched, and a
+    batched renderer's object-to-world matrix is the identity (owner 2026-12-03: the shade's
+    bulb terms came out nowhere). Corners of other materials get R 0.5, G 1 (no bulb)."""
+    me = ob.data
+    while me.color_attributes:  # removing one invalidates Python references to the others
+        me.color_attributes.remove(me.color_attributes[0])
+    col = me.color_attributes.new("BulbData", "FLOAT_COLOR", "CORNER")
+    me.calc_normals_split()
+    shade = {i for i, m in enumerate(me.materials) if m is not None and m.name == spec["material"]}
+    if not shade:
+        raise RuntimeError("%s: bulbData material %s is not on the mesh" % (slug, spec["material"]))
+    from mathutils import Vector
+    bulb = Vector((0.0, 0.0, spec["heightM"]))
+    values = [0.0] * (len(me.loops) * 4)
+    for poly in me.polygons:
+        for li in poly.loop_indices:
+            r, g = 0.5, 1.0
+            if poly.material_index in shade:
+                to = bulb - me.vertices[me.loops[li].vertex_index].co
+                d = to.length
+                to = to / d if d > 1e-6 else to
+                # Which side faces the bulb is the face's winding's call (the side Unity draws);
+                # the smoothed shading normal only refines it where it agrees: at the rim the
+                # source smooths the outside into the inside, and those outer faces read as
+                # inside (owner 2026-12-03: a white band round the shade's lower edge).
+                side = poly.normal.dot(to)
+                ndl = me.loops[li].normal.dot(to)
+                if (ndl > 0.0) != (side > 0.0):
+                    ndl = side
+                r, g = ndl * 0.5 + 0.5, min(d / BULB_DATA_RANGE_M, 1.0)
+            values[li * 4:li * 4 + 4] = (r, g, 0.0, 1.0)
+    col.data.foreach_set("color", values)
+    print("[props] %s bulb data for %s: bulb %.3f m above the origin" % (slug, spec["material"], spec["heightM"]),
+          flush=True)
+
+
+# The distance stored in bake_bulb_data's green channel spans 0..this (metres).
+BULB_DATA_RANGE_M = 0.5
+
+
+def agree_normals(ob, slug, when):
+    """Turns every shading normal that points against its face's winding (more than 90 degrees
+    from the geometric normal) to the winding's side and returns how many corners it turned.
+    Unity draws a face by its winding (back faces culled) and lights it by its normal: a
+    disagreeing normal makes a visible face shade as if it faced away (owner 2026-11-30: the
+    bookcase's top and the book rows on it were black). Two tevy book rows ship that way; a
+    face turned round by fix_double_sided must also carry its normal along."""
+    me = ob.data
+    me.calc_normals_split()
+    normals = [l.normal.copy() for l in me.loops]
+    turned = 0
+    for poly in me.polygons:
+        for li in poly.loop_indices:
+            if normals[li].dot(poly.normal) < 0.0:
+                normals[li].negate()
+                turned += 1
+    if turned:
+        me.use_auto_smooth = True
+        me.normals_split_custom_set(normals)
+    print("[props] %s normals (%s): %d of %d corners turned to their face's side" % (slug, when, turned, len(normals)),
+          flush=True)
+    return turned
+
+
+# Rays per side and reach for _sees_out, and how much more open the other side must be to turn
+# an open sheet's face round.
+OPEN_FACE_RAYS = 24
+OPEN_FACE_REACH_M = 0.6
+OPEN_FACE_MARGIN = 0.25
+
+
+def _hemisphere(n, count):
+    """count fixed directions spread over the hemisphere about n (a Fibonacci spiral)."""
+    from mathutils import Vector
+    up = Vector((0.0, 0.0, 1.0)) if abs(n.z) < 0.9 else Vector((1.0, 0.0, 0.0))
+    t = n.cross(up).normalized()
+    b = n.cross(t)
+    out = []
+    for i in range(count):
+        z = (i + 0.5) / count  # cos of the angle from n
+        r = math.sqrt(max(0.0, 1.0 - z * z))
+        a = i * 2.399963
+        out.append((t * (r * math.cos(a)) + b * (r * math.sin(a)) + n * z).normalized())
+    return out
+
+
+def _sees_out(bvh, face, side):
+    """Share of rays from face's centre, over the hemisphere on its normal's side (side +1) or the
+    other side (-1), that leave the model within OPEN_FACE_REACH_M."""
+    n = face.normal * side
+    o = face.calc_center_median() + n * 1e-4
+    free = 0
+    for d in _hemisphere(n, OPEN_FACE_RAYS):
+        hit = bvh.ray_cast(o, d, OPEN_FACE_REACH_M)
+        if hit[0] is None:
+            free += 1
+    return free / OPEN_FACE_RAYS
+
+
+def fix_double_sided(ob, slug, phase="both"):
+    """glTF doubleSided (the importer turns back-face culling off) on an opaque material: the
+    source relies on both sides being drawn, Unity's Standard culls back faces. Per connected
+    piece of such a material (vertices joined by position, so UV seams do not split it), faces wound
+    against the rest of their piece are turned (Blender's recalculate-outside on a welded copy;
+    the oak bench's seat top faced inwards); an open piece (a sheet: a pot's soil, a single-sided
+    board) also gets its back faces built in. Custom normals are
+    carried over (negated on turned and back faces). Lead 2026-11-29: the oak bench's seat and the
+    aspidistra's pot showed their insides."""
+    import bmesh
+    me = ob.data
+    wanted = {i for i, m in enumerate(me.materials) if m is not None and m.blend_method == "OPAQUE"
+              and not m.use_backface_culling}
+    if not wanted:
+        return
+    me.calc_normals_split()
+    old_normals = {}
+    for poly in me.polygons:
+        for li in poly.loop_indices:
+            old_normals[(poly.index, me.loops[li].vertex_index)] = tuple(me.loops[li].normal)
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    bm.faces.ensure_lookup_table()
+    bm.verts.ensure_lookup_table()
+    key = lambda v: (round(v.co.x, 4), round(v.co.y, 4), round(v.co.z, 4))
+    faces = [f for f in bm.faces if f.material_index in wanted]
+    parent = {f.index: f.index for f in faces}
+
+    def find(a):
+        while parent[a] != a:
+            parent[a] = parent[parent[a]]
+            a = parent[a]
+        return a
+    by_vert = {}
+    for f in faces:
+        for v in f.verts:
+            by_vert.setdefault(key(v), []).append(f.index)
+    for fl in by_vert.values():
+        r0 = find(fl[0])
+        for fi in fl[1:]:
+            r = find(fi)
+            if r != r0:
+                parent[r] = r0
+    islands = {}
+    for f in faces:
+        islands.setdefault(find(f.index), []).append(f)
+    from mathutils.bvhtree import BVHTree
+    bvh = BVHTree.FromBMesh(bm)
+    flip, double = [], []
+    closed_ok = 0
+    for isl in islands.values():
+        edges = {}
+        for f in isl:
+            ks = [key(v) for v in f.verts]
+            for i in range(len(ks)):
+                e = tuple(sorted((ks[i], ks[(i + 1) % len(ks)])))
+                edges[e] = edges.get(e, 0) + 1
+        closed = all(c >= 2 for c in edges.values())
+        # Which faces are wound against the rest: weld the piece by position in a scratch mesh,
+        # let Blender make its winding consistent (outward for a closed piece), compare.
+        tmp = bmesh.new()
+        tv = {}
+        made = []
+        for f in isl:
+            vs = []
+            for v in f.verts:
+                k = key(v)
+                if k not in tv:
+                    tv[k] = tmp.verts.new(v.co)
+                vs.append(tv[k])
+            try:
+                made.append((f, tmp.faces.new(vs)))
+            except ValueError:  # a face on the same corners twice (its own back face): leave it
+                pass
+        bmesh.ops.recalc_face_normals(tmp, faces=[t for _, t in made])
+        tmp.normal_update()
+        wrong = [f for f, t in made if f.normal.dot(t.normal) < 0]
+        tmp.free()
+        if closed:
+            flip += wrong
+            if not wrong:
+                closed_ok += 1
+        else:
+            # An open piece (a sheet) has no inside to point away from; winding it consistently
+            # turned a lamp shade's inner surface outwards. Each face instead faces the side it
+            # is seen from: the side from which more rays leave the model (the bookcase's top
+            # panel faced down into the case).
+            flip += [f for f in isl if _sees_out(bvh, f, -1.0) > _sees_out(bvh, f, 1.0) + OPEN_FACE_MARGIN]
+            double += isl
+    flipped = {f.index for f in flip}
+    flip_pieces = len({find(f.index) for f in flip})
+    double_pieces = len({find(f.index) for f in double})
+    n_faces = len(bm.faces)
+    if phase == "double":
+        flip = []  # oriented already (phase "orient", before the bakes)
+        flipped = set()
+        flip_pieces = 0
+    if phase == "orient":
+        double = []  # back faces come after the bakes
+        double_pieces = 0
+    if flip:
+        bmesh.ops.reverse_faces(bm, faces=flip, flip_multires=False)
+    face_src, vert_src = {}, {}
+    if double:
+        dup = bmesh.ops.duplicate(bm, geom=double)
+        new_faces = [g for g in dup["geom"] if isinstance(g, bmesh.types.BMFace)]
+        for src, dst in dup["face_map"].items():
+            if isinstance(src, bmesh.types.BMFace):
+                face_src[dst] = src.index
+        for src, dst in dup["vert_map"].items():
+            if isinstance(src, bmesh.types.BMVert):
+                vert_src[dst] = src.index
+        bmesh.ops.reverse_faces(bm, faces=new_faces, flip_multires=False)
+        bm.faces.index_update()
+        bm.verts.index_update()
+        face_src = {f.index: i for f, i in face_src.items()}
+        vert_src = {v.index: i for v, i in vert_src.items()}
+    bm.to_mesh(me)
+    bm.free()
+    normals = []
+    for poly in me.polygons:
+        src = poly.index if poly.index < n_faces else face_src[poly.index]
+        sign = -1.0 if (poly.index >= n_faces or src in flipped) else 1.0
+        for li in poly.loop_indices:
+            vi = me.loops[li].vertex_index
+            n = old_normals.get((src, vert_src.get(vi, vi)), (0.0, 0.0, 1.0))
+            normals.append((sign * n[0], sign * n[1], sign * n[2]))
+    me.use_auto_smooth = True
+    me.normals_split_custom_set(normals)
+    print("[props] %s double-sided (%s): %d closed pieces fine, %d turned the right way round (%d faces), "
+          "%d open pieces given back faces (%d faces)" % (slug, phase, closed_ok, flip_pieces, len(flip),
+                                                          double_pieces, len(double)), flush=True)
+
+
 def build_back_faces(ob, records):
     """Duplicate, with flipped winding, the faces of every material whose record says
     backFaces (cut-out leaves): Standard draws front faces only."""
@@ -654,6 +1368,7 @@ def convert(entry, out_root):
     slug = entry["slug"]
     bpy.ops.import_scene.gltf(filepath=entry["glb"])
     meshes = [o for o in bpy.context.scene.objects if o.type == "MESH"]
+    all_coloured = all(bool(o.data.color_attributes) for o in meshes)
     bpy.ops.object.select_all(action="DESELECT")
     for o in meshes:
         o.select_set(True)
@@ -701,6 +1416,13 @@ def convert(entry, out_root):
     drop_glass(ob)
     if entry.get("decimate"):
         decimate(ob, entry["decimate"])
+    for spec in entry.get("split", []):
+        split_faces(ob, spec, slug)
+    if not entry.get("flatDisc"):
+        # Winding first, so the bakes below (ambient occlusion, normal map) see each face from
+        # its outer side: the bookcase's top panel faced into the case and baked black.
+        fix_double_sided(ob, slug, "orient")
+        agree_normals(ob, slug, "source")
 
     out = os.path.join(out_root, slug)
     os.makedirs(out, exist_ok=True)
@@ -708,10 +1430,22 @@ def convert(entry, out_root):
         os.remove(os.path.join(out, f))
     if entry.get("flatDisc"):
         flat_disc(ob, entry["flatDisc"], out, slug)
-    elif entry.get("bakeVertexColour"):
-        chroma = vertex_colour_chroma(ob)
-        print("[props] %s vertex colour chroma %.3f" % (slug, chroma), flush=True)
-        bake_vertex_colour(ob, out, slug, int(entry.get("maxTexture", 1024)))
+    else:
+        plan = vertex_colour_plan(ob, entry, all_coloured)
+        size = int(entry.get("bakeSize", entry.get("maxTexture", 1024)))
+        print("[props] %s vertex colour -> %s" % (slug, plan), flush=True)
+        if plan == "colour":
+            bake_vertex_colour(ob, out, slug, int(entry.get("maxTexture", 1024)))
+        elif plan == "occlusion-uv0":
+            bake_vertex_occlusion_uv0(ob, out, slug, size)
+        elif plan == "occlusion-unwrap":
+            unwrap_with_occlusion(ob, out, slug, size)
+        # After the bakes: a back face built now would sit on its front face and swallow every AO
+        # ray (and give the re-unwrap overlapping charts).
+        fix_double_sided(ob, slug, "double")
+        agree_normals(ob, slug, "final")
+        if entry.get("bulbData"):
+            bake_bulb_data(ob, entry["bulbData"], slug)
     records = analyse_materials(ob, entry, out, slug)
     back = build_back_faces(ob, records)
     if back:
@@ -756,6 +1490,7 @@ def convert(entry, out_root):
         filepath=fbx, use_selection=True, apply_scale_options="FBX_SCALE_UNITS",
         axis_forward="-Z", axis_up="Y", bake_space_transform=True, object_types={"MESH"},
         mesh_smooth_type="FACE", add_leaf_bones=False, use_mesh_modifiers=True,
+        colors_type="LINEAR",  # data in the colours (bake_bulb_data), not sRGB colour
         path_mode="RELATIVE", embed_textures=False)
     tris = sum(len(p.vertices) - 2 for p in ob.data.polygons)
     size = (max(xs) - min(xs), max(zs) - min(zs), max(ys) - min(ys))  # Unity x, y(up), z

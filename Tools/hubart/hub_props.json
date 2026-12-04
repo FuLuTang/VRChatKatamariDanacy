@@ -19,8 +19,11 @@
      "mode": "opaque",
      "smoothness": 0.2,
      "metallic": 0.0,
+     "occlusion": "library-oak-bookcase_ao0.png",
      "backFaces": false,
-     "baseColor": "library-oak-bookcase_0.png"
+     "baseColor": "library-oak-bookcase_0.png",
+     "normal": "library-oak-bookcase_1.png",
+     "normalScale": 1.0
     }
    ]
   },
@@ -41,6 +44,7 @@
      "smoothness": 0.28,
      "metallic": 0.001,
      "metallicGloss": "upright-book-row_mg0.png",
+     "occlusion": "upright-book-row_ao0.png",
      "backFaces": false,
      "baseColor": "upright-book-row_0.png",
      "normal": "upright-book-row_1.png",
@@ -64,6 +68,7 @@
      "mode": "opaque",
      "smoothness": 0.252,
      "metallic": 0.0,
+     "occlusion": "book-row-with-leaning-book_ao0.png",
      "backFaces": false,
      "baseColor": "book-row-with-leaning-book_0.png",
      "normal": "book-row-with-leaning-book_1.png",
@@ -87,6 +92,7 @@
      "mode": "opaque",
      "smoothness": 0.534,
      "metallic": 0.0,
+     "occlusion": "lying-book-stack_ao0.png",
      "backFaces": false,
      "baseColor": "lying-book-stack_0.png",
      "normal": "lying-book-stack_1.png",
@@ -98,7 +104,7 @@
    "slug": "sofa",
    "source": "tevy",
    "file": "tevy/sofa_lod1.glb",
-   "maxTexture": 512,
+   "maxTexture": 1024,
    "size": [
     1.623,
     0.86,
@@ -110,6 +116,7 @@
      "mode": "opaque",
      "smoothness": 0.212,
      "metallic": 0.0,
+     "occlusion": "sofa_ao0.png",
      "backFaces": false,
      "baseColor": "sofa_0.png",
      "normal": "sofa_1.png",
@@ -133,6 +140,7 @@
      "mode": "opaque",
      "smoothness": 0.078,
      "metallic": 0.0,
+     "occlusion": "sage-linen-cushion_ao0.png",
      "backFaces": false,
      "baseColor": "sage-linen-cushion_0.png",
      "normal": "sage-linen-cushion_1.png",
@@ -156,6 +164,7 @@
      "mode": "opaque",
      "smoothness": 0.125,
      "metallic": 0.0,
+     "occlusion": "striped-lumbar-cushion_ao0.png",
      "backFaces": false,
      "baseColor": "striped-lumbar-cushion_0.png",
      "normal": "striped-lumbar-cushion_1.png",
@@ -346,22 +355,77 @@
      "metallic": 0.0,
      "backFaces": false,
      "emission": [
-      15.0,
-      12.3,
-      9.0
+      1.0,
+      0.82,
+      0.6
+     ],
+     "color": [
+      0.05,
+      0.05,
+      0.05
      ]
     },
     {
      "name": "interior-fixtures_1",
      "mode": "opaque",
-     "smoothness": 0.596,
+     "smoothness": 0.618,
      "metallic": 0.0,
      "backFaces": false,
      "baseColor": "dome-pendant-lamp_0.png",
      "normal": "dome-pendant-lamp_1.png",
      "normalScale": 1.0
+    },
+    {
+     "name": "interior-fixtures_shade",
+     "mode": "opaque",
+     "smoothness": 0.577,
+     "metallic": 0.0,
+     "backFaces": false,
+     "baseColor": "dome-pendant-lamp_0.png",
+     "normal": "dome-pendant-lamp_1.png",
+     "normalScale": 1.0,
+     "shader": "HubLampShade",
+     "shaderParams": {
+      "_BulbColor": [
+       1.0,
+       0.82,
+       0.6
+      ],
+      "_InnerTint": [
+       0.95,
+       0.9,
+       0.8
+      ],
+      "_InnerGlow": 0.8,
+      "_Transmission": 0.35,
+      "_FalloffM": 0.15,
+      "_RimColor": [
+       1.0,
+       0.9,
+       0.75
+      ],
+      "_RimStrength": 0.08,
+      "_FresnelPower": 4.0,
+      "_EmissionMax": 0.9
+     }
     }
-   ]
+   ],
+   "split": [
+    {
+     "material": "interior-fixtures_1",
+     "name": "interior-fixtures_shade",
+     "shade": {
+      "maxHeightM": 0.18,
+      "minRadiusM": 0.05
+     },
+     "notes": "owner 2026-11-30: the shade (both sides; the rod and canopy keep interior-fixtures_1) gets its own material, drawn by Art/Hub/Shaders/HubLampShade.shader"
+    }
+   ],
+   "bulbData": {
+    "material": "interior-fixtures_shade",
+    "heightM": 0.097,
+    "notes": "where the bulb is for HubLampShade, written into the mesh's vertex colours (import_props.bake_bulb_data): the props are static-batched, so the shader cannot use the object transform (owner 2026-12-03)"
+   }
   },
   {
    "slug": "potted-houseplant",
@@ -437,7 +501,7 @@
    "slug": "oak-plank-bench",
    "source": "tevy",
    "file": "tevy/oak-plank-bench_lod0.glb",
-   "maxTexture": 512,
+   "maxTexture": 1024,
    "size": [
     3.0,
     0.46,
@@ -449,6 +513,7 @@
      "mode": "opaque",
      "smoothness": 0.201,
      "metallic": 0.0,
+     "occlusion": "oak-plank-bench_ao0.png",
      "backFaces": false,
      "baseColor": "oak-plank-bench_0.png",
      "normal": "oak-plank-bench_1.png",
@@ -457,55 +522,10 @@
    ]
   },
   {
-   "slug": "empty-mall-bench",
-   "source": "tevy",
-   "file": "tevy/empty-mall-bench_lod2.glb",
-   "maxTexture": 512,
-   "size": [
-    1.8,
-    0.891,
-    0.653
-   ],
-   "materials": [
-    {
-     "name": "empty-mall-bench_lod2",
-     "mode": "opaque",
-     "smoothness": 0.544,
-     "metallic": 0.0,
-     "backFaces": false,
-     "baseColor": "empty-mall-bench_0.png"
-    }
-   ]
-  },
-  {
-   "slug": "gold-cup-trophy",
-   "source": "tevy",
-   "file": "tevy/gold-cup-trophy_lod2.glb",
-   "maxTexture": 512,
-   "size": [
-    0.319,
-    0.54,
-    0.319
-   ],
-   "materials": [
-    {
-     "name": "winners-podium_2",
-     "mode": "opaque",
-     "smoothness": 0.825,
-     "metallic": 0.818,
-     "metallicGloss": "gold-cup-trophy_mg0.png",
-     "backFaces": false,
-     "baseColor": "gold-cup-trophy_0.png",
-     "normal": "gold-cup-trophy_1.png",
-     "normalScale": 1.0
-    }
-   ]
-  },
-  {
    "slug": "a-frame-chalkboard-sign",
    "source": "tevy",
    "file": "tevy/a-frame-chalkboard-sign_lod1.glb",
-   "maxTexture": 512,
+   "maxTexture": 1024,
    "size": [
     0.624,
     0.991,
@@ -517,32 +537,10 @@
      "mode": "opaque",
      "smoothness": 0.205,
      "metallic": 0.006,
+     "occlusion": "a-frame-chalkboard-sign_ao0.png",
      "backFaces": false,
      "baseColor": "a-frame-chalkboard-sign_0.png",
      "normal": "a-frame-chalkboard-sign_1.png",
-     "normalScale": 1.0
-    }
-   ]
-  },
-  {
-   "slug": "wooden-crate",
-   "source": "tevy",
-   "file": "tevy/wooden-crate_lod1.glb",
-   "maxTexture": 512,
-   "size": [
-    0.603,
-    0.604,
-    0.603
-   ],
-   "materials": [
-    {
-     "name": "crate_wood_1",
-     "mode": "opaque",
-     "smoothness": 0.151,
-     "metallic": 0.0,
-     "backFaces": false,
-     "baseColor": "wooden-crate_0.png",
-     "normal": "wooden-crate_1.png",
      "normalScale": 1.0
     }
    ]
@@ -597,9 +595,9 @@
     {
      "name": "Urban_Miscellaneous_Window_Arched_Mixed_Weathered_xivofg0dw_Low",
      "mode": "cutout",
-     "smoothness": 0.644,
+     "smoothness": 0.494,
      "metallic": 0.0,
-     "metallicGloss": "fab-urban-arched-window_mg0.png",
+     "occlusion": "fab-urban-arched-window_ao0.png",
      "cutoff": 0.5,
      "backFaces": false,
      "baseColor": "fab-urban-arched-window_0.png",
@@ -610,6 +608,41 @@
       0.95,
       0.86
      ]
+    },
+    {
+     "name": "window_glass",
+     "mode": "cutout",
+     "smoothness": 0.948,
+     "metallic": 0.0,
+     "occlusion": "fab-urban-arched-window_ao0.png",
+     "cutoff": 0.5,
+     "backFaces": false,
+     "baseColor": "fab-urban-arched-window_0.png",
+     "normal": "fab-urban-arched-window_1.png",
+     "normalScale": 1.0,
+     "shader": "HubWindowGlass",
+     "shaderParams": {
+      "_Tint": [
+       0.86,
+       0.92,
+       0.95
+      ],
+      "_CenterAlpha": 0.05,
+      "_EdgeAlpha": 0.35,
+      "_FresnelPower": 5.0,
+      "_ReflectionStrength": 0.45,
+      "_ReflectionMip": 2.0
+     },
+     "renderQueue": 2503,
+     "bakeSeeThrough": true
+    }
+   ],
+   "split": [
+    {
+     "material": "Urban_Miscellaneous_Window_Arched_Mixed_Weathered_xivofg0dw_Low",
+     "name": "window_glass",
+     "alphaBelow": 0.5,
+     "notes": "owner 2026-11-30: the panes (the base image's transparent texels inside the cut-out frame) become their own material, drawn by Art/Hub/Shaders/HubWindowGlass.shader"
     }
    ]
   },
@@ -634,6 +667,7 @@
      "mode": "opaque",
      "smoothness": 0.124,
      "metallic": 0.0,
+     "occlusion": "fab-wooden-beam_ao0.png",
      "backFaces": false,
      "baseColor": "fab-wooden-beam_0.png",
      "normal": "fab-wooden-beam_1.png",
@@ -651,7 +685,8 @@
     "baseColor": "fab/stools_tex/Unity/T_Stylized_Stool_01/T_Stylized_Stool_01_BaseColor.tga",
     "normal": "fab/stools_tex/Unity/T_Stylized_Stool_01/T_Stylized_Stool_01_Normal.tga",
     "roughness": "fab/stools_tex/Unity/T_Stylized_Stool_01/T_Stylized_Stool_01_Roughness.tga",
-    "metallic": "fab/stools_tex/Unity/T_Stylized_Stool_01/T_Stylized_Stool_01_Metallic.tga"
+    "metallic": "fab/stools_tex/Unity/T_Stylized_Stool_01/T_Stylized_Stool_01_Metallic.tga",
+    "occlusion": "fab/stools_tex/Unity/T_Stylized_Stool_01/T_Stylized_Stool_01_AO.tga"
    },
    "size": [
     0.518,
@@ -664,6 +699,7 @@
      "mode": "opaque",
      "smoothness": 0.0,
      "metallic": 0.0,
+     "occlusion": "fab-stylized-stools_ao0.png",
      "backFaces": false,
      "baseColor": "fab-stylized-stools_0.png",
      "normal": "fab-stylized-stools_1.png",

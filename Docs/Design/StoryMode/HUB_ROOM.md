@@ -8,7 +8,7 @@
 - 回合仍只有 `StoryRoundController` 的 Idle / Running / Presenting / Result。到点冻结 → Presenting → 完整 Result 卡显示 **8 秒** → 自动下车并回大厅。8 秒从 launcher 观察到 Result 起算，不把 Presenting 算进阅读时间；字段 `HubLevelLauncher.resultReturnSeconds` 可配，非有限值或负值回落 8 秒，0 表示 Result 后立即返回。
 - Result 卡保留「回大厅」「再来一次」。回大厅不必等满 8 秒。重试取消自动返回；若自动返回已请求退座，取消后等待座位报空与传送冷却，再由同一个 launcher 开始，不与迟到的退座回调抢座。
 - 返回先走 `BallRideStation.RequestExit()`（缺 seat 才用 VRCStation 后备），等 `IsLocalPlayerSeated()==false`，再空一帧传送。10帧仍在座则在结果卡显示「请先下车，正在重试回大厅…」，每1秒复查一次；骑乘组件的IsExitPending已接管每秒ExitStation重发，launcher不重复发。直到确认退座或点「再来一次」取消返回链，不假装到达、不关岛。
-- 到达大厅经测距确认后 `ParkActiveIsland()`；清自动返回、重试与传送标记，解除本次传送冷却。面板下一次明确点击即可重新选择任意关。回合保留 Result 和冻结值，不偷偷把结果清零；同关走现有 `RequestRetry()`，换关走 `TryActivate` / `SelectLevel`。
+- 到达大厅后由 `HubLevelLauncher.LeaveLevel()` 统一完成关卡收尾（拾取场复位、电机 `ClearWorld()`、回合 `ReturnToIdle()`）；岛开关随后按玩家位置规则处理，大厅时全关。岛开关及收尾细节见 [ALL_MAPS_HUB §3.1/§3.2](<ALL_MAPS_HUB.md>)。面板下一次明确点击即可重新选择任意关。
 - 自由练习没有计时结算与结果卡，仍通过关内返回按钮离开。允许放弃的计时关在 Running 时点回大厅先 `AbortRound()`；被放弃的局不自动排结果返回计时。
 
 ## 代码与职责
@@ -65,7 +65,7 @@
 房间在 Blender 里建模：[build_hub_hall.py](<../../../Tools/hubart/build_hub_hall.py>)（共用部件在 [hub_blender_parts.py](<../../../Tools/hubart/hub_blender_parts.py>)）读 [hub_layout.json](<../../../Tools/hubart/hub_layout.json>)（schema `/3`，`hall` 段），生成 `Art/Hub/HubRoomArt.fbx`，只含大厅本体：墙、拱门隔墙、矮栏、地面、白灰顶、方形准备区、星形镶嵌、板框；窗外远景不在里面（见下文「窗外远景」）。用 Windows 无头 Blender 3.6 生成；光照在 Blender 烘焙，先烘中庭北墙一段做试验，环境光遮蔽只走烘焙、不做开关（owner 2026-11-27，依据 `.work/notes/research/ao_options.md`）。导出后用 [verify_hub_fbx.py](<../../../Tools/hubart/verify_hub_fbx.py>) 核对外形尺寸和 4 个板锚点。风格是方向一「暖木纸屋」（owner 2026-11-21），目标效果图 `.work/hub_design_v2/dir1_panorama.png`。
 
 布局 B v2（owner 2026-11-23）：16 × 8 m，墙高 4.2 m，墙面为石灰抹灰，下接 1.0 m 灰棕木护墙板（整圈连续），顶缘胡桃木压条，窗台抬到 1.05 m（owner 2026-11-27），白灰平顶加单根木梁（owner 2026-11-26）。两道带拱门的隔墙（x = ±3.2，拱下南段是矮木栏）把大厅分成三区：
-- **左区 = 多人对战区**：水磨石地面；方形准备区 3.2 × 3.2 m，站得下 8 人，加入判定用 VRChat 官方玩家触发区，owner 2026-11-26；西墙是对战选图板 `VersusMaps`；北墙是对战状态屏 `VersusStatus`，下面是三阶领奖台加金杯；南侧两排观众长凳。
+- **左区 = 多人对战区**：水磨石地面；方形准备区 3.2 × 3.2 m，站得下 8 人，加入判定用 VRChat 官方玩家触发区，owner 2026-11-26；西墙木板 `VersusMaps` 放游戏菜单与状态（选图、名单、倒计时、加入状态、观战操作）；北墙黑板 `VersusStatus` 放观战画面与对局结果。不设观众长凳，也不设固定领奖台：领奖台只在一局结束、全员回到对战区面向黑板时，作为实景结算演出出现（逐项指标揭晓、各人分数台升起，最后揭晓最高者；owner 2026-11-30，设计见 `.work/notes/reports/vs_panel_design.md`）。
 - **中庭**：北墙三扇拱窗；圆毯、长凳；右前方立着 A 字小黑板，只做宣传页；出生点背后的南墙上挂一块大面板 `Panel`（5.2 × 2.6 m，中心离地 1.7 m，一个外框），定为方向一「两页大书」（owner 2026-11-27）：怎么玩、设置两页，玩过任一关就默认翻到设置页，会话内记住；「还原设置」还原除语言和球样式外的 12 项，3 秒内点两次；三种短动效，低特效时跳过。详见 [OPEN_DECISIONS](<../../OPEN_DECISIONS.md>)「Owner decisions 2026-11-27」。
 - **右区 = 单人区**：毛毡地面 B（深浅格绒面，owner 2026-11-27）；东墙是选关板 `Levels`；北墙有书架、沙发，以及两幅高低错开的挂画。北墙那扇窗已去掉，全场共 6 扇窗（owner 2026-11-27）。
 

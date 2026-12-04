@@ -524,14 +524,21 @@ namespace VRCKatamari.Editor.Hub
                 Fail("export", errors.Count > 0 ? string.Join("; ", errors.ToArray()) : "the bake inputs cannot be read");
                 return;
             }
+            List<HubLightmapBake.ProbePoint> hubProbes = HubProbes(center.position);
+            if (hubProbes.Count == 0)
+            {
+                Fail("export", "the scene has no baked light probes in the hub: run Generate Lighting in the Lighting window first");
+                return;
+            }
             string json = HubLightmapBake.LayoutJson(SceneManager.GetActiveScene().path, center.position, maps,
-                placements, lights, layout.Lighting, input);
+                placements, lights, layout.Lighting, input, hubProbes);
             string dir = Path.Combine(LevelPaths.RepoRoot(), BakeFolderRepoPath);
             Directory.CreateDirectory(dir);
             string file = Path.Combine(dir, "lightmap_layout.json");
             File.WriteAllText(file, json, new UTF8Encoding(false));
             Debug.Log("[hub-bake] exported " + placements.Count + " placements in " + maps.Count + " lightmap(s), "
-                + lights.Count + " lights, layout " + HubLightmapBake.Short(HubLightmapBake.LayoutHash(placements))
+                + lights.Count + " lights, " + hubProbes.Count + " hub light probes, layout "
+                + HubLightmapBake.Short(HubLightmapBake.LayoutHash(placements))
                 + ", inputs " + HubLightmapBake.Short(input) + " -> " + file);
         }
 
@@ -619,12 +626,16 @@ namespace VRCKatamari.Editor.Hub
                 InputHash = input,
                 AoStrength = result.AoStrength,
                 AppliedUtc = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture),
+                // the light probes are written by their own menu, after this one (see ApplyBlenderLightProbes)
+                ProbesHash = "",
             };
             File.WriteAllText(Path.Combine(LevelPaths.RepoRoot(), ManifestRepoPath), HubLightmapBake.ManifestJson(manifest),
                 new UTF8Encoding(false));
             EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
             Debug.Log("[hub-bake] applied " + result.Files.Count + " lightmap(s), AO " + result.AoStrength.ToString("0.##", CultureInfo.InvariantCulture)
-                + ", rebaked " + probes + " reflection probe(s); save the scene");
+                + ", rebaked " + probes + " reflection probe(s)"
+                + (result.Probes.Count > 0 ? "; the light probes next: " + MenuRoot + "Check Blender Light Probes (Dry Run), then "
+                    + MenuRoot + "Apply Blender Light Probes" : "") + "; save the scene");
         }
 
         // Folder (under Assets, deleted again) where a Blender EXR is imported to read its texels:
@@ -697,6 +708,319 @@ namespace VRCKatamari.Editor.Hub
                 px[i * 4 + 3] = colours[i].a;
             }
             return px;
+        }
+
+        // ------------------------------------------------------------ light probes (Blender) ---
+
+        /// <summary>The scene's baked light probes within <see cref="HubRadiusM"/> of the hub centre, hub-local.</summary>
+        private static List<HubLightmapBake.ProbePoint> HubProbes(Vector3 hub)
+        {
+            var list = new List<HubLightmapBake.ProbePoint>();
+            LightProbes lp = LightmapSettings.lightProbes;
+            if (lp == null) return list;
+            Vector3[] positions = lp.positions;
+            for (int i = 0; i < positions.Length; i++)
+            {
+                if (Vector3.Distance(positions[i], hub) < HubRadiusM)
+                    list.Add(new HubLightmapBake.ProbePoint { Index = i, Position = positions[i] - hub });
+            }
+            return list;
+        }
+
+        private sealed class ProbePlan
+        {
+            public int Count;
+            public readonly List<int> SceneIndex = new List<int>();
+            public readonly List<Vector3> Position = new List<Vector3>(); // world, as the scene had it when planned
+            public readonly List<SphericalHarmonicsL2> Solved = new List<SphericalHarmonicsL2>();
+            public float WorstResidual;          // absolute, in light units
+            public float WorstRelative;          // of the probe's brightest direction
+            public Vector3 WorstAt;              // hub-local
+            public string Scene;
+        }
+
+        private static string EditorStateRefusal(LightProbes lp, int toWrite)
+        {
+            return HubProbeMath.WriteRefusal(Lightmapping.isRunning, EditorApplication.isCompiling,
+                EditorApplication.isUpdating, EditorApplication.isPlayingOrWillChangePlaymode,
+                lp != null ? lp.count : 0, lp != null ? lp.positions.Length : 0, lp != null ? lp.bakedProbes.Length : 0,
+                toWrite < 0 && lp != null ? lp.count : toWrite);
+        }
+
+        /// <summary>
+        /// Everything about writing the Blender probes that can be checked without writing: the
+        /// result belongs to the hall as it is and its lightmap was applied (the manifest), the
+        /// editor is quiet and the scene's probe set whole, every hub probe matches a baked one by
+        /// position (1 mm), and each one's SH fits its 26 values with Unity's own basis. The reason
+        /// it cannot go ahead, or null with the plan. Reads only: the dry run and the write share it.
+        /// </summary>
+        private static string PrepareProbes(out ProbePlan plan)
+        {
+            plan = null;
+            const string rebake = ": export the layout again and rebake";
+            var errors = new List<string>();
+            HubRoomLayout layout;
+            if (!HubRoomLayout.TryLoad(out layout, errors) || layout.Lighting == null)
+                return errors.Count > 0 ? string.Join("; ", errors.ToArray()) : "the hub layout has no hall.lighting";
+            string resultPath = Path.Combine(LevelPaths.RepoRoot(), ResultRepoPath);
+            if (!File.Exists(resultPath)) return "no Blender result at " + resultPath;
+            HubLightmapBake.BakeResult result;
+            if (!HubLightmapBake.TryParseResult(File.ReadAllText(resultPath), out result, errors))
+                return string.Join("; ", errors.ToArray());
+            if (result.Probes.Count == 0)
+                return "the Blender result has no light probes (baked before the hub's probes came from Blender)" + rebake;
+            string input = CurrentInputHash(layout);
+            if (result.InputHash != input)
+                return "the Blender result was baked from inputs " + HubLightmapBake.Short(result.InputHash)
+                    + " but the hall is now " + HubLightmapBake.Short(input) + rebake;
+            string scene = SceneManager.GetActiveScene().path;
+            HubLightmapBake.ManifestEntry entry;
+            if (!HubLightmapBake.ParseManifest(ReadRepoFile(ManifestRepoPath), errors).TryGetValue(scene, out entry)
+                    || entry.InputHash != result.InputHash)
+                return "this result's lightmap is not applied in " + scene + " yet: run " + MenuRoot + "Apply Blender Lightmap first";
+
+            LightProbes lp = LightmapSettings.lightProbes;
+            string state = EditorStateRefusal(lp, -1);
+            if (state != null) return state;
+            Transform hubCentre = HubAssembler.FindRoot(SceneManager.GetActiveScene(), HubAssembler.HubCenterName);
+            Vector3 hub = hubCentre != null ? hubCentre.position : HubAssembler.HubCenterPosition;
+            List<HubLightmapBake.ProbePoint> sceneProbes = HubProbes(hub);
+            var scenePos = new List<Vector3>();
+            foreach (HubLightmapBake.ProbePoint p in sceneProbes) scenePos.Add(p.Position);
+            var bakedPos = new List<Vector3>();
+            foreach (HubLightmapBake.BakedProbe b in result.Probes) bakedPos.Add(b.Position);
+            int[] bakedOf;
+            string mismatch = HubProbeMath.MatchProbes(scenePos, bakedPos, 0.001f, out bakedOf);
+            if (mismatch != null) return mismatch + rebake;
+
+            // each coefficient's response in the result's directions, from Unity's own evaluation
+            Vector3[] dirs = result.ProbeDirections.ToArray();
+            var basis = new float[dirs.Length, HubProbeMath.Coefficients];
+            var response = new Color[dirs.Length];
+            for (int k = 0; k < HubProbeMath.Coefficients; k++)
+            {
+                var unit = new SphericalHarmonicsL2();
+                for (int ch = 0; ch < 3; ch++) unit[ch, k] = 1f;
+                unit.Evaluate(dirs, response);
+                for (int i = 0; i < dirs.Length; i++) basis[i, k] = response[i].r;
+            }
+            var made = new ProbePlan { Count = lp.count, Scene = scene };
+            Vector3[] positions = lp.positions;
+            var values = new float[dirs.Length];
+            for (int s = 0; s < sceneProbes.Count; s++)
+            {
+                HubLightmapBake.BakedProbe b = result.Probes[bakedOf[s]];
+                var sh = new SphericalHarmonicsL2();
+                float peak = 0f, miss = 0f;
+                for (int ch = 0; ch < 3; ch++)
+                {
+                    for (int i = 0; i < dirs.Length; i++)
+                    {
+                        values[i] = b.Light[i][ch];
+                        peak = Math.Max(peak, values[i]);
+                    }
+                    float[] c;
+                    if (!HubProbeMath.Solve(basis, values, out c))
+                        return "the Blender result's " + dirs.Length + " probe directions cannot determine 9 SH coefficients" + rebake;
+                    miss = Math.Max(miss, HubProbeMath.Residual(basis, c, values));
+                    for (int k = 0; k < HubProbeMath.Coefficients; k++) sh[ch, k] = c[k];
+                }
+                made.WorstResidual = Math.Max(made.WorstResidual, miss);
+                float relative = HubProbeMath.RelativeResidual(miss, peak);
+                if (relative > made.WorstRelative)
+                {
+                    made.WorstRelative = relative;
+                    made.WorstAt = b.Position;
+                }
+                made.SceneIndex.Add(sceneProbes[s].Index);
+                made.Position.Add(positions[sceneProbes[s].Index]);
+                made.Solved.Add(sh);
+            }
+            if (made.WorstRelative > HubProbeMath.MaxRelativeResidual)
+                return "the SH fit of the probe at " + made.WorstAt.ToString("F2") + " (hub-local) misses its Blender values by "
+                    + (made.WorstRelative * 100f).ToString("0.0", CultureInfo.InvariantCulture) + " % of its brightest direction (more than "
+                    + (HubProbeMath.MaxRelativeResidual * 100f).ToString("0", CultureInfo.InvariantCulture)
+                    + " %, the most real lighting can): the result's probe data is wrong" + rebake;
+            plan = made;
+            return null;
+        }
+
+        private static float[] Flat(SphericalHarmonicsL2 sh)
+        {
+            var f = new float[27];
+            for (int ch = 0; ch < 3; ch++)
+                for (int k = 0; k < 9; k++) f[ch * 9 + k] = sh[ch, k];
+            return f;
+        }
+
+        /// <summary>
+        /// Read-only: every check of <see cref="ApplyBlenderLightProbes"/> and the fit, with what it
+        /// would write (count, fit residual, the light at the atrium's eye height); writes nothing.
+        /// </summary>
+        [MenuItem(MenuRoot + "Check Blender Light Probes (Dry Run)")]
+        public static void CheckBlenderLightProbes()
+        {
+            ProbePlan plan;
+            string refusal = PrepareProbes(out plan);
+            if (refusal != null)
+            {
+                Fail("light probe dry run", refusal);
+                return;
+            }
+            Debug.Log("[hub-bake] light probe dry run: OK, nothing written. Would write " + plan.SceneIndex.Count + " of "
+                + plan.Count + " probes (the other " + (plan.Count - plan.SceneIndex.Count) + " stay); fit residual up to "
+                + plan.WorstResidual.ToString("0.000", CultureInfo.InvariantCulture) + " ("
+                + (plan.WorstRelative * 100f).ToString("0.0", CultureInfo.InvariantCulture) + " % of its probe's brightest direction, at "
+                + plan.WorstAt.ToString("F2") + "); atrium eye height up/down/+x "
+                + EyeLight(plan) + " (Unity's now: " + EyeLightNow() + ")");
+        }
+
+        private static string EyeLight(ProbePlan plan)
+        {
+            // the planned probe nearest the atrium's eye height
+            Transform hubCentre = HubAssembler.FindRoot(SceneManager.GetActiveScene(), HubAssembler.HubCenterName);
+            Vector3 eye = (hubCentre != null ? hubCentre.position : HubAssembler.HubCenterPosition) + new Vector3(0f, 1.2f, 0f);
+            int best = 0;
+            for (int i = 1; i < plan.Position.Count; i++)
+                if ((plan.Position[i] - eye).sqrMagnitude < (plan.Position[best] - eye).sqrMagnitude) best = i;
+            var light = new Color[3];
+            plan.Solved[best].Evaluate(new[] { Vector3.up, Vector3.down, Vector3.right }, light);
+            return light[0].ToString("F2") + " " + light[1].ToString("F2") + " " + light[2].ToString("F2");
+        }
+
+        private static string EyeLightNow()
+        {
+            Transform hubCentre = HubAssembler.FindRoot(SceneManager.GetActiveScene(), HubAssembler.HubCenterName);
+            Vector3 eye = (hubCentre != null ? hubCentre.position : HubAssembler.HubCenterPosition) + new Vector3(0f, 1.2f, 0f);
+            SphericalHarmonicsL2 sh;
+            LightProbes.GetInterpolatedProbe(eye, null, out sh);
+            var light = new Color[3];
+            sh.Evaluate(new[] { Vector3.up, Vector3.down, Vector3.right }, light);
+            return light[0].ToString("F2") + " " + light[1].ToString("F2") + " " + light[2].ToString("F2");
+        }
+
+        /// <summary>
+        /// Writes the Blender-baked hub light probes, as its own menu call after Apply Blender
+        /// Lightmap - never in the call that re-imports the lightmap (owner/Lead 2026-12-03: that
+        /// crashed the Editor in LightProbes::SetBakedCoefficientsSubset). Checks as the dry run
+        /// does and writes in this same call, synchronously: a write deferred to EditorApplication
+        /// .delayCall never ran while the Editor was not in front, and the menu looked done (owner
+        /// 2026-12-04). It either ends with the "wrote ... probes" line or with an error.
+        /// </summary>
+        [MenuItem(MenuRoot + "Apply Blender Light Probes")]
+        public static void ApplyBlenderLightProbes()
+        {
+            ProbePlan plan;
+            string refusal = PrepareProbes(out plan);
+            if (refusal != null)
+            {
+                Fail("light probes", refusal);
+                return;
+            }
+            WriteProbes(plan);
+        }
+
+        private static void WriteProbes(ProbePlan plan)
+        {
+            if (SceneManager.GetActiveScene().path != plan.Scene)
+            {
+                Fail("light probes", "the active scene changed since the check");
+                return;
+            }
+            LightProbes lp = LightmapSettings.lightProbes; // fetched now, never kept across editor ticks
+            SphericalHarmonicsL2[] before = lp != null ? lp.bakedProbes : new SphericalHarmonicsL2[0];
+            string state = EditorStateRefusal(lp, before.Length);
+            if (state == null && lp.count != plan.Count)
+                state = "the scene now has " + lp.count + " light probes, the check saw " + plan.Count;
+            if (state == null)
+            {
+                Vector3[] positions = lp.positions;
+                for (int i = 0; i < plan.SceneIndex.Count && state == null; i++)
+                {
+                    if ((positions[plan.SceneIndex[i]] - plan.Position[i]).sqrMagnitude > 1e-8f)
+                        state = "light probe " + plan.SceneIndex[i] + " moved since the check";
+                }
+            }
+            if (state != null)
+            {
+                Fail("light probes", state + ": nothing written; wait until the Editor is idle and run Apply Blender Light Probes again");
+                return;
+            }
+
+            var written = (SphericalHarmonicsL2[])before.Clone();
+            for (int i = 0; i < plan.SceneIndex.Count; i++) written[plan.SceneIndex[i]] = plan.Solved[i];
+            lp.bakedProbes = written;
+            EditorUtility.SetDirty(lp);
+            if (Lightmapping.lightingDataAsset != null) EditorUtility.SetDirty(Lightmapping.lightingDataAsset);
+            AssetDatabase.SaveAssets();
+
+            LightProbes again = LightmapSettings.lightProbes;
+            SphericalHarmonicsL2[] back = again != null ? again.bakedProbes : null;
+            if (back == null || back.Length != before.Length)
+            {
+                Fail("light probes", "the light probes read back are not the ones written (count " + (back == null ? 0 : back.Length)
+                    + ", wrote " + before.Length + ")");
+                return;
+            }
+            var hubSet = new HashSet<int>(plan.SceneIndex);
+            float worst = 0f;
+            int otherChanged = 0;
+            for (int i = 0; i < back.Length; i++)
+            {
+                float[] b = Flat(back[i]);
+                float[] w = Flat(written[i]);
+                for (int k = 0; k < 27; k++)
+                {
+                    float d = Math.Abs(b[k] - w[k]);
+                    if (hubSet.Contains(i)) worst = Math.Max(worst, d);
+                    else if (d != 0f) { otherChanged++; break; }
+                }
+            }
+            if (worst >= 1e-4f || otherChanged > 0)
+            {
+                Fail("light probes", "the light probes read back differ: hub probes up to " + worst.ToString("G3", CultureInfo.InvariantCulture)
+                    + ", other probes changed " + otherChanged);
+                return;
+            }
+            var hashed = new List<float[]>();
+            foreach (int i in plan.SceneIndex) hashed.Add(Flat(back[i]));
+            string probesHash = HubLightmapBake.ProbesHash(hashed);
+            var errors = new List<string>();
+            var manifest = HubLightmapBake.ParseManifest(ReadRepoFile(ManifestRepoPath), errors);
+            HubLightmapBake.ManifestEntry entry;
+            if (manifest.TryGetValue(plan.Scene, out entry))
+            {
+                entry.ProbesHash = probesHash;
+                manifest[plan.Scene] = entry;
+                File.WriteAllText(Path.Combine(LevelPaths.RepoRoot(), ManifestRepoPath), HubLightmapBake.ManifestJson(manifest),
+                    new UTF8Encoding(false));
+            }
+            EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
+            Debug.Log("[hub-bake] wrote " + plan.SceneIndex.Count + " hub light probes from Blender (fit residual up to "
+                + plan.WorstResidual.ToString("0.0000", CultureInfo.InvariantCulture) + "), read back within "
+                + worst.ToString("G2", CultureInfo.InvariantCulture) + "; the other " + (back.Length - plan.SceneIndex.Count)
+                + " probes (islands) unchanged; probes " + HubLightmapBake.Short(probesHash) + ". Save the scene, then run "
+                + MenuRoot + "Check Lighting Outside The Hub");
+        }
+
+        /// <summary>
+        /// "Blender" when the scene's hub probes are the ones Apply wrote (the manifest's hash),
+        /// "Unity" when they are not (Generate Lighting ran after Apply: apply again), "none" when
+        /// nothing was applied.
+        /// </summary>
+        private static string ProbeSource(Vector3 hub)
+        {
+            var errors = new List<string>();
+            HubLightmapBake.ManifestEntry entry;
+            if (!HubLightmapBake.ParseManifest(ReadRepoFile(ManifestRepoPath), errors)
+                    .TryGetValue(SceneManager.GetActiveScene().path, out entry) || string.IsNullOrEmpty(entry.ProbesHash))
+                return "none";
+            LightProbes lp = LightmapSettings.lightProbes;
+            if (lp == null) return "none";
+            SphericalHarmonicsL2[] baked = lp.bakedProbes;
+            var hashed = new List<float[]>();
+            foreach (HubLightmapBake.ProbePoint p in HubProbes(hub)) hashed.Add(Flat(baked[p.Index]));
+            return HubLightmapBake.ProbesHash(hashed) == entry.ProbesHash ? "Blender" : "Unity";
         }
 
         private static int RebakeReflectionProbes()
@@ -795,6 +1119,31 @@ namespace VRCKatamari.Editor.Hub
             report.AppendLine("  ambient probe L0 (r, g, b): " + sh[0, 0].ToString("0.0000", CultureInfo.InvariantCulture) + ", "
                 + sh[1, 0].ToString("0.0000", CultureInfo.InvariantCulture) + ", " + sh[2, 0].ToString("0.0000", CultureInfo.InvariantCulture)
                 + "; environment " + HubLightmapBake.Short(environment));
+            // The hub's own probes (not in the fingerprint): where they come from, and the light a
+            // white surface gets at the atrium's eye height, to compare with the lightmap.
+            string source = ProbeSource(hub);
+            SphericalHarmonicsL2 eye;
+            LightProbes.GetInterpolatedProbe(hub + new Vector3(0f, 1.2f, 0f), null, out eye);
+            var probeDirs = new[] { Vector3.up, Vector3.down, Vector3.right };
+            var probeLight = new Color[3];
+            eye.Evaluate(probeDirs, probeLight);
+            report.AppendLine("  hub light probes: source " + source + "; atrium eye height up/down/+x "
+                + probeLight[0].ToString("F2") + " " + probeLight[1].ToString("F2") + " " + probeLight[2].ToString("F2"));
+            int islandProbes = 0;
+            var islandText = new StringBuilder();
+            if (LightmapSettings.lightProbes != null)
+            {
+                Vector3[] positions = LightmapSettings.lightProbes.positions;
+                SphericalHarmonicsL2[] baked = LightmapSettings.lightProbes.bakedProbes;
+                for (int i = 0; i < positions.Length; i++)
+                {
+                    if (Vector3.Distance(positions[i], hub) < HubRadiusM) continue;
+                    islandProbes++;
+                    foreach (float v in Flat(baked[i])) islandText.Append(v.ToString("R", CultureInfo.InvariantCulture)).Append(',');
+                }
+            }
+            report.AppendLine("  island light probes: " + islandProbes + ", hash "
+                + HubLightmapBake.Short(HubLightmapBake.Sha256(Encoding.UTF8.GetBytes(islandText.ToString()))));
             lines.Sort(StringComparer.Ordinal);
             string fingerprint = HubLightmapBake.Sha256(Encoding.UTF8.GetBytes(string.Join("\n", lines.ToArray())));
             Debug.Log("[hub-bake] outside the hub (> " + HubRadiusM + " m): " + lines.Count + " entries; lightmap-static renderers "

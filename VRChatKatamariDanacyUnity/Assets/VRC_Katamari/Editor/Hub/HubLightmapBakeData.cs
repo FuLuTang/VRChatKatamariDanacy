@@ -39,6 +39,9 @@ namespace VRCKatamari.Editor.Hub
         /// <summary>Unity intensity -> Blender watts, per light kind (spot, area, point).</summary>
         public float BlenderSpot = 100f, BlenderArea = 20f, BlenderPoint = 60f;
         public float ProbeSpacingM = 1f, ProbeWallMarginM = 0.3f;
+        /// <summary>No probe closer than this to a pendant light: a probe right under a lamp's own
+        /// light sees it at a few centimetres and lights the lamp (sampled there) dead white.</summary>
+        public float ProbeLightClearanceM;
         public float[] ProbeHeightsM = { 0.3f, 1.2f, 2.2f };
         public int ReflectionResolution = 128;
 
@@ -120,6 +123,7 @@ namespace VRCKatamari.Editor.Hub
             {
                 r.ProbeSpacingM = probes.GetFloat("spacingM", r.ProbeSpacingM);
                 r.ProbeWallMarginM = probes.GetFloat("wallMarginM", r.ProbeWallMarginM);
+                r.ProbeLightClearanceM = probes.GetFloat("lightClearanceM", 0f);
                 r.ReflectionResolution = probes.GetInt("reflectionResolution", r.ReflectionResolution);
                 LevelJsonNode heights = probes.Get("heightsM");
                 if (heights != null)
@@ -328,6 +332,8 @@ namespace VRCKatamari.Editor.Hub
                         bool blocked = false;
                         for (int b = 0; b < boxes.Count && !blocked; b++)
                             blocked = boxes[b].Intersects(at - grow, at + grow);
+                        for (int l = 0; l < layout.Pendants.Count && !blocked; l++)
+                            blocked = Vector3.Distance(at, layout.Pendants[l]) < g.ProbeLightClearanceM;
                         if (!blocked) points.Add(at);
                     }
                 }
@@ -489,8 +495,23 @@ namespace VRCKatamari.Editor.Hub
         /// axes) with their Blender conversion, the AO and bake settings, the input hash and the
         /// layout hash. Blender copies <c>layoutHash</c> and <c>inputHash</c> into its result.
         /// </summary>
+        /// <summary>One of the scene's hub light probes: its index in the scene's probe set and its hub-local position.</summary>
+        public struct ProbePoint
+        {
+            public int Index;
+            public Vector3 Position;
+        }
+
+        /// <summary>A probe as Blender baked it: how bright a white diffuse surface facing each of the result's directions is there.</summary>
+        public sealed class BakedProbe
+        {
+            public int Index;
+            public Vector3 Position;
+            public Color[] Light;
+        }
+
         public static string LayoutJson(string scene, Vector3 hubCentre, List<Lightmap> maps, List<Placement> placements,
-            List<BakeLight> lights, HubLighting g, string inputHash)
+            List<BakeLight> lights, HubLighting g, string inputHash, List<ProbePoint> probes)
         {
             var sb = new StringBuilder();
             sb.Append("{\n  \"schema\": \"katamari.hub-lightmap-layout/1\",\n");
@@ -531,6 +552,13 @@ namespace VRCKatamari.Editor.Hub
                     .Append(", \"areaSize\": [").Append(F(l.AreaSize.x)).Append(", ").Append(F(l.AreaSize.y)).Append("]")
                     .Append(", \"shadowRadiusM\": ").Append(F(l.ShadowRadiusM)).Append("}");
             }
+            // the hub's light probes, baked by Blender too (owner/Lead 2026-12-03)
+            sb.Append("\n  ],\n  \"probes\": [");
+            for (int i = 0; probes != null && i < probes.Count; i++)
+            {
+                sb.Append(i == 0 ? "\n" : ",\n").Append("    {\"index\": ").Append(probes[i].Index.ToString(CultureInfo.InvariantCulture))
+                    .Append(", \"position\": ").Append(V(probes[i].Position)).Append("}");
+            }
             sb.Append("\n  ]\n}\n");
             return sb.ToString();
         }
@@ -547,6 +575,9 @@ namespace VRCKatamari.Editor.Hub
             public readonly Dictionary<int, string> Files = new Dictionary<int, string>();
             /// <summary>The placements Blender baked into (the exported layout's), for writing back into another packing.</summary>
             public readonly List<Placement> Placements = new List<Placement>();
+            /// <summary>The directions (hub-local, unit) each baked probe's Light is given for.</summary>
+            public readonly List<Vector3> ProbeDirections = new List<Vector3>();
+            public readonly List<BakedProbe> Probes = new List<BakedProbe>();
         }
 
         public static bool TryParseResult(string json, out BakeResult result, List<string> errors)
@@ -596,6 +627,37 @@ namespace VRCKatamari.Editor.Hub
                     LightmapIndex = e.GetInt("lightmapIndex", -1),
                     ScaleOffset = new Vector4(so[0], so[1], so[2], so[3]),
                 });
+            }
+            LevelJsonNode dirs = root.Get("probeDirections");
+            for (int i = 0; dirs != null && i < dirs.Count; i++)
+            {
+                float[] d;
+                if (LevelJsonValues.TryNumbers(dirs.At(i), 3, out d)) r.ProbeDirections.Add(new Vector3(d[0], d[1], d[2]));
+                else errors.Add("the Blender bake result's probeDirections[" + i + "] is not [x, y, z]");
+            }
+            LevelJsonNode probes = root.Get("probes");
+            for (int i = 0; probes != null && i < probes.Count; i++)
+            {
+                LevelJsonNode e = probes.At(i);
+                float[] pos;
+                LevelJsonNode light = e.Get("light");
+                if (!LevelJsonValues.TryNumbers(e.Get("position"), 3, out pos) || light == null || light.Count != r.ProbeDirections.Count)
+                {
+                    errors.Add("the Blender bake result's probes[" + i + "] needs position[3] and one light [r, g, b] per probe direction");
+                    continue;
+                }
+                var bp = new BakedProbe { Index = e.GetInt("index", -1), Position = new Vector3(pos[0], pos[1], pos[2]), Light = new Color[light.Count] };
+                for (int k = 0; k < light.Count; k++)
+                {
+                    float[] c;
+                    if (!LevelJsonValues.TryNumbers(light.At(k), 3, out c))
+                    {
+                        errors.Add("the Blender bake result's probes[" + i + "].light[" + k + "] is not [r, g, b]");
+                        break;
+                    }
+                    bp.Light[k] = new Color(c[0], c[1], c[2], 1f);
+                }
+                r.Probes.Add(bp);
             }
             if (r.LayoutHash.Length == 0) errors.Add("the Blender bake result has no layoutHash");
             if (r.Files.Count == 0) errors.Add("the Blender bake result names no lightmap");
@@ -757,6 +819,8 @@ namespace VRCKatamari.Editor.Hub
             public string InputHash;
             public float AoStrength;
             public string AppliedUtc;
+            /// <summary>Hash of the hub light probes Apply wrote (<see cref="ProbesHash"/>), or empty.</summary>
+            public string ProbesHash;
         }
 
         public static Dictionary<string, ManifestEntry> ParseManifest(string json, List<string> errors)
@@ -783,6 +847,7 @@ namespace VRCKatamari.Editor.Hub
                     InputHash = s.GetString("inputHash", ""),
                     AoStrength = s.GetFloat("aoStrength", -1f),
                     AppliedUtc = s.GetString("appliedUtc", ""),
+                    ProbesHash = s.GetString("probesHash", ""),
                 };
                 if (e.Scene.Length > 0) map[e.Scene] = e;
             }
@@ -802,9 +867,27 @@ namespace VRCKatamari.Editor.Hub
                 sb.Append(i == 0 ? "\n" : ",\n").Append("    {\"scene\": ").Append(Q(e.Scene))
                     .Append(", \"inputHash\": ").Append(Q(e.InputHash))
                     .Append(", \"aoStrength\": ").Append(F(e.AoStrength))
-                    .Append(", \"appliedUtc\": ").Append(Q(e.AppliedUtc)).Append("}");
+                    .Append(", \"appliedUtc\": ").Append(Q(e.AppliedUtc))
+                    .Append(", \"probesHash\": ").Append(Q(e.ProbesHash ?? "")).Append("}");
             }
             return sb.Append("\n  ]\n}\n").ToString();
+        }
+
+        /// <summary>
+        /// Hash of light-probe coefficients (27 per probe, in the given order, rounded to 1e-4):
+        /// what Apply wrote, compared by the Check against the scene's probes (a Generate Lighting
+        /// after Apply puts Unity's own back).
+        /// </summary>
+        public static string ProbesHash(IList<float[]> coefficients)
+        {
+            var sb = new StringBuilder();
+            foreach (float[] c in coefficients)
+            {
+                for (int k = 0; k < c.Length; k++)
+                    sb.Append(Math.Round(c[k], 4).ToString("0.0000", CultureInfo.InvariantCulture)).Append(',');
+                sb.Append('\n');
+            }
+            return Sha256(Encoding.UTF8.GetBytes(sb.ToString()));
         }
 
         /// <summary>

@@ -12,8 +12,8 @@ namespace VRCKatamari.Editor.Hub
     /// Imports the hub props (<c>Assets/VRC_Katamari/Art/Hub/Props/&lt;slug&gt;/</c>) exactly as
     /// <c>Tools/hubart/hub_props.json</c> says (<see cref="HubPropMaterials"/>): the FBX materials
     /// come from the model's material descriptions but every value is the record's - Standard
-    /// shader, Opaque or Cutout (with the record's cut-off), base colour, normal map and
-    /// metallic-gloss map by file name, smoothness, metallic, emission - and each image is
+    /// shader, Opaque or Cutout (with the record's cut-off), base colour, normal map,
+    /// metallic-gloss map and occlusion map by file name, smoothness, metallic, emission - and each image is
     /// imported as what a record uses it for (a normal map; a linear metallic-gloss image; a
     /// cut-out colour image keeps its alpha coverage in the mip chain).
     /// </summary>
@@ -34,7 +34,7 @@ namespace VRCKatamari.Editor.Hub
     public sealed class HubPropImportPostprocessor : AssetPostprocessor
     {
         /// <summary>Bump when the rules change so Unity reimports the props.</summary>
-        private const uint Version = 2;
+        private const uint Version = 7;
 
         public const string DependencyName = "VRCKatamari/HubPropMaterials";
         private const string StandardShaderName = "Standard";
@@ -95,9 +95,9 @@ namespace VRCKatamari.Editor.Hub
             HubPropMaterials.TextureUse use = data.UseOf(prop, file);
             importer.textureType = use == HubPropMaterials.TextureUse.Normal
                 ? TextureImporterType.NormalMap : TextureImporterType.Default;
-            // Normal and metallic-gloss images hold data, not colour.
+            // Normal, metallic-gloss and occlusion images hold data, not colour.
             importer.sRGBTexture = use != HubPropMaterials.TextureUse.Normal
-                && use != HubPropMaterials.TextureUse.MetallicGloss;
+                && use != HubPropMaterials.TextureUse.MetallicGloss && use != HubPropMaterials.TextureUse.Occlusion;
             importer.alphaSource = use == HubPropMaterials.TextureUse.MetallicGloss
                 ? TextureImporterAlphaSource.FromInput : importer.alphaSource;
             importer.mipmapEnabled = true;
@@ -155,11 +155,16 @@ namespace VRCKatamari.Editor.Hub
                     + " (convert the prop again with Tools/hubart/convert_props.py)");
                 return;
             }
+            string folder = Path.GetDirectoryName(assetPath).Replace('\\', '/');
+            if (rec.Shader.Length > 0)
+            {
+                ApplyHubShader(material, rec, folder);
+                return;
+            }
             Shader standard = Shader.Find(StandardShaderName);
             if (standard == null) return;
             material.shader = standard;
 
-            string folder = Path.GetDirectoryName(assetPath).Replace('\\', '/');
             material.color = rec.Tint;
             material.SetTexture("_MainTex", TextureAt(folder, rec.BaseColor));
             Texture normal = TextureAt(folder, rec.Normal);
@@ -177,22 +182,64 @@ namespace VRCKatamari.Editor.Hub
             material.DisableKeyword("_SMOOTHNESS_TEXTURE_ALBEDO_CHANNEL_A");
             material.SetFloat("_GlossMapScale", 1f);
             material.SetFloat("_Glossiness", rec.Smoothness);
+            // Ambient occlusion from the source (glTF ORM red, or baked for a re-unwrapped prop):
+            // probe-lit props get no other occlusion. Standard reads its green channel.
+            material.SetTexture("_OcclusionMap", TextureAt(folder, rec.Occlusion));
+            material.SetFloat("_OcclusionStrength", 1f);
             material.SetFloat("_Metallic", rec.Metallic);
             if (rec.Emissive)
             {
                 material.EnableKeyword("_EMISSION");
                 material.SetColor("_EmissionColor", rec.Emission);
-                material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.BakedEmissive;
             }
             else
             {
                 material.DisableKeyword("_EMISSION");
                 material.SetColor("_EmissionColor", Color.black);
-                material.globalIlluminationFlags = MaterialGlobalIlluminationFlags.EmissiveIsBlack;
             }
+            // glows on screen, never in Unity's GI (HubPropMaterials.GlobalIlluminationFlags)
+            material.globalIlluminationFlags = HubPropMaterials.GlobalIlluminationFlags(rec);
             ReferenceModelMaterialPostprocessor.Apply(material, rec.Mode == HubPropMaterials.Mode.Cutout
                 ? ReferenceMaterialAlphaMath.RenderMode.Cutout : ReferenceMaterialAlphaMath.RenderMode.Opaque);
             if (rec.Mode == HubPropMaterials.Mode.Cutout) material.SetFloat("_Cutoff", rec.Cutoff);
+        }
+
+        /// <summary>
+        /// A record with its own shader (the lamp shade, the window glass; owner 2026-11-30): that
+        /// shader from <see cref="HubPropMaterials.ShaderFolder"/>, the base colour image and tint,
+        /// smoothness and metallic under Standard's names (the shaders use the same ones), every
+        /// shaderParams value, and the record's render queue. Nothing else of Standard's applies.
+        /// </summary>
+        private void ApplyHubShader(Material material, HubPropMaterials.Record rec, string folder)
+        {
+            string path = HubPropMaterials.ShaderFolder + "/" + rec.Shader + ".shader";
+            context.DependsOnSourceAsset(path);
+            var shader = AssetDatabase.LoadAssetAtPath<Shader>(path);
+            if (shader == null)
+            {
+                context.LogImportWarning("[hub-props] " + assetPath + ": " + path
+                    + " is not imported yet; the model is imported again when it is");
+                return;
+            }
+            material.shader = shader;
+            material.shaderKeywords = new string[0];
+            if (material.HasProperty("_Color")) material.color = rec.Tint;
+            if (material.HasProperty("_MainTex")) material.SetTexture("_MainTex", TextureAt(folder, rec.BaseColor));
+            if (material.HasProperty("_Glossiness")) material.SetFloat("_Glossiness", rec.Smoothness);
+            if (material.HasProperty("_Metallic")) material.SetFloat("_Metallic", rec.Metallic);
+            foreach (KeyValuePair<string, float[]> p in rec.ShaderParams)
+            {
+                if (!material.HasProperty(p.Key))
+                {
+                    context.LogImportWarning("[hub-props] " + assetPath + ": " + rec.Shader + " has no property " + p.Key);
+                    continue;
+                }
+                float[] v = p.Value;
+                if (v.Length == 1) material.SetFloat(p.Key, v[0]);
+                else material.SetColor(p.Key, new Color(v[0], v[1], v[2], v.Length > 3 ? v[3] : 1f));
+            }
+            material.renderQueue = rec.RenderQueue > 0 ? rec.RenderQueue : -1;
+            material.globalIlluminationFlags = HubPropMaterials.GlobalIlluminationFlags(rec);
         }
 
         // A sibling image. The model's import depends on it, so a model imported before its

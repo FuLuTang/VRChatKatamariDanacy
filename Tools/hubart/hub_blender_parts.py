@@ -279,6 +279,151 @@ def render(path, cam_u, look_u, lens, samples, res=(1600, 900)):
     print("[hubart] preview " + path)
 
 
+def cull_back_faces(mat):
+    """Preview only: the material's back faces are not drawn, in EEVEE and in Cycles (a Geometry
+    'Backfacing' switch to a transparent shader), as Unity's Standard shader does. A prop with
+    built-in back faces (its doubleSided source) would otherwise show the inward-facing copy."""
+    if mat is None or not mat.use_nodes or mat.get("culled"):
+        return
+    nt = mat.node_tree
+    out = next((n for n in nt.nodes if n.type == "OUTPUT_MATERIAL"), None)
+    if out is None or not out.inputs["Surface"].links:
+        return
+    surface = out.inputs["Surface"].links[0].from_socket
+    geo = nt.nodes.new("ShaderNodeNewGeometry")
+    clear = nt.nodes.new("ShaderNodeBsdfTransparent")
+    mix = nt.nodes.new("ShaderNodeMixShader")
+    nt.links.new(geo.outputs["Backfacing"], mix.inputs[0])
+    nt.links.new(surface, mix.inputs[1])
+    nt.links.new(clear.outputs[0], mix.inputs[2])
+    nt.links.new(mix.outputs[0], out.inputs["Surface"])
+    mat.use_backface_culling = True
+    mat["culled"] = True
+
+
+def _param(rec, name, default):
+    v = rec.get("shaderParams", {}).get(name, default)
+    return v if isinstance(v, (int, float)) else tuple(v[:3])
+
+
+def preview_hub_shader(mat, rec):
+    """Preview only: draws a prop material whose hub_props.json record names a hub shader
+    (Assets/VRC_Katamari/Art/Hub/Shaders) with the same terms and the record's parameters, so the
+    renders show what Unity will draw (owner 2026-11-30). The lamp shade reads its bulb data from
+    the mesh's vertex colours, as the shader does.
+      HubLampShade  : Standard-like lit + inside glow + light through the shade + rim, capped.
+      HubWindowGlass: nearly clear, Fresnel alpha, faint reflection, slight tint."""
+    nt = mat.node_tree
+    nodes, links = nt.nodes, nt.links
+    out = next(n for n in nodes if n.type == "OUTPUT_MATERIAL")
+    bsdf = next((n for n in nodes if n.type == "BSDF_PRINCIPLED"), None)
+    shader = rec.get("shader")
+
+    def math_node(op, a=None, b=None):
+        n = nodes.new("ShaderNodeMath")
+        n.operation = op
+        for i, x in enumerate((a, b)):
+            if x is None:
+                continue
+            if isinstance(x, (int, float)):
+                n.inputs[i].default_value = x
+            else:
+                links.new(x, n.inputs[i])
+        return n.outputs[0]
+
+    def vec_node(op, a, b=None):
+        n = nodes.new("ShaderNodeVectorMath")
+        n.operation = op
+        for i, x in enumerate((a, b)):
+            if x is None:
+                continue
+            if isinstance(x, tuple):
+                n.inputs[i].default_value = x
+            else:
+                links.new(x, n.inputs[i])
+        return n.outputs["Value" if op in ("DOT_PRODUCT", "LENGTH") else "Vector"]
+
+    def colour_scale(colour, scalar):
+        n = nodes.new("ShaderNodeVectorMath")
+        n.operation = "SCALE"
+        if isinstance(colour, tuple):
+            n.inputs[0].default_value = colour
+        else:
+            links.new(colour, n.inputs[0])
+        links.new(scalar, n.inputs["Scale"])
+        return n.outputs["Vector"]
+
+    facing = nodes.new("ShaderNodeLayerWeight").outputs["Facing"]
+    if shader == "HubLampShade":
+        # the bulb data the shader reads, from the mesh's vertex colours (import_props.bake_bulb_data):
+        # R = dot(normal, to bulb) * 0.5 + 0.5, G = distance / 0.5 m
+        col = nodes.new("ShaderNodeVertexColor")
+        col.layer_name = "BulbData"  # import_props.bake_bulb_data
+        sep = nodes.new("ShaderNodeSeparateColor")
+        links.new(col.outputs["Color"], sep.inputs["Color"])
+        ndl = math_node("SUBTRACT", math_node("MULTIPLY", sep.outputs["Red"], 2.0), 1.0)
+        dist = math_node("MULTIPLY", sep.outputs["Green"], 0.5)
+        k = math_node("DIVIDE", dist, float(_param(rec, "_FalloffM", 0.15)))
+        near = math_node("DIVIDE", 1.0, math_node("ADD", 1.0, math_node("MULTIPLY", k, k)))
+        inside = math_node("MINIMUM", math_node("MAXIMUM", math_node("MULTIPLY", ndl, 4.0), 0.0), 1.0)
+        img = next((n for n in nodes if n.type == "TEX_IMAGE" and n.image is not None
+                    and n.image.colorspace_settings.name != "Non-Color"), None)
+        albedo = img.outputs["Color"] if img is not None else bsdf.inputs["Base Color"].default_value[:3]
+        tint = _param(rec, "_InnerTint", (0.95, 0.9, 0.8))
+        bulb_col = _param(rec, "_BulbColor", (1, 0.82, 0.6))
+        mix = nodes.new("ShaderNodeMixRGB")
+        links.new(inside, mix.inputs["Fac"])
+        if isinstance(albedo, tuple):
+            mix.inputs["Color1"].default_value = albedo + (1.0,)
+        else:
+            links.new(albedo, mix.inputs["Color1"])
+        mix.inputs["Color2"].default_value = tint + (1.0,)
+        links.new(mix.outputs["Color"], bsdf.inputs["Base Color"])
+        glow_k = math_node("MULTIPLY", math_node("MULTIPLY", math_node("MAXIMUM", ndl, 0.0), near),
+                           float(_param(rec, "_InnerGlow", 0.8)))
+        glow = colour_scale(tuple(a * b for a, b in zip(tint, bulb_col)), glow_k)
+        thr_k = math_node("MULTIPLY", math_node("MULTIPLY", math_node("MAXIMUM", math_node("MULTIPLY", ndl, -1.0), 0.0), near),
+                          float(_param(rec, "_Transmission", 0.3)))
+        tinted = vec_node("MULTIPLY", albedo if not isinstance(albedo, tuple) else tuple(albedo), bulb_col)
+        through = colour_scale(tinted, thr_k)
+        rim_k = math_node("MULTIPLY", math_node("POWER", facing, float(_param(rec, "_FresnelPower", 4.0))),
+                          float(_param(rec, "_RimStrength", 0.08)))
+        rim = colour_scale(_param(rec, "_RimColor", (1, 0.9, 0.75)), rim_k)
+        total = vec_node("ADD", vec_node("ADD", glow, through), rim)
+        cap = float(_param(rec, "_EmissionMax", 0.9))
+        capped = vec_node("MINIMUM", total, (cap, cap, cap))
+        links.new(capped, bsdf.inputs["Emission"])
+        bsdf.inputs["Emission Strength"].default_value = 1.0
+    elif shader == "HubWindowGlass":
+        f = math_node("POWER", facing, float(_param(rec, "_FresnelPower", 5.0)))
+        a = math_node("MINIMUM", math_node("ADD", float(_param(rec, "_CenterAlpha", 0.05)),
+                                           math_node("MULTIPLY", f, float(_param(rec, "_EdgeAlpha", 0.35)))), 1.0)
+        clear = nodes.new("ShaderNodeBsdfTransparent")
+        tint = nodes.new("ShaderNodeEmission")
+        tint.inputs["Color"].default_value = _param(rec, "_Tint", (0.86, 0.92, 0.95)) + (1.0,)
+        tint.inputs["Strength"].default_value = 0.8  # the light probes' level in the room, roughly
+        veil = nodes.new("ShaderNodeMixShader")
+        links.new(a, veil.inputs["Fac"])
+        links.new(clear.outputs[0], veil.inputs[1])
+        links.new(tint.outputs[0], veil.inputs[2])
+        gloss = nodes.new("ShaderNodeBsdfGlossy")
+        gloss.inputs["Roughness"].default_value = 0.15
+        refl = nodes.new("ShaderNodeMixShader")  # reflection strength x (0.15 + 0.85 f) of a mirror
+        links.new(math_node("MULTIPLY", math_node("ADD", 0.15, math_node("MULTIPLY", f, 0.85)),
+                            float(_param(rec, "_ReflectionStrength", 0.3))), refl.inputs["Fac"])
+        links.new(clear.outputs[0], refl.inputs[1])
+        links.new(gloss.outputs[0], refl.inputs[2])
+        add = nodes.new("ShaderNodeAddShader")
+        links.new(veil.outputs[0], add.inputs[0])
+        links.new(refl.outputs[0], add.inputs[1])
+        links.new(add.outputs[0], out.inputs["Surface"])
+        mat.blend_method = "BLEND"
+        mat.shadow_method = "NONE"
+        mat.use_backface_culling = False
+        mat["culled"] = True  # both sides drawn (Cull Off): keep cull_back_faces away
+    mat["hub_shader"] = shader
+
+
 def preview_textures(layout):
     """Preview only, after the FBX export: give the textured surfaces their image (tiled on the
     metre UVs, or laid once over its own UVs for a 'picture'), so the renders show what Unity will draw.

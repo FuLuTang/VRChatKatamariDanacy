@@ -1,7 +1,7 @@
 """Builds the hub hall (direction 1 "warm wood and paper", concept .work/hub_design_v2/dir1_panorama.png)
 from hub_layout.json "hall" (layout B v2, owner 2026-11-23: left = versus, right = solo): three zones split by arched partitions, low wooden rails, timber
 ceiling beams, arched windows, the versus area (8-player ready
-ring, big screen, podium, two rows of benches), the solo area's bookshelf/sofa, the atrium's rug
+ring, big screen), the solo area's bookshelf/sofa, the atrium's rug
 and spawn star, and each board's frame + Anchor_Board_<id> (the assembler's contract, unchanged).
 
     blender -b --factory-startup --python Tools/hubart/build_hub_hall.py -- \
@@ -61,13 +61,15 @@ def args():
 
 # ------------------------------------------------------------------ mesh helpers ---
 
-def poly_prism(name, outline_xz, y0, y1, mat):
-    """Vertical prism: a closed outline in Unity (x, z) from height y0 to y1 (Unity metres)."""
+def poly_prism(name, outline_xz, y0, y1, mat, bottom=True):
+    """Vertical prism: a closed outline in Unity (x, z) from height y0 to y1 (Unity metres);
+    bottom=False leaves out the underside (a prism standing on a floor)."""
     me = bpy.data.meshes.new(name)
     bm = bmesh.new()
     bot = [bm.verts.new(R.u2b((x, y0, z))) for x, z in outline_xz]
     top = [bm.verts.new(R.u2b((x, y1, z))) for x, z in outline_xz]
-    bm.faces.new(bot)
+    if bottom:
+        bm.faces.new(bot)
     bm.faces.new(top[::-1])
     n = len(outline_xz)
     for i in range(n):
@@ -80,10 +82,10 @@ def poly_prism(name, outline_xz, y0, y1, mat):
     return R.link(bpy.data.objects.new(name, me))
 
 
-def disc(name, centre_xz, radius, y0, y1, mat, segments=40):
+def disc(name, centre_xz, radius, y0, y1, mat, segments=40, bottom=True):
     pts = [(centre_xz[0] + radius * math.cos(2 * math.pi * k / segments),
             centre_xz[1] + radius * math.sin(2 * math.pi * k / segments)) for k in range(segments)]
-    return poly_prism(name, pts, y0, y1, mat)
+    return poly_prism(name, pts, y0, y1, mat, bottom)
 
 
 def arch_outline(width, spring, segments=12):
@@ -98,10 +100,43 @@ def arch_outline(width, spring, segments=12):
     return pts
 
 
-def wall_with_openings(name, axis, at, u_range, height, thickness, openings, mat):
+_DIRS = {"+x": (1, 0, 0), "-x": (-1, 0, 0), "+y": (0, 1, 0), "-y": (0, -1, 0), "+z": (0, 0, 1), "-z": (0, 0, -1)}
+
+
+def drop_faces(ob, dirs):
+    """Deletes the faces of an axis-aligned box whose outward normal (Unity axes, e.g. "+z") is in
+    dirs: the faces that lie against a wall, a floor or the ceiling, or against a neighbouring box,
+    where nobody sees them and they would share a plane with another face (Z-fighting, wasted
+    lightmap texels)."""
+    if not dirs:
+        return ob
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    kill = []
+    for f in bm.faces:
+        n = f.normal  # Blender (bx, by, bz) is Unity (-bx, bz, -by)
+        un = (-n.x, n.z, -n.y)
+        for d in dirs:
+            if sum(a * b for a, b in zip(un, _DIRS[d])) > 0.99:
+                kill.append(f)
+                break
+    bmesh.ops.delete(bm, geom=kill, context="FACES")
+    bm.to_mesh(ob.data)
+    bm.free()
+    return ob
+
+
+def solid(name, size_u, center_u, mat, drop=()):
+    """R.box without the faces listed in drop (see drop_faces)."""
+    return drop_faces(R.box(name, size_u, center_u, mat), drop)
+
+
+def wall_with_openings(name, axis, at, u_range, height, thickness, openings, mat, skip=()):
     """A straight wall slab with arched holes cut through it. axis 'x' = the wall runs along x at
     z = at (north/south); 'z' = it runs along z at x = at (west/east). openings: list of dicts
-    (centre, width, sill, spring) in the wall's u (x or z) and height."""
+    (centre, width, sill, spring) in the wall's u (x or z) and height. skip names the closing faces
+    to leave out ("u0", "u1", "top"): where the slab ends against another wall or the ceiling they
+    are hidden and would share a plane with that wall's or the ceiling's face."""
     u0, u1 = u_range
     me = bpy.data.meshes.new(name)
     bm = bmesh.new()
@@ -151,11 +186,14 @@ def wall_with_openings(name, axis, at, u_range, height, thickness, openings, mat
                 continue
             j = (i + 1) % len(pts)
             bm.faces.new((a[i], a[j], b[j], b[i]))
-    for (ua, va), (ub, vb) in (((u0, 0), (u0, height)), ((u1, 0), (u1, height)), ((u0, height), (u1, height))):
-        bm.faces.new((bm.verts.new(P(ua, va, -half)), bm.verts.new(P(ub, vb, -half)),
-                      bm.verts.new(P(ub, vb, half)), bm.verts.new(P(ua, va, half))))
+    closing = []
+    for key, ((ua, va), (ub, vb)) in (("u0", ((u0, 0), (u0, height))), ("u1", ((u1, 0), (u1, height))),
+                                      ("top", ((u0, height), (u1, height)))):
+        closing.append((key, bm.faces.new((bm.verts.new(P(ua, va, -half)), bm.verts.new(P(ub, vb, -half)),
+                                           bm.verts.new(P(ub, vb, half)), bm.verts.new(P(ua, va, half))))))
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)  # while the slab is still closed
+    bmesh.ops.delete(bm, geom=[f for key, f in closing if key in skip and f.is_valid], context="FACES")
     bm.to_mesh(me)
     bm.free()
     me.materials.append(mat)
@@ -193,12 +231,18 @@ def build_hall(layout, M):
 
     # ---- floors (inset 1 cm above the placement floor slab at y=0) ----
     zones = h["zones"]  # floor surface per side: left (x < partition 0), atrium, right
-    R.box("Floor_Left", [px[0] + W2, 0.02, 2 * D2], [(-W2 + px[0]) / 2, 0.021, 0], M[zones["left"]])
-    R.box("Floor_Atrium", [px[1] - px[0], 0.02, 2 * D2], [(px[0] + px[1]) / 2, 0.021, 0], M[zones["atrium"]])
-    R.box("Floor_Right", [W2 - px[1], 0.02, 2 * D2], [(px[1] + W2) / 2, 0.021, 0], M[zones["right"]])
-    # Threshold strips under the partitions.
+    # The faces against the walls, and against the next slab (under the threshold), are hidden:
+    # they are left out.
+    solid("Floor_Left", [px[0] + W2, 0.02, 2 * D2], [(-W2 + px[0]) / 2, 0.021, 0], M[zones["left"]],
+          drop=("-x", "+x", "-z", "+z"))
+    solid("Floor_Atrium", [px[1] - px[0], 0.02, 2 * D2], [(px[0] + px[1]) / 2, 0.021, 0], M[zones["atrium"]],
+          drop=("-x", "+x", "-z", "+z"))
+    solid("Floor_Right", [W2 - px[1], 0.02, 2 * D2], [(px[1] + W2) / 2, 0.021, 0], M[zones["right"]],
+          drop=("-x", "+x", "-z", "+z"))
+    # Threshold strips under the partitions (their ends stand against the north and south walls).
     for k, x in enumerate(px):
-        R.box("Threshold%d" % k, [h["partitions"]["thicknessM"] + 0.1, 0.03, 2 * D2], [x, 0.025, 0], M["Hub_Walnut"])
+        solid("Threshold%d" % k, [h["partitions"]["thicknessM"] + 0.1, 0.03, 2 * D2], [x, 0.025, 0], M["Hub_Walnut"],
+              drop=("-z", "+z"))
 
     # ---- outer walls with windows ----
     by_wall = {"north": [], "south": [], "west": [], "east": []}
@@ -214,14 +258,21 @@ def build_hall(layout, M):
         by_wall[o["wall"]].append(o)
     walls = wall_frames(h)
     for wname, (axis, at, urange, inward) in walls.items():
-        wall_with_openings("Wall_" + wname, axis, at, urange, H, T, by_wall[wname], M["Hub_WallPlaster"])
-        # skirting + chair rail on the inner face (broken where a window sill is low)
+        # The top stands under the ceiling slab; the west and east walls end against the north and
+        # south walls.
+        wall_with_openings("Wall_" + wname, axis, at, urange, H, T, by_wall[wname], M["Hub_WallPlaster"],
+                           skip=("top",) if axis == "x" else ("top", "u0", "u1"))
+        # skirting + chair rail on the inner face (broken where a window sill is low); it runs
+        # between the inner wall faces, the west and east ones stop at the north and south skirts
         inner = at + inward * (T / 2 + 0.02)
-        length = urange[1] - urange[0]
-        mid = (urange[0] + urange[1]) / 2
+        s0, s1 = (-W2, W2) if axis == "x" else (-D2 + 0.04, D2 - 0.04)
+        length = s1 - s0
+        mid = (s0 + s1) / 2
         size = [length, 0.16, 0.04] if axis == "x" else [0.04, 0.16, length]
         centre = [mid, 0.08, inner] if axis == "x" else [inner, 0.08, mid]
-        R.box("Skirt_" + wname, size, centre, M["Hub_Walnut"])
+        back = {"north": "+z", "south": "-z", "west": "-x", "east": "+x"}[wname]  # against the wall
+        ends = ("-x", "+x") if axis == "x" else ()  # the north and south pieces end at the side walls
+        solid("Skirt_" + wname, size, centre, M["Hub_Walnut"], drop=(back, "-y") + ends)
         for k, o in enumerate(by_wall[wname]):
             if o.get("prop"):
                 # The window model stands in the wall's middle, facing into the room.
@@ -233,9 +284,12 @@ def build_hall(layout, M):
     wainscot(h, M)
 
     # Cornice
-    for k, (sz, c) in enumerate((([2 * W2, 0.14, 0.12], [0, H - 0.07, D2 - 0.06]), ([2 * W2, 0.14, 0.12], [0, H - 0.07, -D2 + 0.06]),
-                                 ([0.12, 0.14, 2 * D2], [-W2 + 0.06, H - 0.07, 0]), ([0.12, 0.14, 2 * D2], [W2 - 0.06, H - 0.07, 0]))):
-        R.box("Cornice%d" % k, sz, c, M["Hub_Oat"])
+    # (the west and east pieces stop at the north and south ones; top and back are hidden)
+    for k, (sz, c, back) in enumerate((([2 * W2, 0.14, 0.12], [0, H - 0.07, D2 - 0.06], "+z"),
+                                       ([2 * W2, 0.14, 0.12], [0, H - 0.07, -D2 + 0.06], "-z"),
+                                       ([0.12, 0.14, 2 * D2 - 0.24], [-W2 + 0.06, H - 0.07, 0], "-x"),
+                                       ([0.12, 0.14, 2 * D2 - 0.24], [W2 - 0.06, H - 0.07, 0], "+x"))):
+        solid("Cornice%d" % k, sz, c, M["Hub_Oat"], drop=("+y", back) + (("-x", "+x") if k < 2 else ()))
 
     # ---- partitions with one big arch each + low rail in front ----
     part = h["partitions"]
@@ -245,19 +299,21 @@ def build_hall(layout, M):
     for k, x in enumerate(px):
         wall_with_openings("Partition%d" % k, "z", x, (-D2, D2), H, part["thicknessM"],
                            [{"centre": arch["centre"], "width": arch["width"], "sill": 0.0,
-                             "spring": arch["spring"]}], M["Hub_WallPlaster"])
+                             "spring": arch["spring"]}], M["Hub_WallPlaster"], skip=("u0", "u1", "top"))
         # arch trim (walnut band around the opening, both faces)
         r = arch["width"] / 2
         trim = []
         for side in (-1, 1):
             xs = x + side * (part["thicknessM"] / 2 + 0.02)
             for s in (-1, 1):
-                R.box("ArchPost%d_%d_%d" % (k, side, s), [0.04, arch["spring"], 0.16],
-                      [xs, arch["spring"] / 2, arch["centre"] + s * (r + 0.08)], M["Hub_Walnut"])
+                solid("ArchPost%d_%d_%d" % (k, side, s), [0.04, arch["spring"], 0.16],
+                      [xs, arch["spring"] / 2, arch["centre"] + s * (r + 0.08)], M["Hub_Walnut"],
+                      drop=("+x" if side < 0 else "-x",))  # the face against the partition
         # low rail: posts + top rail + boards
         z0, z1 = part["railZ"]
         rh = part["railHeightM"]
-        R.box("Rail%d_Top" % k, [0.14, 0.08, z1 - z0], [x, rh, (z0 + z1) / 2], M["Hub_FrameWood"])
+        # (between the posts: it would share their side faces if it ran into them)
+        R.box("Rail%d_Top" % k, [0.14, 0.08, z1 - z0 - 0.14], [x, rh, (z0 + z1) / 2], M["Hub_FrameWood"])
         R.box("Rail%d_Board" % k, [0.06, rh - 0.15, z1 - z0 - 0.1], [x, (rh - 0.15) / 2 + 0.05, (z0 + z1) / 2], M["Hub_FrameWood"])
         for s, z in enumerate((z0, z1)):
             R.box("Rail%d_Post%d" % (k, s), [0.14, rh + 0.06, 0.14], [x, (rh + 0.06) / 2, z], M["Hub_Walnut"])
@@ -274,8 +330,8 @@ def build_hall(layout, M):
         place_prop(bm_["prop"], [x, bm_["bottomY"], 0.0], 0.0, [sx, sy, (2 * D2) / bl], "Beam%d" % k)
     # ---- spawn inlay (ours) ----
     sp = layout["spawnLocal"]
-    disc("Spawn_Inlay", [sp[0], sp[2]], 0.7, 0.031, 0.04, M["Hub_Walnut"], 40)
-    star = R.star_mesh("Spawn_Star", 0.5, 0.22, M["Hub_Gold"])
+    disc("Spawn_Inlay", [sp[0], sp[2]], 0.7, 0.031, 0.04, M["Hub_Walnut"], 40, bottom=False)
+    star = drop_faces(R.star_mesh("Spawn_Star", 0.5, 0.22, M["Hub_Gold"]), ("-y",))  # it stands on the inlay
     star.location = R.u2b([sp[0], 0.04, sp[2]])
 
     # ---- versus join zone: a square floor inlay (owner 2026-11-26) ----
@@ -294,6 +350,8 @@ def build_hall(layout, M):
 
 
 PROPS_DIR = os.path.join(R.REPO, "VRChatKatamariDanacyUnity", "Assets", "VRC_Katamari", "Art", "Hub", "Props")
+with open(os.path.join(R.HERE, "hub_props.json"), encoding="utf-8") as _fh:
+    PROP_RECORDS = json.load(_fh)["props"]
 PROP_COLL = None
 _PROP_CACHE = {}
 
@@ -303,13 +361,20 @@ def prop_source(slug):
     if slug in _PROP_CACHE:
         return _PROP_CACHE[slug]
     before = set(bpy.data.objects)
-    bpy.ops.import_scene.fbx(filepath=os.path.join(PROPS_DIR, slug, slug + ".fbx"))
+    bpy.ops.import_scene.fbx(filepath=os.path.join(PROPS_DIR, slug, slug + ".fbx"),
+                             colors_type="LINEAR")  # vertex colours hold data (the lamp's bulb), as exported
     obs = [o for o in bpy.data.objects if o not in before and o.type == "MESH"]
     for o in bpy.data.objects:
         if o not in before:
             for c in list(o.users_collection):
                 c.objects.unlink(o)
     src = obs[0]
+    records = {r["name"]: r for p in PROP_RECORDS if p["slug"] == slug for r in p.get("materials", [])}
+    for m in src.data.materials:
+        rec = records.get(m.name.split(".")[0]) if m is not None else None
+        if rec is not None and rec.get("shader"):
+            R.preview_hub_shader(m, rec)  # the hub shader's look (lamp shade, window glass)
+        R.cull_back_faces(m)  # drawn as in Unity: front faces only
     # Bake the importer's object transform (axis conversion, unit scale) into the mesh with
     # Blender's own Mesh.transform, so the source sits in Blender world axes with an identity
     # matrix and a copy only needs location / yaw / scale.
@@ -358,20 +423,26 @@ def wainscot(h, M):
     hh, dd, ch, cd = ws["heightM"], ws["depthM"], ws["capHeightM"], ws["capDepthM"]
     wood, cap = M["Hub_Wainscot"], M["Hub_Walnut"]
 
-    def band(name, axis, face, inward, u0, u1):
-        # axis "x": runs along x on the plane z = face; inward = +1/-1 towards the room
-        length = u1 - u0
-        mid = (u0 + u1) / 2
+    def band(name, axis, face, inward, u0, u1, trim0=False, trim1=False):
+        # axis "x": runs along x on the plane z = face; inward = +1/-1 towards the room. A trimmed
+        # end stops one band depth short, where it meets the band of the wall across (that band's
+        # face is the end's plane). The back (on the wall) and the bottom (in the floor) are
+        # left out.
         for part, (height, depth, y) in (("", (hh, dd, hh / 2)), ("_Cap", (ch, cd, hh + ch / 2))):
+            a0, a1 = u0 + (depth if trim0 else 0.0), u1 - (depth if trim1 else 0.0)
+            length = a1 - a0
+            mid = (a0 + a1) / 2
             off = face + inward * depth / 2
             size = [length, height, depth] if axis == "x" else [depth, height, length]
             centre = [mid, y, off] if axis == "x" else [off, y, mid]
-            R.box("Wainscot_" + name + part, size, centre, wood if not part else cap)
+            back = ("+z" if inward < 0 else "-z") if axis == "x" else ("+x" if inward < 0 else "-x")
+            ends = ("-x", "+x") if name in ("north", "south") else ()  # against the side walls
+            solid("Wainscot_" + name + part, size, centre, wood if not part else cap, drop=(back, "-y") + ends)
 
     band("north", "x", D2, -1, -W2, W2)
     band("south", "x", -D2, 1, -W2, W2)
-    band("west", "z", -W2, 1, -D2, D2)
-    band("east", "z", W2, -1, -D2, D2)
+    band("west", "z", -W2, 1, -D2, D2, True, True)
+    band("east", "z", W2, -1, -D2, D2, True, True)
     part = h["partitions"]
     arch = part["arch"]
     r = arch["width"] / 2
@@ -381,7 +452,7 @@ def wainscot(h, M):
             face = x + side * part["thicknessM"] / 2
             for seg, (u0, u1) in enumerate(((-D2, gap0), (gap1, D2))):
                 if u1 - u0 > 0.05:
-                    band("P%d_%d_%d" % (k, side + 1, seg), "z", face, side, u0, u1)
+                    band("P%d_%d_%d" % (k, side + 1, seg), "z", face, side, u0, u1, seg == 0, seg == 1)
 
 
 def wall_frames(h):
@@ -646,6 +717,17 @@ def main():
                  res=(1600, 900))
         R.render(os.path.join(d, "hall_%s_solo_east.png" % tag), [3.9, 1.6, -2.6], [7.8, 1.3, 1.2], 14, 0,
                  res=(1600, 900))
+        # Close looks at what the owner flagged (2026-11-29, 2026-11-30): the oak bench under the
+        # north windows, a potted aspidistra, the bookcase and its top, the versus area (no benches,
+        # no podium) and its partition rail. (The pendant shade is judged on its own, under
+        # room-level light: this preview's lights blow it out.)
+        for view, cam, look, lens in (("oak_bench", [0.9, 1.3, 2.0], [0.0, 0.35, 3.6], 24),
+                                      ("aspidistra", [1.0, 1.4, 2.6], [1.35, 0.5, 3.5], 24),
+                                      ("bookcase", [4.4, 1.6, 1.4], [4.1, 1.2, 3.7], 24),
+                                      ("bookcase_top", [4.0, 2.9, 2.3], [4.0, 2.5, 3.66], 28),
+                                      ("versus_overview", [-3.6, 1.7, -3.4], [-6.8, 0.8, 2.0], 20),
+                                      ("versus_partition", [-4.2, 1.3, -1.6], [-3.2, 0.8, -2.3], 28)):
+            R.render(os.path.join(d, "hall_%s_%s.png" % (tag, view)), cam, look, lens, 0, res=(1200, 900))
         for ob in backdrop.objects:
             ob.hide_render = False
         # The window backdrop at eye height: 1 m and 3 m (0.5 m aside) inside the middle north
@@ -653,6 +735,7 @@ def main():
         # corner of the solo area, and the versus area's high windows looking up.
         hz = layout["hall"]["innerHalf"][1]
         for view, cam, look in (("window_1m", [0.0, 1.6, hz - 1], [0.0, 1.6, hz + 2.0]),
+                                ("window_oblique", [1.0, 1.6, hz - 1], [0.0, 1.6, hz]),
                                 ("window_3m", [0.5, 1.6, hz - 3], [0.0, 1.6, hz + 2.0]),
                                 ("atrium_centre", [0.0, 1.6, 0.0], [0.0, 1.6, hz + 2.0]),
                                 ("solo_window_1m", [5.6, 1.6, -hz + 1], [5.6, 1.6, -hz - 2.0]),

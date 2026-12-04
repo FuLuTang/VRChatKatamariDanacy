@@ -19,7 +19,10 @@ backdrop.
     ... verify_hub_fbx.py -- path/to/HubBackdrop.fbx --backdrop
 
 checks the window backdrop model against hub_layout.json "backdrop" instead (verify_backdrop_model).
-Prints "[hub-fbx] anchors N of M within 2 cm" and exits 1 on any mismatch.
+Prints "[hub-fbx] anchors N of M within 2 cm" and exits 1 on any mismatch. The room mode also scans
+every pair of triangles for coplanar overlaps (Z-fighting: same plane within 0.5 mm, normals within
+1 degree the same way, over 1 cm2 shared; check_coplanar) and fails on any; --coplanar-all lists
+every patch instead of the largest 40.
 """
 
 import json
@@ -142,6 +145,48 @@ def nearest_island(points):
     return worst
 
 
+def triangulate(poly, verts):
+    """Triangles (vertex index triples, winding kept) of one polygon: a fan for a triangle or quad,
+    ear clipping for a bigger one (a fan across a concave outline, such as a star, would overlap
+    itself)."""
+    if len(poly) <= 4:
+        return [(poly[0], poly[i], poly[i + 1]) for i in range(1, len(poly) - 1)]
+    pts = [verts[i] for i in poly]
+    nrm = [0.0, 0.0, 0.0]  # Newell normal: the plane the outline lies in
+    for k in range(len(pts)):
+        p, q = pts[k], pts[(k + 1) % len(pts)]
+        nrm[0] += (p[1] - q[1]) * (p[2] + q[2])
+        nrm[1] += (p[2] - q[2]) * (p[0] + q[0])
+        nrm[2] += (p[0] - q[0]) * (p[1] + q[1])
+    drop = max(range(3), key=lambda a: abs(nrm[a]))  # project along the dominant axis
+    keep = [a for a in range(3) if a != drop]
+    flat = [(p[keep[0]], p[keep[1]]) for p in pts]
+
+    def cross(o, a, b):
+        return (a[0] - o[0]) * (b[1] - o[1]) - (a[1] - o[1]) * (b[0] - o[0])
+
+    area2 = sum(cross(flat[0], flat[k], flat[k + 1]) for k in range(1, len(flat) - 1))
+    sgn = 1.0 if area2 > 0 else -1.0
+    order = list(range(len(poly)))
+    out = []
+    while len(order) > 3:
+        for k in range(len(order)):
+            i0, i1, i2 = order[k - 1], order[k], order[(k + 1) % len(order)]
+            a, b, c = flat[i0], flat[i1], flat[i2]
+            if sgn * cross(a, b, c) <= 1e-12:
+                continue  # a reflex or flat corner is no ear
+            if any(sgn * cross(a, b, flat[m]) > 0 and sgn * cross(b, c, flat[m]) > 0 and sgn * cross(c, a, flat[m]) > 0
+                   for m in order if m not in (i0, i1, i2)):
+                continue  # another corner lies inside
+            out.append((poly[i0], poly[i1], poly[i2]))
+            order.pop(k)
+            break
+        else:
+            return out  # a degenerate outline: keep what was cut
+    out.append((poly[order[0]], poly[order[1]], poly[order[2]]))
+    return out
+
+
 def read_meshes(path):
     """{mesh object name: (world vertices in Unity metres, per-vertex UV or None, triangles)} of
     an FBX, read with the plain parser (no Blender import)."""
@@ -196,10 +241,194 @@ def read_meshes(path):
                 if vuv[vi] is None:
                     vuv[vi] = (uv[2 * j], uv[2 * j + 1])
             if raw < 0:
-                tris += [(poly[0], poly[i], poly[i + 1]) for i in range(1, len(poly) - 1)]
+                tris += triangulate(poly, verts)
                 poly = []
         out[models[uid]["name"]] = (verts, vuv if uv is not None else None, tris)
     return out
+
+
+# Coplanar overlaps (Z-fighting): two faces on one plane, normals the same way, that cover the
+# same patch of it are drawn on top of each other and flicker. Back-to-back faces (normals
+# opposite) are not Z-fighting (only one of them faces the viewer) and are listed apart.
+COPLANAR_ANGLE_DEG = 1.0
+COPLANAR_DIST_M = 0.0005       # 0.5 mm between the two planes
+COPLANAR_MIN_AREA_M2 = 1e-4    # 1 cm2 of overlap in the plane makes a cluster a failure
+COPLANAR_MERGE_M = 0.02        # overlap patches closer than this belong to one cluster
+COPLANAR_LIST_MAX = 40         # same-direction clusters printed in full
+
+
+def _clip_triangles(p, q):
+    """Area and polygon of the intersection of two 2D triangles (Sutherland-Hodgman, both CCW)."""
+    out = p
+    for k in range(3):
+        a, b = q[k], q[(k + 1) % 3]
+        ex, ey = b[0] - a[0], b[1] - a[1]
+        inp, out = out, []
+        if not inp:
+            break
+        for m in range(len(inp)):
+            c, d = inp[m], inp[(m + 1) % len(inp)]
+            sc = ex * (c[1] - a[1]) - ey * (c[0] - a[0])
+            sd = ex * (d[1] - a[1]) - ey * (d[0] - a[0])
+            if sc >= 0:
+                out.append(c)
+            if (sc >= 0) != (sd >= 0):
+                t = sc / (sc - sd)
+                out.append((c[0] + t * (d[0] - c[0]), c[1] + t * (d[1] - c[1])))
+    if len(out) < 3:
+        return 0.0, []
+    area = 0.0
+    for m in range(len(out)):
+        c, d = out[m], out[(m + 1) % len(out)]
+        area += c[0] * d[1] - d[0] * c[1]
+    return abs(area) / 2.0, out
+
+
+def coplanar_overlaps(meshes):
+    """Every pair of triangles (of all meshes) whose planes coincide within COPLANAR_DIST_M and whose
+    normals agree within COPLANAR_ANGLE_DEG, with the polygon they share in the plane. Returns
+    (records, triangle count); a record is dict(kind 'same' | 'back', mats (a, b), area, n,
+    lo, hi) with lo/hi the corners of the shared patch in hub-local Unity metres. Triangles are
+    paired in numpy chunks, then the few candidates are clipped exactly."""
+    import numpy as np
+    names = sorted(meshes)
+    tris, mat = [], []
+    for mi, name in enumerate(names):
+        verts, _, ts = meshes[name]
+        if not ts:
+            continue
+        arr = np.array(verts, dtype=float)[np.array(ts)]
+        tris.append(arr)
+        mat += [mi] * len(arr)
+    if not tris:
+        return [], 0
+    T = np.concatenate(tris)
+    mat = np.array(mat)
+    cr = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+    ln = np.linalg.norm(cr, axis=1)
+    keep = ln > 2e-9  # triangle area over 1e-9 m2
+    T, mat, cr, ln = T[keep], mat[keep], cr[keep], ln[keep]
+    # The vertices are read in Unity's frame (x mirrored), which turns every winding round: the
+    # outward normal of a face is minus the cross product of its corners.
+    n = -cr / ln[:, None]
+    lo, hi = T.min(axis=1), T.max(axis=1)
+    count = len(T)
+    cos_t = math.cos(math.radians(COPLANAR_ANGLE_DEG))
+    found = []
+    chunk = 120
+    for s in range(0, count, chunk):
+        e = min(count, s + chunk)
+        ii, jj = np.nonzero(np.abs(n[s:e] @ n.T) >= cos_t)
+        ii = ii + s
+        sel = jj > ii
+        ii, jj = ii[sel], jj[sel]
+        if not len(ii):
+            continue
+        near = np.abs(np.einsum("pk,pk->p", n[ii], T[jj, 0] - T[ii, 0])) < COPLANAR_DIST_M
+        ii, jj = ii[near], jj[near]
+        if not len(ii):
+            continue
+        d_ij = np.abs(np.einsum("pk,pvk->pv", n[ii], T[jj] - T[ii, 0:1, :])).max(axis=1)
+        d_ji = np.abs(np.einsum("pk,pvk->pv", n[jj], T[ii] - T[jj, 0:1, :])).max(axis=1)
+        ok = (d_ij < COPLANAR_DIST_M) & (d_ji < COPLANAR_DIST_M)
+        ii, jj = ii[ok], jj[ok]
+        # shared extent: over 1 mm on at least two axes (an edge or corner touch is no overlap)
+        span = np.minimum(hi[ii], hi[jj]) - np.maximum(lo[ii], lo[jj])
+        ok = (span > 1e-3).sum(axis=1) >= 2
+        for i, j in zip(ii[ok], jj[ok]):
+            found.append((int(i), int(j)))
+    records = []
+    for i, j in found:
+        ni = n[i]
+        ref = np.array([1.0, 0.0, 0.0]) if abs(ni[0]) < 0.9 else np.array([0.0, 1.0, 0.0])
+        u = np.cross(ni, ref)
+        u /= np.linalg.norm(u)
+        v = np.cross(ni, u)
+        p0 = T[i, 0]
+
+        def flat(tri):
+            pts = [(float(np.dot(q - p0, u)), float(np.dot(q - p0, v))) for q in tri]
+            if (pts[1][0] - pts[0][0]) * (pts[2][1] - pts[0][1]) - (pts[1][1] - pts[0][1]) * (pts[2][0] - pts[0][0]) < 0:
+                pts = [pts[0], pts[2], pts[1]]
+            return pts
+
+        area, poly = _clip_triangles(flat(T[i]), flat(T[j]))
+        if area < 1e-8:
+            continue
+        pts3 = np.array([p0 + u * x + v * y for x, y in poly])
+        a, b = sorted((names[mat[i]], names[mat[j]]))
+        records.append({"kind": "same" if float(ni @ n[j]) > 0 else "back", "mats": (a, b), "area": area,
+                        "n": ni,
+                        "lo": pts3.min(axis=0), "hi": pts3.max(axis=0)})
+    return records, count
+
+
+def coplanar_clusters(records):
+    """The records merged into patches: same kind, same material pair, planes within 2 mm and
+    parallel, shared areas within COPLANAR_MERGE_M of each other. Largest first."""
+    import numpy as np
+    groups = {}
+    for r in records:
+        groups.setdefault((r["kind"], r["mats"]), []).append(r)
+    out = []
+    for (kind, mats), rs in groups.items():
+        k = len(rs)
+        parent = list(range(k))
+
+        def find(x):
+            while parent[x] != x:
+                parent[x] = parent[parent[x]]
+                x = parent[x]
+            return x
+
+        lo = np.array([r["lo"] for r in rs])
+        hi = np.array([r["hi"] for r in rs])
+        nn = np.array([r["n"] for r in rs])
+        for a in range(k):
+            gap = np.maximum(lo[a + 1:] - hi[a], lo[a] - hi[a + 1:]).max(axis=1)
+            par = np.abs(nn[a + 1:] @ nn[a]) > 0.999
+            same_plane = np.abs(((lo[a + 1:] + hi[a + 1:]) / 2 - (lo[a] + hi[a]) / 2) @ nn[a]) < 0.002
+            for b in np.nonzero((gap < COPLANAR_MERGE_M) & par & same_plane)[0]:
+                parent[find(a)] = find(a + 1 + int(b))
+        merged = {}
+        for a in range(k):
+            merged.setdefault(find(a), []).append(rs[a])
+        for members in merged.values():
+            out.append({"kind": kind, "mats": mats, "area": sum(m["area"] for m in members),
+                        "pairs": len(members), "n": members[0]["n"],
+                        "lo": np.min([m["lo"] for m in members], axis=0),
+                        "hi": np.max([m["hi"] for m in members], axis=0)})
+    out.sort(key=lambda c: -c["area"])
+    return out
+
+
+def check_coplanar(path, list_all=False):
+    """Prints the coplanar-overlap report of a room model; returns False when a same-direction
+    overlap of over COPLANAR_MIN_AREA_M2 remains."""
+    records, count = coplanar_overlaps(read_meshes(path))
+    clusters = coplanar_clusters(records)
+    same = [c for c in clusters if c["kind"] == "same" and c["area"] >= COPLANAR_MIN_AREA_M2]
+    back = [c for c in clusters if c["kind"] == "back"]
+
+    def where(c):
+        return "x %.3f..%.3f y %.3f..%.3f z %.3f..%.3f" % (c["lo"][0], c["hi"][0], c["lo"][1], c["hi"][1], c["lo"][2], c["hi"][2])
+
+    for c in same[:len(same) if list_all else COPLANAR_LIST_MAX]:
+        print("[hub-fbx] coplanar OVERLAP %s x %s: %.1f cm2 in %d triangle pairs, normal (%.2f, %.2f, %.2f), %s" % (
+            c["mats"][0], c["mats"][1], c["area"] * 1e4, c["pairs"], *c["n"], where(c)))
+    if len(same) > COPLANAR_LIST_MAX and not list_all:
+        print("[hub-fbx] coplanar ... and %d more" % (len(same) - COPLANAR_LIST_MAX))
+    pairs = {}
+    for c in back:
+        a = pairs.setdefault(c["mats"], [0, 0.0])
+        a[0] += 1
+        a[1] += c["area"]
+    for m, (k, area) in sorted(pairs.items(), key=lambda kv: -kv[1][1]):
+        print("[hub-fbx] coplanar back-to-back (not Z-fighting) %s x %s: %d patches, %.1f cm2" % (m[0], m[1], k, area * 1e4))
+    print("[hub-fbx] coplanar overlaps: %d same-direction patches over %.0f cm2 (%d triangles scanned, plane gap %.1f mm, normals %.0f deg, back-to-back %d patches not counted)" % (
+        len(same), COPLANAR_MIN_AREA_M2 * 1e4, count, COPLANAR_DIST_M * 1e3, COPLANAR_ANGLE_DEG, len(back)))
+    return not same
+
 
 
 def view_frame(view):
@@ -414,6 +643,8 @@ def main():
     if any(abs(g - w) > 0.15 for g, w in zip(got, want)):
         print("[hub-fbx] room bounds are not the hall's (walls, ceiling)")
         ok = False
+
+    ok = check_coplanar(path, "--coplanar-all" in argv) and ok
 
     want = expected_anchors(layout)
     by_name = {m["name"]: uid for uid, m in models.items()}

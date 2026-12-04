@@ -112,8 +112,8 @@ namespace VRCKatamari.Tests
             object boxes = layoutType.GetMethod("ColliderBoxes").Invoke(layout, new[] { sizes, errors });
             var probes = (IList)bakeType.GetMethod("ProbePositions").Invoke(null, new[] { layout, boxes });
             Vector2 half = (Vector2)Field(layout, "InnerHalf");
-            Assert.Greater(probes.Count, 300, "a 1 m grid at three heights over the floor");
-            Assert.Less(probes.Count, 800);
+            Assert.Greater(probes.Count, 300, "a 1 m grid at four heights over the floor");
+            Assert.Less(probes.Count, 1000);
             MethodInfo intersects = null;
             foreach (object b in (IList)boxes)
             {
@@ -130,6 +130,10 @@ namespace VRCKatamari.Tests
                 var p = (Vector3)o;
                 Assert.LessOrEqual(Math.Abs(p.x), half.x - 0.29f);
                 Assert.LessOrEqual(Math.Abs(p.z), half.y - 0.29f);
+                // no probe in a pendant's near field (owner 2026-11-30: the lamps were dead white,
+                // lit by a probe 0.26 m under their own light)
+                foreach (Vector3 lamp in (List<Vector3>)Field(layout, "Pendants"))
+                    Assert.GreaterOrEqual(Vector3.Distance(p, lamp), 0.8f, "probe " + p + " is next to the pendant at " + lamp);
             }
         }
 
@@ -259,9 +263,15 @@ namespace VRCKatamari.Tests
             mapType.GetField("Height").SetValue(map, 1024);
             maps.Add(map);
             var placements = Placements("Hub_WallPlaster", 0, new Vector4(0.25f, 0.25f, 0.5f, 0.75f));
+            Type probeType = bakeType.GetNestedType("ProbePoint");
+            var probes = (IList)Activator.CreateInstance(typeof(List<>).MakeGenericType(probeType));
+            object probe = Activator.CreateInstance(probeType);
+            probeType.GetField("Index").SetValue(probe, 7);
+            probeType.GetField("Position").SetValue(probe, new Vector3(0.5f, 1.2f, -0.5f));
+            probes.Add(probe);
             string json = (string)bakeType.GetMethod("LayoutJson").Invoke(null, new[]
             {
-                "Assets/S.unity", (object)new Vector3(1200f, 0f, 0f), maps, placements, lights, Field(layout, "Lighting"), "abc",
+                "Assets/S.unity", (object)new Vector3(1200f, 0f, 0f), maps, placements, lights, Field(layout, "Lighting"), "abc", probes,
             });
             Type parser = FindType("VRCKatamari.Editor.LevelBuild.LevelJsonParser");
             object root = parser.GetMethod("ParseText", new[] { typeof(string) }).Invoke(null, new object[] { json });
@@ -273,8 +283,30 @@ namespace VRCKatamari.Tests
                 "a Windows path survives the escaping");
             Assert.AreEqual(((IList)lights).Count, Count(get.Invoke(root, new object[] { "lights" })));
             Assert.AreEqual(1, Count(get.Invoke(root, new object[] { "placements" })));
+            object probe0 = At(get.Invoke(root, new object[] { "probes" }), 0);
+            Assert.AreEqual(7, (int)probe0.GetType().GetMethod("GetInt", new[] { typeof(string), typeof(int) }).Invoke(probe0, new object[] { "index", -1 }),
+                "the hub probes Blender bakes, by their index in the scene's probe set");
             object ao = get.Invoke(root, new object[] { "ao" });
             Assert.AreEqual(0.6f, (float)ao.GetType().GetMethod("GetFloat", new[] { typeof(string), typeof(float) }).Invoke(ao, new object[] { "strength", 0f }), 1e-6f);
+        }
+
+        [Test]
+        public void AResultCarriesTheBlenderProbesAndRefusesAProbeWithoutOneValuePerDirection()
+        {
+            var errors = new List<string>();
+            string head = "{\"layoutHash\": \"a\", \"lightmaps\": [{\"index\": 0, \"file\": \"lightmap_0.exr\"}], "
+                + "\"probeDirections\": [[0, 1, 0], [0, -1, 0]], \"probes\": [";
+            object[] args = { head + "{\"index\": 3, \"position\": [0, 1.2, 0], \"light\": [[1.7, 1.6, 1.5], [0.7, 0.4, 0.1]]}]}", null, errors };
+            Assert.IsTrue((bool)bakeType.GetMethod("TryParseResult").Invoke(null, args), string.Join(" | ", errors.ToArray()));
+            var probes = (IList)Field(args[1], "Probes");
+            Assert.AreEqual(1, probes.Count);
+            Assert.AreEqual(3, (int)Field(probes[0], "Index"));
+            Assert.AreEqual(1.6f, ((Color[])Field(probes[0], "Light"))[0].g, 1e-6f);
+            Assert.AreEqual(2, ((IList)Field(args[1], "ProbeDirections")).Count);
+
+            errors.Clear();
+            object[] bad = { head + "{\"index\": 3, \"position\": [0, 1.2, 0], \"light\": [[1.7, 1.6, 1.5]]}]}", null, errors };
+            Assert.IsFalse((bool)bakeType.GetMethod("TryParseResult").Invoke(null, bad), "one light value for two directions");
         }
 
         [Test]

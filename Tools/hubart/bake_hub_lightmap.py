@@ -119,12 +119,27 @@ def build_scene(layout_doc, hub_layout):
 
 
 def cut_out_props(hub_layout):
-    """The props' cut-out materials (leaves, window panes) let light through: their colour image's
-    alpha drives the BSDF alpha, as hub_props.json's records say."""
+    """The props' cut-out materials (leaves, the window frame's gaps) let light through: their
+    colour image's alpha drives the BSDF alpha, as hub_props.json's records say; glass
+    (bakeSeeThrough) lets all of it through."""
     with open(os.path.join(HERE, "hub_props.json"), encoding="utf-8") as fh:
         props = json.load(fh)["props"]
     cut = {r["name"]: r.get("cutoff", 0.5) for p in props for r in p.get("materials", []) if r.get("mode") == "cutout"}
+    # Glass (bakeSeeThrough, the window panes drawn by HubWindowGlass; owner 2026-11-30): almost
+    # clear in Unity, so the bake lets all light through it.
+    clear = {r["name"] for p in props for r in p.get("materials", []) if r.get("bakeSeeThrough")}
     for m in bpy.data.materials:
+        if m is not None and m.use_nodes and m.name.split(".")[0] in clear:
+            bsdf = next((n for n in m.node_tree.nodes if n.type == "BSDF_PRINCIPLED"), None)
+            if bsdf is not None:
+                for link in list(bsdf.inputs["Alpha"].links):
+                    m.node_tree.links.remove(link)
+                bsdf.inputs["Alpha"].default_value = 0.0
+                m.blend_method = "CLIP"
+            continue
+    for m in bpy.data.materials:
+        if m is not None and m.name.split(".")[0] in clear:
+            continue
         if m is None or m.name.split(".")[0] not in cut or not m.use_nodes:
             continue
         nt = m.node_tree
@@ -260,6 +275,127 @@ def bake_into(objects, image, bake_type, scene):
     bpy.ops.object.bake(type=bake_type)
 
 
+# A texel is buried (under a prop standing on it: the bookcase's foot, a sofa leg) when almost
+# no AO ray escapes (AO below this): its value is no light at all, and Unity's bilinear filter
+# would bleed that black one texel past the prop's edge, a thin dark line round its foot (owner
+# 2026-11-29). Buried texels are filled from their unburied neighbours instead; the prop hides
+# them anyway.
+BURIED_AO = 0.05
+FILL_STEPS = 64
+
+
+def fill_buried(lit, baked, buried):
+    """Replaces buried texels (inside baked charts) by the mean of their already valid 4-neighbours,
+    growing inwards from the edge, at most FILL_STEPS texels deep; returns how many were filled."""
+    valid = baked & ~buried
+    todo = baked & buried
+    filled = 0
+    for _ in range(FILL_STEPS):
+        if not todo.any():
+            break
+        acc = np.zeros_like(lit)
+        cnt = np.zeros(lit.shape[:2], dtype=np.float32)
+        for dy, dx in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+            nv = np.roll(np.roll(valid, dy, 0), dx, 1)
+            nl = np.roll(np.roll(lit, dy, 0), dx, 1)
+            acc += nl * nv[..., None]
+            cnt += nv
+        grow = todo & (cnt > 0)
+        if not grow.any():
+            break
+        lit[grow] = acc[grow] / cnt[grow][:, None]
+        valid |= grow
+        todo &= ~grow
+        filled += int(grow.sum())
+    return filled
+
+
+# ------------------------------------------------------------------ light probes ---
+#
+# The hub's light probes come from this bake too (owner/Lead 2026-12-03: Unity's own probes,
+# lit by its approximations of these lights, came out 2-6 times brighter than this lightmap and
+# bluer). At every probe the layout lists, one small white sensor quad faces each of
+# PROBE_DIRECTIONS; they are baked like the lightmap (Cycles diffuse light, direct + indirect, no
+# colour, times the exposure), so each holds what a white surface facing that way receives there:
+# the lightmap's own quantity, which is also what a probe evaluates to. The sensors are invisible
+# to every bounce and shadow ray (they neither shade the room nor each other). A radiance panorama would not do: the
+# spot lights are points no camera ray meets, so their direct light would be missing.
+# Apply (HubLightmapBakeMenu) fits Unity's SH to these values with Unity's own basis.
+
+# hub-local Unity directions: the 6 axes, 12 edge and 8 corner directions of a cube
+PROBE_DIRECTIONS = [tuple(round(c / math.sqrt(x * x + y * y + z * z), 6) for c in (x, y, z))
+                    for x in (-1, 0, 1) for y in (-1, 0, 1) for z in (-1, 0, 1) if (x, y, z) != (0, 0, 0)]
+SENSOR_SIZE_M = 0.02
+SENSOR_TEXELS = 4  # per sensor cell; the inner 2 x 2 are read
+
+
+def bake_probes(doc, scene):
+    """Bakes every probe in doc["probes"] and returns the result's probe records."""
+    points = doc.get("probes", [])
+    if not points:
+        return []
+    k = len(PROBE_DIRECTIONS)
+    count = len(points) * k
+    grid = int(math.ceil(math.sqrt(count)))
+    size = grid * SENSOR_TEXELS
+    verts, faces, uvs = [], [], []
+    half = SENSOR_SIZE_M / 2.0
+    for pi, p in enumerate(points):
+        centre = Vector(R.u2b(p["position"]))
+        for di, d in enumerate(PROBE_DIRECTIONS):
+            n = Vector(R.u2b(d)).normalized()
+            t = n.cross(Vector((0, 0, 1)) if abs(n.z) < 0.9 else Vector((1, 0, 0))).normalized()
+            b = n.cross(t)
+            base = len(verts)
+            # counter-clockwise seen from n: the face's normal is n
+            for su, sv in ((-1, -1), (1, -1), (1, 1), (-1, 1)):
+                verts.append(centre + t * (su * half) + b * (sv * half))
+            faces.append((base, base + 1, base + 2, base + 3))
+            cell = pi * k + di
+            cx, cy = cell % grid, cell // grid
+            u0, v0 = (cx * SENSOR_TEXELS + 1) / size, (cy * SENSOR_TEXELS + 1) / size
+            u1, v1 = (cx * SENSOR_TEXELS + 3) / size, (cy * SENSOR_TEXELS + 3) / size
+            uvs.extend([(u0, v0), (u1, v0), (u1, v1), (u0, v1)])
+    me = bpy.data.meshes.new("ProbeSensors")
+    me.from_pydata([tuple(v) for v in verts], [], faces)
+    uv = me.uv_layers.new(name="UVBake")
+    for li, loop in enumerate(me.loops):
+        uv.data[li].uv = uvs[loop.vertex_index]
+    mat = bpy.data.materials.new("ProbeSensor")
+    mat.use_nodes = True
+    me.materials.append(mat)
+    ob = bpy.data.objects.new("ProbeSensors", me)
+    scene.collection.objects.link(ob)
+    # invisible to every bounce and shadow ray (Cycles shades a baked surface as a camera ray
+    # would, so that one stays: without it the bake comes out black)
+    for flag in ("visible_diffuse", "visible_glossy", "visible_transmission", "visible_volume_scatter",
+                 "visible_shadow"):
+        setattr(ob, flag, False)
+    image = float_image("probe_sensors", size, size, fill=(-1.0, -1.0, -1.0, 1.0))
+    bake_into([ob], image, "DIFFUSE", scene)
+    px = np.array(image.pixels[:], dtype=np.float32).reshape(size, size, 4)
+    exposure = doc["bake"]["exposure"]
+    out = []
+    missing = 0
+    for pi, p in enumerate(points):
+        light = []
+        for di in range(k):
+            cell = pi * k + di
+            cx, cy = cell % grid, cell // grid
+            block = px[cy * SENSOR_TEXELS + 1:cy * SENSOR_TEXELS + 3, cx * SENSOR_TEXELS + 1:cx * SENSOR_TEXELS + 3, :3]
+            if (block < 0).any():
+                missing += 1
+            light.append([round(float(c), 5) for c in block.reshape(-1, 3).mean(axis=0) * exposure])
+        out.append({"index": p["index"], "position": p["position"], "light": light})
+    bpy.data.objects.remove(ob, do_unlink=True)
+    if missing:
+        raise SystemExit("[bake] %d probe sensors were not baked" % missing)
+    up = PROBE_DIRECTIONS.index((0.0, 1.0, 0.0))
+    print("[bake] %d light probes baked (%d sensors); first at %s: up %s" % (
+        len(out), count, points[0]["position"], out[0]["light"][up]), flush=True)
+    return out
+
+
 def main():
     a = args()
     with open(a["layout"], encoding="utf-8") as fh:
@@ -305,12 +441,14 @@ def main():
         d = np.array(diffuse.pixels[:], dtype=np.float32).reshape(h, w, 4)
         o = np.array(ao.pixels[:], dtype=np.float32).reshape(h, w, 4)
         baked = o[..., 0] >= 0.0  # texels the bake wrote (the AO image started at -1)
+        buried = baked & (o[..., 0] < BURIED_AO)
         print("[bake] lightmap %d: %d of %d texels baked (%.1f%%)" % (lm["index"], int(baked.sum()), w * h,
                                                                    100.0 * baked.mean()), flush=True)
         for s in strengths:
             out = base.copy()
             factor = (1.0 - s) + s * np.clip(o[..., :1], 0.0, 1.0)
             lit = d[..., :3] * exposure * factor
+            filled = fill_buried(lit, baked, buried)
             out[..., :3][baked] = lit[baked]
             out[..., 3] = 1.0
             folder = os.path.join(a["out"], "ao%03d" % round(s * 100) if a["ao"] else "current")
@@ -322,6 +460,9 @@ def main():
             scene.render.image_settings.color_depth = "16"
             img.save()
             results[s].append((folder, lm["index"]))
+            print("[bake] lightmap %d AO %.2f: %d buried texels (under props) filled from their neighbours"
+                  % (lm["index"], s, filled), flush=True)
+    probes = bake_probes(doc, scene) if not a["region"] else []
     for s, files in results.items():
         if not files:
             continue
@@ -338,6 +479,8 @@ def main():
             # where each object was baked: Unity may pack the same rectangles elsewhere after the
             # next Generate Lighting, and Apply moves them over (HubLightmapBake.PlanRemap)
             "placements": doc["placements"],
+            "probeDirections": [list(d) for d in PROBE_DIRECTIONS],
+            "probes": probes,
         }
         with open(os.path.join(folder, "hub_lightmap_result.json"), "w", encoding="utf-8") as fh:
             json.dump(result, fh, indent=1)

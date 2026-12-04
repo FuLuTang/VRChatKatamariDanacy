@@ -20,7 +20,7 @@ import sys
 HERE = os.path.dirname(os.path.abspath(__file__))
 BLENDER = r"C:\Program Files\Blender Foundation\Blender 3.6\blender.exe"
 # Material keys set by hand in hub_props.json and kept when a prop is converted again.
-MANUAL_MATERIAL_KEYS = ("color",)
+MANUAL_MATERIAL_KEYS = ("color", "emission", "shader", "shaderParams", "renderQueue", "bakeSeeThrough")
 
 
 def main():

@@ -29,15 +29,25 @@ namespace VRCKatamari.Tests
         private const string Sample = "{'props':[{'slug':'plant','materials':["
             + "{'name':'leaves','mode':'cutout','cutoff':0.4,'backFaces':true,'smoothness':0.6,'metallic':0,"
             + "'baseColor':'plant_2.png','normal':'plant_3.png','normalScale':0.8},"
-            + "{'name':'pot','mode':'opaque','smoothness':0.3,'metallic':0,'baseColor':'plant_0.png','normal':'plant_1.png','metallicGloss':'plant_mg1.png'},"
-            + "{'name':'glow','mode':'opaque','smoothness':0.5,'metallic':0,'emission':[2,1.5,1],'color':[0.9,0.8,0.7]}]}]}";
+            + "{'name':'pot','mode':'opaque','smoothness':0.3,'metallic':0,'baseColor':'plant_0.png','normal':'plant_1.png','metallicGloss':'plant_mg1.png','occlusion':'plant_ao1.png'},"
+            + "{'name':'glow','mode':'opaque','smoothness':0.5,'metallic':0,'emission':[2,1.5,1],'color':[0.9,0.8,0.7]},"
+            + "{'name':'pane','shader':'HubWindowGlass','renderQueue':2503,'bakeSeeThrough':true,"
+            + "'shaderParams':{'_CenterAlpha':0.05,'_Tint':[0.9,0.92,0.95]}}]}]}";
 
         [Test]
         public void ARecordCarriesTheConvertersValues()
         {
             object data = ParseOk(Sample);
             IList plant = Records(data, "plant");
-            Assert.AreEqual(3, plant.Count);
+            Assert.AreEqual(4, plant.Count);
+            Assert.AreEqual("HubWindowGlass", (string)Field(plant[3], "Shader"));
+            Assert.AreEqual(2503, (int)Field(plant[3], "RenderQueue"));
+            Assert.IsTrue((bool)Field(plant[3], "BakeSeeThrough"));
+            var shaderParams = (IDictionary)Field(plant[3], "ShaderParams");
+            Assert.AreEqual(1, ((float[])shaderParams["_CenterAlpha"]).Length, "a number is a float");
+            Assert.AreEqual(3, ((float[])shaderParams["_Tint"]).Length, "an array is a colour");
+            Assert.AreEqual("", (string)Field(plant[2], "Shader"), "no shader: Standard");
+            Assert.AreEqual(0, (int)Field(plant[2], "RenderQueue"));
             object leaves = plant[0];
             Assert.AreEqual("Cutout", Field(leaves, "Mode").ToString());
             Assert.AreEqual(0.4f, (float)Field(leaves, "Cutoff"), 1e-6f);
@@ -63,6 +73,7 @@ namespace VRCKatamari.Tests
             Assert.AreEqual("CutoutColor", of("plant", "plant_2.png"));
             Assert.AreEqual("Other", of("plant", "plant_0.png"), "an opaque colour image keeps the default import");
             Assert.AreEqual("MetallicGloss", of("plant", "plant_mg1.png"), "a metallic-gloss image is linear data");
+            Assert.AreEqual("Occlusion", of("plant", "plant_ao1.png"), "an occlusion image is linear data");
             Assert.AreEqual("Other", of("other", "plant_3.png"), "another prop's file of the same name is not this one");
         }
 
@@ -96,6 +107,17 @@ namespace VRCKatamari.Tests
             StringAssert.Contains("'x'", string.Join(" | ", errors.ToArray()));
             errors.Clear();
             Assert.IsFalse(Parse("{'props':[{'slug':'x','materials':[{'name':'a','smoothness':1.5}]}]}", errors));
+            errors.Clear();
+            Assert.IsFalse(Parse("{'props':[{'slug':'x','materials':[{'name':'a','shaderParams':{'_A':1}}]}]}", errors),
+                "shaderParams without a shader");
+            errors.Clear();
+            Assert.IsFalse(Parse("{'props':[{'slug':'x','materials':[{'name':'a','shader':'Shaders/A.shader'}]}]}", errors),
+                "a shader is a file name, not a path");
+            errors.Clear();
+            Assert.IsFalse(Parse("{'props':[{'slug':'x','materials':[{'name':'a','shader':'A','renderQueue':9000}]}]}", errors));
+            errors.Clear();
+            Assert.IsFalse(Parse("{'props':[{'slug':'x','materials':[{'name':'a','shader':'A','shaderParams':{'_A':'red'}}]}]}", errors),
+                "a parameter is a number or a colour");
         }
 
         [Test]
@@ -119,7 +141,7 @@ namespace VRCKatamari.Tests
                 foreach (object rec in list)
                 {
                     materials++;
-                    foreach (string key in new[] { "BaseColor", "Normal", "MetallicGloss" })
+                    foreach (string key in new[] { "BaseColor", "Normal", "MetallicGloss", "Occlusion" })
                     {
                         string file = (string)Field(rec, key);
                         if (string.IsNullOrEmpty(file)) continue;
@@ -132,10 +154,106 @@ namespace VRCKatamari.Tests
             Assert.AreEqual("Cutout", Mode(data, "potted-aspidistra", "alley_leaves"));
             Assert.AreEqual("Cutout", Mode(data, "fab-urban-arched-window", null), "the window's panes are cut out");
             Assert.AreEqual(0f, (float)Field(First(data, "fab-wooden-beam"), "Metallic"), 1e-6f, "the beam is matte wood");
-            Assert.IsNotEmpty((string)Field(First(data, "gold-cup-trophy"), "MetallicGloss"),
-                "the gold cup and its black base differ: per-texel metallic and smoothness");
+            Assert.IsNotEmpty((string)Field(First(data, "coast-at-dusk-painting"), "MetallicGloss"),
+                "the painting's frame and canvas differ: per-texel metallic and smoothness");
             Assert.LessOrEqual((float)Field(First(data, "fab-stylized-stools"), "Smoothness"), 0.05f,
                 "the stools' source roughness image is fully rough");
+            // probe-lit props carry their own occlusion (Lead 2026-11-29); the bookcase's is baked
+            // on its new UVs together with its normal map
+            Assert.IsNotEmpty((string)Field(First(data, "library-oak-bookcase"), "Occlusion"), "the bookcase's shelves are occluded");
+            Assert.IsNotEmpty((string)Field(First(data, "library-oak-bookcase"), "Normal"), "the bookcase keeps its normal map");
+            Assert.IsNotEmpty((string)Field(First(data, "sofa"), "Occlusion"));
+            Assert.IsNotEmpty((string)Field(First(data, "fab-stylized-stools"), "Occlusion"), "the stools' AO image");
+            // The pendant lamp (owner 2026-11-30): the bulb glows warm without clipping (no channel
+            // above 1, a dark base), the shade is drawn by HubLampShade, the rod and canopy are plain.
+            IList lamp = Records(data, "dome-pendant-lamp");
+            Assert.AreEqual(3, lamp.Count);
+            foreach (object rec in lamp)
+            {
+                string name = (string)Field(rec, "Name");
+                var e = (Color)Field(rec, "Emission");
+                Assert.LessOrEqual(Math.Max(e.r, Math.Max(e.g, e.b)), 1f, name + " emission clips");
+                if (name == "interior-fixtures_light")
+                    Assert.IsTrue((bool)Field(rec, "Emissive"), "the bulb glows");
+                else if (name == "interior-fixtures_shade")
+                    Assert.AreEqual("HubLampShade", (string)Field(rec, "Shader"), "the shade");
+                else
+                    Assert.IsFalse((bool)Field(rec, "Emissive"), name + " (rod, canopy) is lit, not glowing");
+            }
+            // Glow on screen, never in Unity's GI (owner 2026-12-04: EmissiveIsBlack made the Standard
+            // editor switch the bulb's _EMISSION off and it drew black): a glowing record gets None,
+            // every other EmissiveIsBlack.
+            MethodInfo gi = type.GetMethod("GlobalIlluminationFlags", BindingFlags.Public | BindingFlags.Static);
+            foreach (object rec in lamp)
+            {
+                var flags = (MaterialGlobalIlluminationFlags)gi.Invoke(null, new[] { rec });
+                string name = (string)Field(rec, "Name");
+                if (name == "interior-fixtures_1")
+                    Assert.AreEqual(MaterialGlobalIlluminationFlags.EmissiveIsBlack, flags, name);
+                else
+                    Assert.AreEqual(MaterialGlobalIlluminationFlags.None, flags, name + " glows: None, not EmissiveIsBlack");
+            }
+            Assert.AreEqual(MaterialGlobalIlluminationFlags.EmissiveIsBlack,
+                (MaterialGlobalIlluminationFlags)gi.Invoke(null, new[] { First(data, "sofa") }));
+
+            // The window panes: their own material, glass, see-through for the bake, drawn after
+            // the backdrop's blended layers (the hub layout's highest backdrop render queue).
+            object glass = null;
+            foreach (object rec in Records(data, "fab-urban-arched-window"))
+                if ((string)Field(rec, "Shader") == "HubWindowGlass") glass = rec;
+            Assert.IsNotNull(glass, "the window has a glass material");
+            Assert.IsTrue((bool)Field(glass, "BakeSeeThrough"));
+            Assert.Greater((int)Field(glass, "RenderQueue"), BackdropMaxRenderQueue(), "glass draws over the backdrop seen through it");
+            Assert.Less((int)Field(glass, "RenderQueue"), 3000);
+        }
+
+        private static int BackdropMaxRenderQueue()
+        {
+            string text = File.ReadAllText(FindRepoFile("Tools/hubart/hub_layout.json"));
+            int max = 0;
+            foreach (System.Text.RegularExpressions.Match m in System.Text.RegularExpressions.Regex.Matches(
+                         text, "\"renderQueue\":\\s*(\\d+)"))
+                max = Math.Max(max, int.Parse(m.Groups[1].Value));
+            Assert.Greater(max, 2500, "the backdrop's blended layers have render queues in hub_layout.json");
+            return max;
+        }
+
+        [Test]
+        public void EveryHubShaderExistsDeclaresItsParametersAndSupportsSinglePassInstancing()
+        {
+            string path = FindRepoFile("Tools/hubart/hub_props.json");
+            if (path == null) Assert.Ignore("Tools/hubart/hub_props.json is not reachable from here");
+            string repo = Path.GetDirectoryName(Path.GetDirectoryName(Path.GetDirectoryName(path)));
+            var errors = new List<string>();
+            object[] args = { File.ReadAllText(path), null, errors };
+            Assert.IsTrue((bool)type.GetMethod("TryParse").Invoke(null, args), string.Join(" | ", errors.ToArray()));
+            object data = args[1];
+            string folder = (string)type.GetField("ShaderFolder").GetValue(null);
+            int used = 0;
+            foreach (DictionaryEntry pair in (IDictionary)Field(data, "ByProp"))
+            {
+                foreach (object rec in (IList)pair.Value)
+                {
+                    string shader = (string)Field(rec, "Shader");
+                    if (string.IsNullOrEmpty(shader)) continue;
+                    used++;
+                    string file = Path.Combine(repo, "VRChatKatamariDanacyUnity", folder, shader + ".shader");
+                    Assert.IsTrue(File.Exists(file), file + " is missing");
+                    string text = File.ReadAllText(file);
+                    StringAssert.Contains("Shader \"VRCKatamari/" + shader + "\"", text);
+                    foreach (DictionaryEntry p in (IDictionary)Field(rec, "ShaderParams"))
+                        StringAssert.Contains((string)p.Key + " (", text, shader + " declares " + p.Key);
+                    if (!text.Contains("#pragma surface"))
+                    {
+                        // a vertex/fragment shader carries the stereo macros itself (a Surface Shader gets them generated)
+                        foreach (string macro in new[] { "UNITY_VERTEX_INPUT_INSTANCE_ID", "UNITY_VERTEX_OUTPUT_STEREO",
+                                     "UNITY_SETUP_INSTANCE_ID", "UNITY_INITIALIZE_VERTEX_OUTPUT_STEREO", "multi_compile_instancing" })
+                            StringAssert.Contains(macro, text, shader + " single-pass instancing");
+                    }
+                    Assert.IsTrue(File.Exists(file + ".meta"), file + " has no .meta");
+                }
+            }
+            Assert.AreEqual(2, used, "the lamp shade and the window glass");
         }
 
         // ------------------------------------------------------------------ helpers

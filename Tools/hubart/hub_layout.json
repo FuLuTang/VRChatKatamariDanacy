@@ -96,7 +96,9 @@
    ],
    "smoothness": 0.2,
    "texture": "HubFloor_HoneyWood",
-   "metresPerTile": 1.6
+   "metresPerTile": 1.6,
+   "normal": "HubFloor_HoneyWood_N",
+   "normalScale": 0.6
   },
   {
    "name": "Hub_Walnut",
@@ -107,7 +109,9 @@
    ],
    "smoothness": 0.2,
    "texture": "HubFloor_HoneyWood",
-   "metresPerTile": 1.6
+   "metresPerTile": 1.6,
+   "normal": "HubFloor_HoneyWood_N",
+   "normalScale": 0.6
   },
   {
    "name": "Hub_Oat",
@@ -825,7 +829,7 @@
   ]
  },
  "hall": {
-  "notes": "The hall model (build_hub_hall.py), hub-local Unity metres; read by the Blender script only. Layout B v2 (owner 2026-11-23): left x<-3.2 = versus area (join zone for up to 8 players, podium, spectator benches, VersusMaps and VersusStatus boards), atrium (three north windows, the chalkboard poster on an A-frame, Help and Settings side by side in one frame on the south wall behind the spawn, owner 2026-11-27), right x>3.2 = solo area (Levels board on the east wall,  felt floor, bookcase, sofa). White plaster ceiling with single timber beams (owner 2026-11-26). zones = floor surface per side. Openings: wall 'north'/'south' (u = x) or 'west'/'east' (u = z); centre u, width, sill (0 = a door), spring = top of the straight sides (the arch adds width/2); a window with 'prop' takes its opening from that prop's bounds (width = prop width x scale). props: placed prop models from Assets/VRC_Katamari/Art/Hub/Props/<slug>/<slug>.fbx (SOURCES.md), pos = bottom centre, yawDeg about +Y, scale = number or [x, y, z]; they keep their own materials and are not part of HubRoomArt.fbx.",
+  "notes": "The hall model (build_hub_hall.py), hub-local Unity metres; read by the Blender script only. Layout B v2 (owner 2026-11-23): left x<-3.2 = versus area (join zone for up to 8 players, VersusMaps and VersusStatus boards; no fixed podium or spectator benches: owner 2026-11-30, the podium appears only after a versus round, as a dynamic result display), atrium (three north windows, the chalkboard poster on an A-frame, Help and Settings side by side in one frame on the south wall behind the spawn, owner 2026-11-27), right x>3.2 = solo area (Levels board on the east wall,  felt floor, bookcase, sofa). White plaster ceiling with single timber beams (owner 2026-11-26). zones = floor surface per side. Openings: wall 'north'/'south' (u = x) or 'west'/'east' (u = z); centre u, width, sill (0 = a door), spring = top of the straight sides (the arch adds width/2); a window with 'prop' takes its opening from that prop's bounds (width = prop width x scale). props: placed prop models from Assets/VRC_Katamari/Art/Hub/Props/<slug>/<slug>.fbx (SOURCES.md), pos = bottom centre, yawDeg about +Y, scale = number or [x, y, z]; they keep their own materials and are not part of HubRoomArt.fbx.",
   "wallHeightM": 4.2,
   "wallThicknessM": 0.3,
   "innerHalf": [
@@ -1011,62 +1015,6 @@
     "yawDeg": -60,
     "scale": 0.7,
     "notes": "north wall, the small one"
-   },
-   {
-    "slug": "empty-mall-bench",
-    "pos": [
-     -6.7,
-     0.0,
-     -2.85
-    ],
-    "yawDeg": 0,
-    "scale": [
-     1.1111111111111112,
-     1,
-     1
-    ]
-   },
-   {
-    "slug": "empty-mall-bench",
-    "pos": [
-     -6.7,
-     0.0,
-     -3.55
-    ],
-    "yawDeg": 0,
-    "scale": [
-     1.1111111111111112,
-     1,
-     1
-    ]
-   },
-   {
-    "slug": "empty-mall-bench",
-    "pos": [
-     -4.55,
-     0.0,
-     -2.85
-    ],
-    "yawDeg": 0,
-    "scale": [
-     1.1111111111111112,
-     1,
-     1
-    ]
-   },
-   {
-    "slug": "empty-mall-bench",
-    "pos": [
-     -4.55,
-     0.0,
-     -3.55
-    ],
-    "yawDeg": 0,
-    "scale": [
-     1.1111111111111112,
-     1,
-     1
-    ]
    },
    {
     "slug": "library-oak-bookcase",
@@ -1277,91 +1225,35 @@
    {
     "slug": "potted-aspidistra",
     "pos": [
-     -3.7,
+     -3.8,
      0.0,
      3.45
     ],
     "yawDeg": -35,
     "scale": 0.85,
-    "notes": "beside the status screen"
-   },
-   {
-    "slug": "wooden-crate",
-    "pos": [
-     -6.4,
-     0.0,
-     2.85
-    ],
-    "yawDeg": 0,
-    "scale": [
-     1.3267,
-     0.5795,
-     1.4925
-    ],
-    "notes": "podium 2nd"
-   },
-   {
-    "slug": "wooden-crate",
-    "pos": [
-     -5.6,
-     0.0,
-     2.85
-    ],
-    "yawDeg": 0,
-    "scale": [
-     1.3267,
-     0.9106,
-     1.4925
-    ],
-    "notes": "podium 1st"
-   },
-   {
-    "slug": "wooden-crate",
-    "pos": [
-     -4.8,
-     0.0,
-     2.85
-    ],
-    "yawDeg": 0,
-    "scale": [
-     1.3267,
-     0.4139,
-     1.4925
-    ],
-    "notes": "podium 3rd"
-   },
-   {
-    "slug": "gold-cup-trophy",
-    "pos": [
-     -5.6,
-     0.55,
-     2.85
-    ],
-    "yawDeg": 0,
-    "scale": 1.4,
-    "notes": "on the 1st step, 0.76 m tall"
+    "notes": "beside the status screen; 0.05 m clear of the partition (owner 2026-12-03)"
    },
    {
     "slug": "potted-houseplant",
     "pos": [
-     -2.6,
+     -2.28,
      0.0,
      -2.05
     ],
     "yawDeg": 20,
-    "scale": 0.9,
-    "notes": "atrium west side by the arch rail (moved from the north wall)"
+    "scale": 0.75,
+    "notes": "atrium, south of the arch, 0.05 m clear of the partition rail (owner 2026-12-03: its leaves went through the rail at scale 0.8-0.9)"
    },
    {
     "slug": "potted-houseplant",
     "pos": [
-     2.6,
+     2.23,
      0.0,
      -2.05
     ],
     "yawDeg": 140,
-    "scale": 0.8,
-    "notes": "atrium east side by the arch rail (moved from the north wall)"
+    "scale": 0.75,
+    "notes": "atrium, south of the arch, 0.05 m clear of the partition rail (owner 2026-12-03: its leaves went through the rail at scale 0.8-0.9)"
    },
    {
     "slug": "potted-aspidistra",
@@ -1380,17 +1272,10 @@
    "railExtraM": 0.2,
    "props": [
     {
-     "slug": "wooden-crate"
-    },
-    {
      "slug": "library-oak-bookcase"
     },
     {
      "slug": "sofa"
-    },
-    {
-     "slug": "empty-mall-bench",
-     "height": 0.45
     },
     {
      "slug": "oak-plank-bench",
@@ -1469,10 +1354,13 @@
     "heightsM": [
      0.3,
      1.2,
-     2.2
+     2.2,
+     3.2
     ],
     "wallMarginM": 0.3,
-    "reflectionResolution": 128
+    "reflectionResolution": 128,
+    "lightClearanceM": 0.8,
+    "notes": "lightClearanceM: no probe within this distance of a pendant light (owner 2026-11-30: the 3.2 m layer put a probe 0.26 m under each pendant's own light, and the lamp, lit by that probe, came out dead white); the next probes stand outside the light's cone (0.9 m to the side, 0.22 m below: 76 deg off its axis, the cone is 65)."
    },
    "fill": {
     "rgb": [

@@ -407,8 +407,9 @@ namespace VRCKatamari.Tests
             Assert.IsEmpty(errors, string.Join(" | ", errors.ToArray()));
 
             // Count: 4 walls + 2 partitions x (south, north, above the arch, rail) + the listed
-            // furniture (3 podium crates, bookcase, sofa, 4 + 1 benches, chalkboard).
-            Assert.AreEqual(4 + 2 * 4 + 11, boxes.Count, Labels(boxes));
+            // furniture (bookcase, sofa, oak bench, chalkboard). No spectator benches and no fixed
+            // podium (owner 2026-11-30: the podium is a dynamic result display after a round).
+            Assert.AreEqual(4 + 2 * 4 + 4, boxes.Count, Labels(boxes));
 
             Vector2 half = (Vector2)Field(layout, "InnerHalf");
             Func<object, Vector3> min = b => (Vector3)Field(b, "Min");
@@ -425,6 +426,33 @@ namespace VRCKatamari.Tests
                 if (l == "wall south") Assert.AreEqual(-half.y, max(b).z, 1e-4f);
                 if (l == "wall west") Assert.AreEqual(-half.x, max(b).x, 1e-4f);
                 if (l == "wall east") Assert.AreEqual(half.x, min(b).x, 1e-4f);
+            }
+
+            foreach (object bx in boxes)
+                foreach (string gone in new[] { "empty-mall-bench", "wooden-crate", "gold-cup-trophy" })
+                    StringAssert.DoesNotContain(gone, label(bx), "no spectator benches or fixed podium (owner 2026-11-30)");
+
+            // No floor prop reaches into a partition or its rail (owner 2026-12-03: an atrium
+            // houseplant's leaves went through the rail): its box, from its placement and size,
+            // stays clear of every partition box.
+            var propSizes = (Dictionary<string, Vector3>)sizes;
+            foreach (object placement in (IList)Field(layout, "Props"))
+            {
+                if (Field(placement, "Kind").ToString() != "Prop") continue;
+                string slug = (string)Field(placement, "Slug");
+                var pos = (Vector3)Field(placement, "Position");
+                if (pos.y > 2.5f) continue; // hung from the ceiling (pendants)
+                Vector3 size = Vector3.Scale(propSizes[slug], (Vector3)Field(placement, "Scale"));
+                float yaw = (float)Field(placement, "YawDeg") * Mathf.Deg2Rad;
+                float c = Mathf.Abs(Mathf.Cos(yaw)), sn = Mathf.Abs(Mathf.Sin(yaw));
+                var ext = new Vector3((size.x * c + size.z * sn) / 2f, size.y / 2f, (size.x * sn + size.z * c) / 2f);
+                Vector3 centre = pos + new Vector3(0f, ext.y, 0f);
+                foreach (object b in boxes)
+                {
+                    if (!label(b).StartsWith("partition", StringComparison.Ordinal)) continue;
+                    Assert.IsFalse(hits(b, centre - ext + Vector3.one * 0.005f, centre + ext - Vector3.one * 0.005f),
+                        slug + " at " + pos + " reaches into " + label(b));
+                }
             }
 
             // Each arch's walkway (north of the rail, below the arch's top) is clear.

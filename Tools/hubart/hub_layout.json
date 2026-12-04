@@ -834,7 +834,27 @@
     "name": "初代圆台",
     "recommendedMax": 4
    }
-  ]
+  ],
+  "ballSync": {
+   "notes": "Ball position sync and the remote ball (VERSUS_MODE B3, section 3.3 estimates; measure with the [versus-sync] log). Written to the eight VersusBall_* objects by VersusAssembler. minIntervalSeconds = no message faster than this; heartbeatSeconds = a message at least this often; positionToleranceM / velocityToleranceMps = how far the receivers' guess (last position + last velocity) may be off before a message goes out sooner; interpolationDelaySeconds = how far in the past a remote ball is drawn (about 1.5 sending intervals); maxExtrapolateSeconds = how long past the newest message a ball keeps going; snapDistanceM = a jump longer than this is a respawn, not interpolated; staleSeconds = a ball not heard from for this long is hidden; propsSendSeconds = at most one attached-props message per this; logIntervalSeconds = seconds between [versus-sync] lines. bounce = the local ball's push off a remote ball (no swallowing: B5). proxyColor = the stand-in boxes of the remote balls' attached props.",
+   "minIntervalSeconds": 0.1,
+   "heartbeatSeconds": 0.5,
+   "positionToleranceM": 0.15,
+   "velocityToleranceMps": 1.0,
+   "interpolationDelaySeconds": 0.15,
+   "maxExtrapolateSeconds": 0.3,
+   "snapDistanceM": 8.0,
+   "staleSeconds": 3.0,
+   "propsSendSeconds": 1.0,
+   "logIntervalSeconds": 5.0,
+   "bounce": {
+    "enabled": true,
+    "restitution": 0.6,
+    "separationGain": 4.0,
+    "maxDeltaMps": 12.0
+   },
+   "proxyColor": "#C9B48C"
+  }
  },
  "hall": {
   "notes": "The hall model (build_hub_hall.py), hub-local Unity metres; read by the Blender script only. Layout B v2 (owner 2026-11-23): left x<-3.2 = versus area (terrazzo floor with no join marking: players join at the west-wall board, owner 2026-12-04; VersusMaps and VersusStatus boards; no fixed podium or spectator benches: owner 2026-11-30, the podium appears only after a versus round, as a dynamic result display), atrium (three north windows, the chalkboard poster on an A-frame, Help and Settings side by side in one frame on the south wall behind the spawn, owner 2026-11-27), right x>3.2 = solo area (Levels board on the east wall,  felt floor, bookcase, sofa). White plaster ceiling with single timber beams (owner 2026-11-26). zones = floor surface per side. Openings: wall 'north'/'south' (u = x) or 'west'/'east' (u = z); centre u, width, sill (0 = a door), spring = top of the straight sides (the arch adds width/2); a window with 'prop' takes its opening from that prop's bounds (width = prop width x scale). props: placed prop models from Assets/VRC_Katamari/Art/Hub/Props/<slug>/<slug>.fbx (SOURCES.md), pos = bottom centre, yawDeg about +Y, scale = number or [x, y, z]; they keep their own materials and are not part of HubRoomArt.fbx.",

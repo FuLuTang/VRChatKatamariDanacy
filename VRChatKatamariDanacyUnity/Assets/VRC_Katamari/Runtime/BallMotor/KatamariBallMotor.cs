@@ -6449,6 +6449,20 @@ namespace VRCKatamari.BallMotor
             return planarVelocity;
         }
 
+        /// <summary>
+        /// Adds a horizontal velocity change to this ball (metres per second). Only for the
+        /// LOCAL player's own ball: the versus bounce off a remote ball pushes the ball the
+        /// local player rides and never anybody else's (a remote ball is a display, not a
+        /// motor). Only x and z are taken; a non-finite delta is ignored. The next step's
+        /// drive, friction and speed limit act on the result like on any other velocity.
+        /// </summary>
+        public void AddPlanarVelocity(Vector3 delta)
+        {
+            if (!KatamariMath.IsFiniteVector(delta)) return;
+            planarVelocity = new Vector3(planarVelocity.x + delta.x, planarVelocity.y,
+                planarVelocity.z + delta.z);
+        }
+
         public float GetCollisionRadiusWorldM()
         {
             return collisionRadiusWorldM;

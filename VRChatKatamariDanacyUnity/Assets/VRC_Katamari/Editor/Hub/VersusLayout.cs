@@ -26,6 +26,29 @@ namespace VRCKatamari.Editor.Hub
             public int RecommendedMax;
         }
 
+        /// <summary>
+        /// The ball sync parameters of <c>versus.ballSync</c> (VERSUS_MODE B3). Defaults are the
+        /// <see cref="VRCKatamari.Versus.VersusBallSyncMath"/> constants; the block is optional.
+        /// </summary>
+        public sealed class BallSyncSpec
+        {
+            public float MinIntervalSeconds = VRCKatamari.Versus.VersusBallSyncMath.DefaultMinIntervalSeconds;
+            public float HeartbeatSeconds = VRCKatamari.Versus.VersusBallSyncMath.DefaultHeartbeatSeconds;
+            public float PositionToleranceM = VRCKatamari.Versus.VersusBallSyncMath.DefaultPositionToleranceM;
+            public float VelocityToleranceMps = VRCKatamari.Versus.VersusBallSyncMath.DefaultVelocityToleranceMps;
+            public float InterpolationDelaySeconds = 0.15f;
+            public float MaxExtrapolateSeconds = 0.3f;
+            public float SnapDistanceM = 8f;
+            public float StaleSeconds = VRCKatamari.Versus.VersusBallPoolMath.DefaultStaleSeconds;
+            public float PropsSendSeconds = 1f;
+            public float LogIntervalSeconds = 5f;
+            public bool BounceEnabled = true;
+            public float BounceRestitution = VRCKatamari.Versus.VersusBounceMath.DefaultRestitution;
+            public float BounceSeparationGain = VRCKatamari.Versus.VersusBounceMath.DefaultSeparationGain;
+            public float BounceMaxDeltaMps = VRCKatamari.Versus.VersusBounceMath.DefaultMaxDeltaMps;
+            public Color ProxyColor = new Color(0.79f, 0.71f, 0.55f, 1f);
+        }
+
         /// <summary>A wall board a display sits on: where its canvas is, how it faces, how large it is in canvas units.</summary>
         public sealed class BoardSpec
         {
@@ -43,6 +66,7 @@ namespace VRCKatamari.Editor.Hub
         public BoardSpec West;
         public BoardSpec North;
         public float CanvasMetresPerUnit = 0.001f;
+        public BallSyncSpec BallSync = new BallSyncSpec();
 
         /// <summary>The roster slot colours, slot 0-7.</summary>
         public readonly List<Color> SlotColors = new List<Color>();
@@ -158,8 +182,64 @@ namespace VRCKatamari.Editor.Hub
                 errors.Add("hub layout versus.maps lists " + l.Maps.Count + " maps; the board has room for "
                     + VRCKatamari.Versus.VersusMatchMath.MaxPlayers);
 
+            ReadBallSync(versus.Get("ballSync"), l.BallSync, errors);
+
             layout = l;
             return errors.Count == before;
+        }
+
+        // Absent block: the defaults. Present: every number must be sound together.
+        private static void ReadBallSync(LevelJsonNode node, BallSyncSpec b, List<string> errors)
+        {
+            if (node == null || !node.IsObject) return;
+            b.MinIntervalSeconds = node.GetFloat("minIntervalSeconds", b.MinIntervalSeconds);
+            b.HeartbeatSeconds = node.GetFloat("heartbeatSeconds", b.HeartbeatSeconds);
+            b.PositionToleranceM = node.GetFloat("positionToleranceM", b.PositionToleranceM);
+            b.VelocityToleranceMps = node.GetFloat("velocityToleranceMps", b.VelocityToleranceMps);
+            b.InterpolationDelaySeconds = node.GetFloat("interpolationDelaySeconds", b.InterpolationDelaySeconds);
+            b.MaxExtrapolateSeconds = node.GetFloat("maxExtrapolateSeconds", b.MaxExtrapolateSeconds);
+            b.SnapDistanceM = node.GetFloat("snapDistanceM", b.SnapDistanceM);
+            b.StaleSeconds = node.GetFloat("staleSeconds", b.StaleSeconds);
+            b.PropsSendSeconds = node.GetFloat("propsSendSeconds", b.PropsSendSeconds);
+            b.LogIntervalSeconds = node.GetFloat("logIntervalSeconds", b.LogIntervalSeconds);
+            LevelJsonNode bounce = node.Get("bounce");
+            if (bounce != null && bounce.IsObject)
+            {
+                b.BounceEnabled = bounce.GetBool("enabled", b.BounceEnabled);
+                b.BounceRestitution = bounce.GetFloat("restitution", b.BounceRestitution);
+                b.BounceSeparationGain = bounce.GetFloat("separationGain", b.BounceSeparationGain);
+                b.BounceMaxDeltaMps = bounce.GetFloat("maxDeltaMps", b.BounceMaxDeltaMps);
+            }
+            string color = node.GetString("proxyColor", "");
+            if (color.Length > 0 && !TryParseHex(color, out b.ProxyColor))
+                errors.Add("hub layout versus.ballSync.proxyColor '" + color + "' is not a #RRGGBB colour");
+
+            const string at = "hub layout versus.ballSync.";
+            if (!(b.MinIntervalSeconds >= 0.02f && b.MinIntervalSeconds <= 1f))
+                errors.Add(at + "minIntervalSeconds " + b.MinIntervalSeconds + " is not in 0.02-1");
+            if (!(b.HeartbeatSeconds >= b.MinIntervalSeconds && b.HeartbeatSeconds <= 5f))
+                errors.Add(at + "heartbeatSeconds " + b.HeartbeatSeconds + " must be between minIntervalSeconds and 5");
+            if (!(b.PositionToleranceM > 0f && b.PositionToleranceM <= 5f))
+                errors.Add(at + "positionToleranceM " + b.PositionToleranceM + " is not in (0, 5]");
+            if (!(b.VelocityToleranceMps > 0f && b.VelocityToleranceMps <= 20f))
+                errors.Add(at + "velocityToleranceMps " + b.VelocityToleranceMps + " is not in (0, 20]");
+            if (!(b.InterpolationDelaySeconds >= b.MinIntervalSeconds && b.InterpolationDelaySeconds <= 1f))
+                errors.Add(at + "interpolationDelaySeconds " + b.InterpolationDelaySeconds
+                    + " must be at least minIntervalSeconds (and at most 1)");
+            if (!(b.MaxExtrapolateSeconds >= 0f && b.MaxExtrapolateSeconds <= 1f))
+                errors.Add(at + "maxExtrapolateSeconds " + b.MaxExtrapolateSeconds + " is not in 0-1");
+            if (!(b.SnapDistanceM > 0f)) errors.Add(at + "snapDistanceM must be positive");
+            if (!(b.StaleSeconds > b.HeartbeatSeconds)) errors.Add(at + "staleSeconds must exceed heartbeatSeconds");
+            if (!(b.PropsSendSeconds >= 0.1f && b.PropsSendSeconds <= 30f))
+                errors.Add(at + "propsSendSeconds " + b.PropsSendSeconds + " is not in 0.1-30");
+            if (!(b.LogIntervalSeconds >= 1f && b.LogIntervalSeconds <= 600f))
+                errors.Add(at + "logIntervalSeconds " + b.LogIntervalSeconds + " is not in 1-600");
+            if (!(b.BounceRestitution >= 0f && b.BounceRestitution <= 1f))
+                errors.Add(at + "bounce.restitution " + b.BounceRestitution + " is not in 0-1");
+            if (!(b.BounceSeparationGain >= 0f && b.BounceSeparationGain <= 50f))
+                errors.Add(at + "bounce.separationGain " + b.BounceSeparationGain + " is not in 0-50");
+            if (!(b.BounceMaxDeltaMps > 0f && b.BounceMaxDeltaMps <= 100f))
+                errors.Add(at + "bounce.maxDeltaMps " + b.BounceMaxDeltaMps + " is not in (0, 100]");
         }
 
         /// <summary>#RRGGBB to a colour (by hand: <c>ColorUtility</c> is an engine native the plain test run cannot call).</summary>

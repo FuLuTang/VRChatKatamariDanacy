@@ -2,6 +2,7 @@ using UdonSharp;
 using UnityEngine;
 using VRC.SDK3.UdonNetworkCalling;
 using VRC.SDKBase;
+using VRC.Udon.Common;
 using VRC.Udon.Common.Interfaces;
 
 namespace VRCKatamari.Versus
@@ -270,6 +271,39 @@ namespace VRCKatamari.Versus
         public override bool OnOwnershipRequest(VRCPlayerApi requester, VRCPlayerApi newOwner)
         {
             return false;
+        }
+
+        // The outgoing messages of this object, counted for the [versus-sync] line (VersusBallPool); the
+        // figures replace the arbiter's estimate of VERSUS_MODE section 3.3.
+        private int outMessages;
+        private int outBytes;
+        private int outMaxBytes;
+        private int outFailures;
+
+        public override void OnPostSerialization(SerializationResult result)
+        {
+            if (!result.success)
+            {
+                outFailures = outFailures + 1;
+                return;
+            }
+            outMessages = outMessages + 1;
+            outBytes = outBytes + result.byteCount;
+            if (result.byteCount > outMaxBytes) outMaxBytes = result.byteCount;
+        }
+
+        public int GetOutMessages() { return outMessages; }
+        public int GetOutBytes() { return outBytes; }
+        public int GetOutMaxBytes() { return outMaxBytes; }
+        public int GetOutFailures() { return outFailures; }
+
+        /// <summary>Starts a new measuring window of the outgoing counters.</summary>
+        public void ResetOutWindow()
+        {
+            outMessages = 0;
+            outBytes = 0;
+            outMaxBytes = 0;
+            outFailures = 0;
         }
 
         public override void OnDeserialization()

@@ -176,6 +176,42 @@ namespace VRCKatamari.Tests.EditMode.Versus
             Assert.That(string.Join(" | ", errors.ToArray()), Does.Contain("versus"));
         }
 
+        [Test]
+        public void TheCommittedBallSyncBlockMatchesTheSendDefaultsOfTheEstimate()
+        {
+            object layout = ParseOk(text);
+            object sync = layoutType.GetField("BallSync").GetValue(layout);
+            Assert.AreEqual(VersusBallSyncMath.DefaultMinIntervalSeconds, (float)Field(sync, "MinIntervalSeconds"), 1e-6f);
+            Assert.AreEqual(VersusBallSyncMath.DefaultHeartbeatSeconds, (float)Field(sync, "HeartbeatSeconds"), 1e-6f);
+            Assert.AreEqual(VersusBallSyncMath.DefaultPositionToleranceM, (float)Field(sync, "PositionToleranceM"), 1e-6f);
+            Assert.AreEqual(VersusBallSyncMath.DefaultVelocityToleranceMps, (float)Field(sync, "VelocityToleranceMps"), 1e-6f);
+            Assert.GreaterOrEqual((float)Field(sync, "InterpolationDelaySeconds"), (float)Field(sync, "MinIntervalSeconds"));
+            Assert.IsTrue((bool)Field(sync, "BounceEnabled"));
+        }
+
+        [Test]
+        public void ALayoutWithoutTheBallSyncBlockKeepsTheDefaults()
+        {
+            int at = text.IndexOf("\"ballSync\"", StringComparison.Ordinal);
+            Assert.GreaterOrEqual(at, 0, "the committed layout has the block");
+            object layout = ParseOk(text.Replace("\"ballSync\"", "\"ballSyncX\""));
+            object sync = layoutType.GetField("BallSync").GetValue(layout);
+            Assert.AreEqual(VersusBallSyncMath.DefaultHeartbeatSeconds, (float)Field(sync, "HeartbeatSeconds"), 1e-6f);
+        }
+
+        [TestCase("\"minIntervalSeconds\": 0.1", "\"minIntervalSeconds\": 0.0", "minIntervalSeconds")]
+        [TestCase("\"heartbeatSeconds\": 0.5", "\"heartbeatSeconds\": 0.05", "heartbeatSeconds")]
+        [TestCase("\"staleSeconds\": 3.0", "\"staleSeconds\": 0.4", "staleSeconds")]
+        [TestCase("\"restitution\": 0.6", "\"restitution\": 1.5", "restitution")]
+        [TestCase("\"proxyColor\": \"#C9B48C\"", "\"proxyColor\": \"beige\"", "proxyColor")]
+        [TestCase("\"interpolationDelaySeconds\": 0.15", "\"interpolationDelaySeconds\": 0.05", "interpolationDelaySeconds")]
+        public void ABallSyncNumberThatContradictsTheOthersIsRefused(string from, string to, string word)
+        {
+            Assert.That(text, Does.Contain(from));
+            List<string> errors = ParseFail(text.Replace(from, to));
+            Assert.That(string.Join(" | ", errors.ToArray()), Does.Contain(word));
+        }
+
         // ------------------------------------------------------------------ helpers
 
         private object ParseOk(string json)

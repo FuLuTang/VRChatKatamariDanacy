@@ -39,7 +39,7 @@ namespace VRCKatamari.Editor.Hub
     /// (<see cref="Verify"/>).
     /// </para>
     /// </remarks>
-    internal static class VersusAssembler
+    internal static partial class VersusAssembler
     {
         public const string RoundName = "VersusRound";
         private const int MapRowCount = 8;
@@ -215,6 +215,9 @@ namespace VRCKatamari.Editor.Hub
             flowSo.ApplyModifiedPropertiesWithoutUndo();
             c.Proxies.Add(flow);
 
+            // ---- the ball pool: the eight ball objects and the pool manager (B3) ----
+            AssembleBalls(layout, match, flow, levelSwitch, hubIndices, scene, c, lines);
+
             // ---- the two boards ----
             var kit = new Kit { C = c };
             kit.Font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(HubAssembler.PanelFontPath);
@@ -250,6 +253,7 @@ namespace VRCKatamari.Editor.Hub
             }, c);
             VersusLocalFlow flow = HubAssembler.FindOptional<VersusLocalFlow>();
             if (flow != null) HubAssembler.VerifyTable(flow, new[] { "match", "launcher", "levelSwitch" }, c);
+            VerifyBalls(match, c);
 
             VersusBoardDisplay display = HubAssembler.FindOptional<VersusBoardDisplay>();
             if (display != null)

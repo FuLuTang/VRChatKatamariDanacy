@@ -146,7 +146,8 @@ namespace VRCKatamari.Economy
     /// round's commit sequence stay 32-bit <c>int</c>: none of them is a volume or a
     /// score, and their stores (roundState, lifeStates, the key columns) are 32-bit on
     /// purpose. Capacities are the column lengths; a full store rejects instead of
-    /// evicting.
+    /// evicting, with one opt-in exception: the single local ledger retires the oldest
+    /// commit rows through <see cref="TryMakeCommitRoom"/>.
     /// </para>
     /// <para>
     /// Deliberate omissions. The model's `same_frame_tie`, `round_duration_placeholder`
@@ -890,6 +891,73 @@ namespace VRCKatamari.Economy
             roundState[RoundCommitSequenceState] = sequence;
             roundState[RoundRevisionState] = roundState[RoundRevisionState] + 1;
             applied = true;
+            return true;
+        }
+
+        /// <summary>
+        /// Makes room in a full commit store by retiring its oldest rows. Opt-in for the
+        /// single local ledger; the resolve and replay paths above still reject when full.
+        /// </summary>
+        /// <remarks>
+        /// <para>
+        /// Why it exists. A commit row is the item-level idempotency marker (the model's
+        /// `item_winners`) and nothing else reads it back: confirmed volume, banked score,
+        /// the commit sequence, the revision and every caller-side count are separate
+        /// accumulators and are not derived from the rows. A fixed table that never
+        /// releases a row therefore stops the whole round after its capacity in absorbs,
+        /// although no total is at risk. Retiring a row forgets only "this key was
+        /// committed"; it changes no total, no sequence and no revision.
+        /// </para>
+        /// <para>
+        /// What may be retired. Rows are appended in commit order, so rows [0, n) are the
+        /// oldest. n is a quarter of the capacity (at least one row), so the shift cost
+        /// is paid once per n commits, not per commit, and the newest 3/4 of the table
+        /// always survives. The caller must be a ledger whose items cannot be replayed
+        /// once they left the world: the local pickup host only submits props that are
+        /// still free and attaches a committed prop within a few frames, so a key that is
+        /// hundreds of commits old can no longer reach the ledger. If a retired key were
+        /// submitted again anyway it would be treated as a new item (committed once more);
+        /// that is why a shared or replicated ledger must NOT call this: there a late
+        /// duplicate is real and the commit store is the snapshot.
+        /// </para>
+        /// <para>
+        /// Returns true when at least one free row exists afterwards (including when the
+        /// store was not full, in which case nothing is touched). Returns false for
+        /// malformed columns or a zero-capacity store; a refused call changes nothing.
+        /// Retired string slots are cleared so a stale item id cannot be read back.
+        /// </para>
+        /// </remarks>
+        public static bool TryMakeCommitRoom(string[] commitItemIds, int[] commitGenerations,
+            string[] commitWinners, int[] commitSequences, long[] commitGains,
+            ref int commitCount)
+        {
+            if (!TryValidateCommitColumns(commitItemIds, commitGenerations, commitWinners,
+                commitSequences, commitGains, commitCount)) return false;
+            int capacity = commitItemIds.Length;
+            if (capacity == 0) return false;
+            if (commitCount < capacity) return true;
+
+            int retire = capacity / 4;
+            if (retire < 1) retire = 1;
+            int kept = commitCount - retire;
+            for (int row = 0; row < kept; row++)
+            {
+                int from = row + retire;
+                commitItemIds[row] = commitItemIds[from];
+                commitGenerations[row] = commitGenerations[from];
+                commitWinners[row] = commitWinners[from];
+                commitSequences[row] = commitSequences[from];
+                commitGains[row] = commitGains[from];
+            }
+            for (int row = kept; row < commitCount; row++)
+            {
+                commitItemIds[row] = null;
+                commitGenerations[row] = 0;
+                commitWinners[row] = null;
+                commitSequences[row] = 0;
+                commitGains[row] = 0;
+            }
+            commitCount = kept;
             return true;
         }
 

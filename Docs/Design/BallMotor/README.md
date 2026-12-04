@@ -83,7 +83,7 @@
 | `discontinuous` | 传送/重生标记，喂 `VisualRollMath` 与 `FollowRigMath` | `TeleportTo`、卡住恢复；每步末尾消费后清零 |
 | `visualRollRotation` | 视觉滚动位姿 | 第 8 步成功时 |
 | `followRigWorldPosition` / `followRigYawDegrees` / `followRigHeightMeters` / `hasFollowRigFrame` | 跟随架上一帧滤波状态（`followRigHeightMeters` 是相对球心的竖向偏移，不是眼高常量） | 第 9 步成功时 |
-| `proxyDirections` / `proxySupports` / `proxyEndpointPool` / `proxyItem*` / `proxyCandidateKeys` | 径向代理外壳（16 根针）：16 个固定方向、16 个端点支持长度、每件已吸附物 8 个 AABB 角点的账本（容量 256 件）；不再有长物件候选（`proxyCandidateKeys` 长度 0） | `Start` 一次分配；`AttachRadialProxy` / `DetachRadialProxy` / `ClearRadialProxies` / `RebuildRadialProxies`；第 4 步只读 |
+| `proxyDirections` / `proxySupports` / `proxyEndpointPool` / `proxyItem*` / `proxyCandidateKeys` | 径向代理外壳（16 根针）：16 个固定方向、16 个端点支持长度、每件已吸附物 8 个 AABB 角点的账本（容量 1024 件）；不再有长物件候选（`proxyCandidateKeys` 长度 0） | `Start` 一次分配；`AttachRadialProxy` / `DetachRadialProxy` / `ClearRadialProxies` / `RebuildRadialProxies`；第 4 步只读 |
 
 另有账本列（单行、单回合）、输入意图缓冲、接触缓冲区、待处理吸收候选队列；都是预分配、复用、不 per-step 分配的字段，不是玩法状态。
 
@@ -162,7 +162,7 @@ StepBall:
 
 每件吸附物的 AABB 角点在 16 个固定方向上取 max，得到 16 根针的支持长度（原作滚动模型 `Mr` 的 16 根针）。**针尖是接触求解的一等输入**：`StepContactV2` 里 `PrepareNeedleShape` 把每根针夹到 `[r, r + cap]`（`cap = min(0.35·r, 0.30 m)`），按段扫掠与近集求交，推挤、去速、支撑（`supportKind = 5`）、爬升高度的突出项都读它；镜头锚点是球心本身，不被针尖抬高。水平碰撞的主体仍是球形碰撞半径，PVP 外形摘要同样只用它。
 
-**归属。** 外壳状态在 motor 里——它持有球位姿；16 方向、16 支持长度、256 件 × 8 角点的端点账本都在 `Start` 一次分配、复用；每次吸附只把新件的 8 个角点对 16 个方向点积并取 max，只重算受影响方向；移除/重建走 `RadialProxyShellMath`。
+**归属。** 外壳状态在 motor 里——它持有球位姿；16 方向、16 支持长度、1024 件 × 8 角点的端点账本都在 `Start` 一次分配、复用；每次吸附只把新件的 8 个角点对 16 个方向点积并取 max，只重算受影响方向；移除/重建走 `RadialProxyShellMath`。
 
 **数据流。** 吸收确认（账本 commit）→ 宿主 `AttachProp` 写球局部位姿 → `AttachRadialProxy` → 8 个角点进端点池、只重算受影响方向、登记候选键 → 每步 `StepContactV2` 读 16 个支持长度。
 

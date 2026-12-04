@@ -7,7 +7,15 @@ namespace VRCKatamari.BallLayers
     public static class AttachmentStepMath
     {
         public const int EventCapacity = 16;
-        public const int ProxyItemCapacity = 256;
+        /// <summary>
+        /// Attached props the radial proxy can register (8 corners each). Sized above the
+        /// largest level's prop count (798 in the reference levels), because every attached
+        /// prop registers and a refused one stops lengthening the pins: the capacity has
+        /// to cover a whole round, not a typical one. It is not recycled: a registered box
+        /// can still be the longest reach of a pin, and dropping it would remove a real
+        /// protrusion the player can see.
+        /// </summary>
+        public const int ProxyItemCapacity = 1024;
         public const int ProxyEndpointCapacity = ProxyItemCapacity * RadialProxyShellMath.AabbCornerCount;
         public const int ProxySkipNone = 0;
         public const int ProxySkipInsideCore = 2;

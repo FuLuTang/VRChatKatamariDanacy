@@ -171,9 +171,10 @@ namespace VRCKatamari.Tests
         [Test]
         public void FailureRowSnapshotsClaimCountAtThatMoment()
         {
-            // The one-row commit ledger fills with row 0; rows 1 and 2 then fail to resolve and
-            // each leaves its claim pending, so the batch ends with two pending claims while
-            // the rows saw one and two respectively.
+            // Row 0 takes the total to long.MaxValue; rows 1 and 2 then fail to resolve (the
+            // gain would overflow the total) and each leaves its claim pending, so the batch
+            // ends with two pending claims while the rows saw one and two respectively.
+            confirmed[0] = long.MaxValue - 10L;
             Assert.IsTrue(Commit(true, new[] { true, true, true },
                 new[] { "first", "second", "third" }, new[] { 10L, 20L, 30L }));
             Assert.IsTrue(committed[0]);
@@ -186,18 +187,37 @@ namespace VRCKatamari.Tests
         }
 
         [Test]
-        public void FullCommitLedgerLeavesCandidateAndMirrorsUnconsumed()
+        public void FullCommitTableRetiresOldestRowAndTheNextAbsorbCommits()
+        {
+            // The one-row table is full after "first"; "second" retires it and commits, so a
+            // full table never stops the round. Only the retained rows change: totals, the
+            // commit sequence and the counts keep accumulating.
+            Assert.IsTrue(Commit(true, new[] { true }, new[] { "first" }, new[] { 10L }));
+            Assert.IsTrue(Commit(true, new[] { true }, new[] { "second" }, new[] { 20L }));
+            Assert.IsTrue(committed[0]);
+            Assert.IsFalse(logFailures[0]);
+            Assert.AreEqual(30L, confirmed[0]);
+            Assert.AreEqual(30L, unbankedMirror);
+            Assert.AreEqual(2, absorbedCount);
+            Assert.AreEqual(2, round[GrowthLedgerMath.RoundCommitSequenceState]);
+            Assert.AreEqual(1, commitCount);
+            Assert.AreEqual("second", commitIds[0]);
+            Assert.AreEqual(0, claimCount);
+        }
+
+        [Test]
+        public void ResolveFailureLeavesCandidateAndMirrorsUnconsumed()
         {
             Assert.IsTrue(Commit(true, new[] { true }, new[] { "first" }, new[] { 10L }));
+            confirmed[0] = long.MaxValue;
             Assert.IsTrue(Commit(true, new[] { true }, new[] { "second" }, new[] { 20L }));
             Assert.IsFalse(committed[0]);
             Assert.IsTrue(logFailures[0]);
             Assert.AreEqual(0, claimFailures[0]);
             Assert.AreEqual(1, resolveFailures[0]);
-            Assert.AreEqual(10L, confirmed[0]);
+            Assert.AreEqual(long.MaxValue, confirmed[0]);
             Assert.AreEqual(10L, unbankedMirror);
             Assert.AreEqual(1, absorbedCount);
-            Assert.AreEqual(1, commitCount);
             Assert.AreEqual(1, claimCount);
         }
 

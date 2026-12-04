@@ -76,8 +76,8 @@
 外壳状态在 `KatamariBallMotor`：它持有球位姿并驱动接触求解。数组在 `Start` 一次分配，运行期不分配：
 
 - `proxyDirections[16]`、`proxySupports[16]`
-- `proxyEndpointPool[2048]`（= 256 件 × 8 角点，**每件吸附物都登记**）、`proxyEndpointCount`
-- `proxyItemStarts/Lengths/Keys/IsCandidate[256]`、`proxyItemCount`
+- `proxyEndpointPool[8192]`（= `AttachmentStepMath.ProxyItemCapacity` 1024 件 × 8 角点，**每件吸附物都登记**；容量大于最大关卡道具数 798，不回收）、`proxyEndpointCount`
+- `proxyItemStarts/Lengths/Keys/IsCandidate[1024]`、`proxyItemCount`
 - `proxyCandidateKeys[0]`、`proxyCandidateCount`（数学层仍支持候选键，马达不用）
 
 **没有另起一个 BallLayer 组件**：`RadialProxyMath` 是纯静态的，状态必须由某个 Behaviour 持有；motor 已经持有球位姿并驱动接触求解，再把壳状态放到第二个组件会多一次跨组件查找、多一份生命周期同步，而没有任何所有权收益。吸附事件从 `PickupFieldHost` 进入 motor 的公开 seam，宿主不持有代理状态。

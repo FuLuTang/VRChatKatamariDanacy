@@ -103,7 +103,7 @@ namespace VRCKatamari.Pickup
             return true;
         }
 
-        /// <summary>Submits one authority claim, resolves it and reads back only confirmed totals.</summary>
+        /// <summary>Submits one authority claim, resolves it and reads back only confirmed totals. A full commit table retires its oldest rows first.</summary>
         public static bool TryCommitAbsorb(string itemInstanceId, int generation, long gain,
             int[] roundState, string[] playerIds, long[] confirmedVolumes, long[] bankedScores,
             int[] lifeStates, bool[] respawnAtSet, float[] respawnAt, int[] playerGenerations,
@@ -128,6 +128,17 @@ namespace VRCKatamari.Pickup
                 ref claimCount, roundId, roundId, itemInstanceId, generation,
                 localPlayerId, authorityFrame, requestSequence, out claimFailure))
             {
+                logFailure = true;
+                return false;
+            }
+            // The claim was accepted, so this key is not committed and a commit will be
+            // attempted: a full commit table retires its oldest rows first, otherwise a
+            // round would stop absorbing after CommitCapacity items. Totals, the commit
+            // sequence and every count are untouched by the retirement.
+            if (!GrowthLedgerMath.TryMakeCommitRoom(commitItemIds, commitGenerations,
+                commitWinners, commitSequences, commitGains, ref commitCount))
+            {
+                resolveFailure = 1;
                 logFailure = true;
                 return false;
             }

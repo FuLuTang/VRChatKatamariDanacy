@@ -188,13 +188,13 @@ namespace VRCKatamari.Tests
         }
 
         [Test]
-        public void ProxyCapacityIs256AndDuplicateIsIdempotentEvenWhenFull()
+        public void ProxyPoolFullRefusesNewItemAndDuplicateIsIdempotentEvenWhenFull()
         {
             for (int i = 0; i < AttachmentStepMath.ProxyItemCapacity; i++)
                 Assert.IsTrue(Attach("item-" + i, Vector3.zero, Vector3.right,
                     Quaternion.identity, .1f, .01f));
-            Assert.AreEqual(256, itemCount);
-            Assert.AreEqual(2048, endpointCount);
+            Assert.AreEqual(AttachmentStepMath.ProxyItemCapacity, itemCount);
+            Assert.AreEqual(AttachmentStepMath.ProxyItemCapacity * 8, endpointCount);
             float[] before = (float[])supports.Clone();
             Assert.IsFalse(Attach("overflow", Vector3.zero, Vector3.right,
                 Quaternion.identity, .1f, .01f));
@@ -205,9 +205,23 @@ namespace VRCKatamari.Tests
             Assert.IsTrue(Attach("item-0", new Vector3(float.NaN, 0f, 0f),
                 new Vector3(float.NaN, 0f, 0f), new Quaternion(0f, 0f, 0f, 0f), float.NaN, .01f));
             Assert.AreEqual(AttachmentStepMath.ProxySkipNone, skipReason);
-            Assert.AreEqual(256, itemCount);
-            Assert.AreEqual(2048, endpointCount);
+            Assert.AreEqual(AttachmentStepMath.ProxyItemCapacity, itemCount);
+            Assert.AreEqual(AttachmentStepMath.ProxyItemCapacity * 8, endpointCount);
             CollectionAssert.AreEqual(before, supports);
+        }
+
+        [Test]
+        public void ProxyCapacityCoversTheLargestReferenceLevelAndAnyRoundOver256Absorbs()
+        {
+            // The reference levels carry up to 798 props (the versus stage); every attached
+            // prop registers, so a whole round must fit. 256 used to refuse the 257th prop,
+            // which then stopped lengthening the ball's pins.
+            Assert.GreaterOrEqual(AttachmentStepMath.ProxyItemCapacity, 798);
+            for (int i = 0; i < 798; i++)
+                Assert.IsTrue(Attach("item-" + i, Vector3.zero, Vector3.right,
+                    Quaternion.identity, .1f, .01f), "prop " + i + " was refused");
+            Assert.AreEqual(798, itemCount);
+            Assert.AreEqual(AttachmentStepMath.ProxySkipNone, skipReason);
         }
 
         [Test]

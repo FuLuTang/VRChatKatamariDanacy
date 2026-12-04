@@ -2,6 +2,6 @@
   "schema": "katamari.hub-bake-manifest/1",
   "notes": "Written by VRC Katamari/Hub/Lighting/Apply Blender Lightmap: what each scene's hall lightmap was baked from. The assembler reports the lighting as stale when the inputs no longer match.",
   "scenes": [
-    {"scene": "Assets/_RefUnlicensed/Scenes/AllMapsHub.unity", "inputHash": "dde336d6aec397abc776dcb23359930b48cd91588b9a336b2ce84ed0a4c605a4", "aoStrength": 0.6, "appliedUtc": "2026-12-03T23:39:55Z", "probesHash": "235560c91ed2226d30d84b70ce938c4f4ac1e628bbc711f3593f159061ec4440"}
+    {"scene": "Assets/_RefUnlicensed/Scenes/AllMapsHub.unity", "inputHash": "807593d05d6715c06937cb346beb64b36c8daa00cbe1eaf40b50c3bd442efa2f", "aoStrength": 0.6, "appliedUtc": "2026-12-04T04:21:50Z", "probesHash": "4d0a9f2650de191c0f7628e3d1365df736e7ab2395b3776915035683fbdbb15d"}
   ]
 }

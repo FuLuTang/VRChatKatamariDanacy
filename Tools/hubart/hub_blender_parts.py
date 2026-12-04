@@ -407,16 +407,54 @@ def preview_hub_shader(mat, rec):
         links.new(clear.outputs[0], veil.inputs[1])
         links.new(tint.outputs[0], veil.inputs[2])
         gloss = nodes.new("ShaderNodeBsdfGlossy")
-        gloss.inputs["Roughness"].default_value = 0.15
-        refl = nodes.new("ShaderNodeMixShader")  # reflection strength x (0.15 + 0.85 f) of a mirror
-        links.new(math_node("MULTIPLY", math_node("ADD", 0.15, math_node("MULTIPLY", f, 0.85)),
+        gloss.inputs["Roughness"].default_value = 0.1 + 0.05 * float(_param(rec, "_ReflectionMip", 2.0))
+        floor = float(_param(rec, "_ReflectionFloor", 0.15))
+        refl = nodes.new("ShaderNodeMixShader")  # strength x (floor + (1 - floor) f) of a mirror
+        links.new(math_node("MULTIPLY", math_node("ADD", floor, math_node("MULTIPLY", f, 1.0 - floor)),
                             float(_param(rec, "_ReflectionStrength", 0.3))), refl.inputs["Fac"])
         links.new(clear.outputs[0], refl.inputs[1])
         links.new(gloss.outputs[0], refl.inputs[2])
         add = nodes.new("ShaderNodeAddShader")
         links.new(veil.outputs[0], add.inputs[0])
         links.new(refl.outputs[0], add.inputs[1])
-        links.new(add.outputs[0], out.inputs["Surface"])
+        surface = add.outputs[0]
+        strength = float(_param(rec, "_StreakStrength", 0.0))
+        if strength > 0:
+            # the shader's highlight streaks: bands along the wall's horizontal turned by the angle
+            geo = nodes.new("ShaderNodeNewGeometry")
+            along = nodes.new("ShaderNodeVectorMath")
+            along.operation = "CROSS_PRODUCT"
+            along.inputs[0].default_value = (0.0, 0.0, 1.0)
+            links.new(geo.outputs["True Normal"], along.inputs[1])
+            unit = nodes.new("ShaderNodeVectorMath")
+            unit.operation = "NORMALIZE"
+            links.new(along.outputs[0], unit.inputs[0])
+            dot = nodes.new("ShaderNodeVectorMath")
+            dot.operation = "DOT_PRODUCT"
+            links.new(geo.outputs["Position"], dot.inputs[0])
+            links.new(unit.outputs[0], dot.inputs[1])
+            sep = nodes.new("ShaderNodeSeparateXYZ")
+            links.new(geo.outputs["Position"], sep.inputs[0])
+            ang = math.radians(float(_param(rec, "_StreakAngleDeg", 55.0)))
+            t = math_node("ADD", math_node("MULTIPLY", dot.outputs["Value"], math.cos(ang)),
+                          math_node("MULTIPLY", sep.outputs["Z"], math.sin(ang)))
+            spacing = float(_param(rec, "_StreakSpacingM", 1.1))
+            local = math_node("SUBTRACT", t, math_node("MULTIPLY", math_node("FLOOR", math_node("DIVIDE", t, spacing)), spacing))
+            w = float(_param(rec, "_StreakWidthM", 0.1))
+
+            def band(a, b):
+                return math_node("MULTIPLY", math_node("GREATER_THAN", local, a), math_node("LESS_THAN", local, b))
+            streak = math_node("MAXIMUM", band(0.0, w), band(1.5 * w, 1.85 * w))
+            k = math_node("MULTIPLY", math_node("MULTIPLY", streak, strength),
+                          math_node("ADD", 0.6, math_node("MULTIPLY", f, 0.4)))
+            glint = nodes.new("ShaderNodeEmission")
+            glint.inputs["Color"].default_value = (1.0, 1.0, 1.0, 1.0)
+            links.new(k, glint.inputs["Strength"])
+            plus = nodes.new("ShaderNodeAddShader")
+            links.new(surface, plus.inputs[0])
+            links.new(glint.outputs[0], plus.inputs[1])
+            surface = plus.outputs[0]
+        links.new(surface, out.inputs["Surface"])
         mat.blend_method = "BLEND"
         mat.shadow_method = "NONE"
         mat.use_backface_culling = False

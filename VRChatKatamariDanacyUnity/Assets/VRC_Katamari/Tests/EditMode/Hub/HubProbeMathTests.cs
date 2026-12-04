@@ -146,10 +146,11 @@ namespace VRCKatamari.Tests
             return refusal;
         }
 
-        private string Refusal(bool baking, bool compiling, bool updating, bool playing, int count, int positions, int baked, int toWrite)
+        private string Refusal(bool baking, bool compiling, bool updating, bool playing, int count, int positions, int baked, int toWrite,
+            bool changedSinceLoad = false)
         {
             return (string)type.GetMethod("WriteRefusal").Invoke(null,
-                new object[] { baking, compiling, updating, playing, count, positions, baked, toWrite });
+                new object[] { baking, compiling, updating, playing, changedSinceLoad, count, positions, baked, toWrite });
         }
 
         [Test]
@@ -163,6 +164,8 @@ namespace VRCKatamari.Tests
             StringAssert.Contains("no baked light probes", Refusal(false, false, false, false, 0, 0, 0, 0));
             StringAssert.Contains("inconsistent", Refusal(false, false, false, false, 558, 558, 492, 558));
             StringAssert.Contains("sets for", Refusal(false, false, false, false, 558, 558, 558, 492));
+            StringAssert.Contains("open it again", Refusal(false, false, false, false, 558, 558, 558, 558, true),
+                "lighting changed since the scene was opened: reload first (the write crashed the Editor otherwise)");
         }
 
         [Test]

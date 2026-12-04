@@ -623,15 +623,20 @@
      "shader": "HubWindowGlass",
      "shaderParams": {
       "_Tint": [
-       0.86,
-       0.92,
-       0.95
+       0.84,
+       0.93,
+       0.92
       ],
       "_CenterAlpha": 0.05,
-      "_EdgeAlpha": 0.35,
-      "_FresnelPower": 5.0,
-      "_ReflectionStrength": 0.45,
-      "_ReflectionMip": 2.0
+      "_EdgeAlpha": 0.3,
+      "_FresnelPower": 1.0,
+      "_ReflectionStrength": 1.0,
+      "_ReflectionFloor": 0.05,
+      "_ReflectionMip": 1.5,
+      "_StreakStrength": 0.28,
+      "_StreakSpacingM": 0.6,
+      "_StreakWidthM": 0.08,
+      "_StreakAngleDeg": 50
      },
      "renderQueue": 2503,
      "bakeSeeThrough": true

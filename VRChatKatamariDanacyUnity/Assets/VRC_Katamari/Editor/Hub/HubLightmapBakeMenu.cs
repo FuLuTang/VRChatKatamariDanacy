@@ -31,8 +31,33 @@ namespace VRCKatamari.Editor.Hub
     /// <b>Check Lighting Outside The Hub</b> lists anything a bake could change away from the hall
     /// and prints a fingerprint to compare before and after.
     /// </summary>
+    [InitializeOnLoad]
     public static class HubLightmapBakeMenu
     {
+        // ------------------------------------------------- lighting changed since scene load ---
+        // Writing baked light probe coefficients into a scene whose lighting data changed after it
+        // was opened crashed the Editor (see HubProbeMath.WriteRefusal). Every change to the lighting
+        // data in this editor session marks the scene; opening the scene clears the mark. Kept in
+        // SessionState: it survives script reloads and ends with the Editor (a fresh Editor loads
+        // the scene from disk).
+        private const string LightingChangedKey = "VRCKatamari.HubLighting.ChangedSinceLoad:";
+
+        static HubLightmapBakeMenu()
+        {
+            EditorSceneManager.sceneOpened += (scene, mode) => SessionState.EraseBool(LightingChangedKey + scene.path);
+            Lightmapping.bakeCompleted += MarkLightingChanged;
+        }
+
+        internal static void MarkLightingChanged()
+        {
+            SessionState.SetBool(LightingChangedKey + SceneManager.GetActiveScene().path, true);
+        }
+
+        private static bool LightingChangedSinceLoad()
+        {
+            return SessionState.GetBool(LightingChangedKey + SceneManager.GetActiveScene().path, false);
+        }
+
         private const string MenuRoot = "VRC Katamari/Hub/Lighting/";
         public const string LightingSettingsPath = "Assets/VRC_Katamari/Art/Hub/Lighting/HubLighting.lighting";
         public const string ManifestRepoPath = "Tools/hubart/hub_bake_manifest.json";
@@ -63,6 +88,7 @@ namespace VRCKatamari.Editor.Hub
         {
             if (layout.Lighting == null) return false;
             HubLighting g = layout.Lighting;
+            MarkLightingChanged(); // lights, probe groups and lighting settings are rebuilt
             for (int i = lightsRoot.childCount - 1; i >= 0; i--)
             {
                 Undo.DestroyObjectImmediate(lightsRoot.GetChild(i).gameObject);
@@ -146,26 +172,47 @@ namespace VRCKatamari.Editor.Hub
             var holder = new GameObject(ReflectionProbesName);
             Undo.RegisterCreatedObjectUndo(holder, "Hub reflection probes");
             holder.transform.SetParent(root, false);
-            float hx = layout.InnerHalf.x, hz = layout.InnerHalf.y, h = layout.WallHeightM;
-            var edges = new List<float> { -hx };
-            edges.AddRange(layout.PartitionX);
-            edges.Add(hx);
-            edges.Sort();
+            List<float> edges = ZoneEdges(layout);
             for (int i = 0; i + 1 < edges.Count; i++)
             {
-                float x0 = edges[i], x1 = edges[i + 1];
                 var go = new GameObject("Reflection" + i.ToString(CultureInfo.InvariantCulture), typeof(ReflectionProbe));
                 Undo.RegisterCreatedObjectUndo(go, "Hub reflection probe");
                 go.transform.SetParent(holder.transform, false);
-                go.transform.localPosition = new Vector3((x0 + x1) / 2f, 1.6f, 0f);
                 ReflectionProbe probe = go.GetComponent<ReflectionProbe>();
                 probe.mode = ReflectionProbeMode.Baked;
                 probe.boxProjection = true;
                 probe.resolution = g.ReflectionResolution;
-                probe.size = new Vector3(x1 - x0, h, 2f * hz);
-                probe.center = new Vector3(0f, h / 2f - 1.6f, 0f);
+                PlaceReflectionProbe(probe, layout, edges[i], edges[i + 1]);
             }
         }
+
+        private static List<float> ZoneEdges(HubRoomLayout layout)
+        {
+            var edges = new List<float> { -layout.InnerHalf.x };
+            edges.AddRange(layout.PartitionX);
+            edges.Add(layout.InnerHalf.x);
+            edges.Sort();
+            return edges;
+        }
+
+        // A zone's probe: seen from the zone's middle at eye height, its box the zone plus the
+        // outer walls' depth north and south (wall thickness + 0.1 m). The windows stand in the
+        // walls, their renderers' bounds outside the room itself: a box ending at the walls' inner
+        // faces left them with no probe, and Unity gave them the sky (owner 2026-12-04: the panes
+        // reflected the sky over a view of the sky, and looked like nothing).
+        private static void PlaceReflectionProbe(ReflectionProbe probe, HubRoomLayout layout, float x0, float x1)
+        {
+            float hz = layout.InnerHalf.y, h = layout.WallHeightM, depth = layout.WallThicknessM + 0.1f;
+            probe.transform.localPosition = new Vector3((x0 + x1) / 2f, 1.6f, 0f);
+            probe.size = new Vector3(x1 - x0, h, 2f * (hz + depth));
+            probe.center = new Vector3(0f, h / 2f - 1.6f, 0f);
+        }
+
+        // What a baked reflection probe sees: the room model and the props. Unity draws only
+        // Reflection Probe Static objects into a baked probe ("Include this GameObject when
+        // precomputing data for Reflection Probes whose Type property is set to Baked",
+        // StaticEditorFlags.ReflectionProbeStatic); without it the probes held the sky alone.
+        private const StaticEditorFlags SeenByReflectionProbes = StaticEditorFlags.ReflectionProbeStatic;
 
         // The room model: lightmap-static and on the Environment layer (the window backdrop is a
         // separate model and never part of the bake).
@@ -179,7 +226,8 @@ namespace VRCKatamari.Editor.Hub
             foreach (MeshRenderer r in art.GetComponentsInChildren<MeshRenderer>(true))
             {
                 GameObjectUtility.SetStaticEditorFlags(r.gameObject, StaticEditorFlags.BatchingStatic
-                    | StaticEditorFlags.OccludeeStatic | StaticEditorFlags.OccluderStatic | StaticEditorFlags.ContributeGI);
+                    | StaticEditorFlags.OccludeeStatic | StaticEditorFlags.OccluderStatic | StaticEditorFlags.ContributeGI
+                    | SeenByReflectionProbes);
                 r.receiveGI = ReceiveGI.Lightmaps;
                 if (env >= 0) r.gameObject.layer = env;
                 // Scale In Lightmap per surface (the floors denser, hall.lighting.lightmap.surfaceScale).
@@ -289,7 +337,7 @@ namespace VRCKatamari.Editor.Hub
                 string[] parts = top.name.Split(new[] { '_' }, 3);
                 bool occluder = !(parts.Length == 3 && g.NotOccluders.Contains(parts[2]));
                 GameObjectUtility.SetStaticEditorFlags(r.gameObject, StaticEditorFlags.BatchingStatic
-                    | StaticEditorFlags.OccludeeStatic | (occluder ? StaticEditorFlags.ContributeGI : 0));
+                    | StaticEditorFlags.OccludeeStatic | SeenByReflectionProbes | (occluder ? StaticEditorFlags.ContributeGI : 0));
                 r.receiveGI = ReceiveGI.LightProbes;
                 r.lightProbeUsage = LightProbeUsage.BlendProbes;
                 if (env >= 0) r.gameObject.layer = env;
@@ -618,6 +666,7 @@ namespace VRCKatamari.Editor.Hub
             }
 
             int probes = RebakeReflectionProbes();
+            MarkLightingChanged();
             string scene = SceneManager.GetActiveScene().path;
             var manifest = HubLightmapBake.ParseManifest(ReadRepoFile(ManifestRepoPath), errors);
             manifest[scene] = new HubLightmapBake.ManifestEntry
@@ -634,8 +683,9 @@ namespace VRCKatamari.Editor.Hub
             EditorSceneManager.MarkSceneDirty(SceneManager.GetActiveScene());
             Debug.Log("[hub-bake] applied " + result.Files.Count + " lightmap(s), AO " + result.AoStrength.ToString("0.##", CultureInfo.InvariantCulture)
                 + ", rebaked " + probes + " reflection probe(s)"
-                + (result.Probes.Count > 0 ? "; the light probes next: " + MenuRoot + "Check Blender Light Probes (Dry Run), then "
-                    + MenuRoot + "Apply Blender Light Probes" : "") + "; save the scene");
+                + "; save the scene"
+                + (result.Probes.Count > 0 ? ", open it again (File > Open Scene), then " + MenuRoot
+                    + "Check Blender Light Probes (Dry Run) and " + MenuRoot + "Apply Blender Light Probes" : ""));
         }
 
         // Folder (under Assets, deleted again) where a Blender EXR is imported to read its texels:
@@ -742,7 +792,7 @@ namespace VRCKatamari.Editor.Hub
         private static string EditorStateRefusal(LightProbes lp, int toWrite)
         {
             return HubProbeMath.WriteRefusal(Lightmapping.isRunning, EditorApplication.isCompiling,
-                EditorApplication.isUpdating, EditorApplication.isPlayingOrWillChangePlaymode,
+                EditorApplication.isUpdating, EditorApplication.isPlayingOrWillChangePlaymode, LightingChangedSinceLoad(),
                 lp != null ? lp.count : 0, lp != null ? lp.positions.Length : 0, lp != null ? lp.bakedProbes.Length : 0,
                 toWrite < 0 && lp != null ? lp.count : toWrite);
         }
@@ -949,6 +999,7 @@ namespace VRCKatamari.Editor.Hub
 
             var written = (SphericalHarmonicsL2[])before.Clone();
             for (int i = 0; i < plan.SceneIndex.Count; i++) written[plan.SceneIndex[i]] = plan.Solved[i];
+            MarkLightingChanged();
             lp.bakedProbes = written;
             EditorUtility.SetDirty(lp);
             if (Lightmapping.lightingDataAsset != null) EditorUtility.SetDirty(Lightmapping.lightingDataAsset);
@@ -1000,7 +1051,7 @@ namespace VRCKatamari.Editor.Hub
                 + plan.WorstResidual.ToString("0.0000", CultureInfo.InvariantCulture) + "), read back within "
                 + worst.ToString("G2", CultureInfo.InvariantCulture) + "; the other " + (back.Length - plan.SceneIndex.Count)
                 + " probes (islands) unchanged; probes " + HubLightmapBake.Short(probesHash) + ". Save the scene, then run "
-                + MenuRoot + "Check Lighting Outside The Hub");
+                + MenuRoot + "Rebake Hub Reflection Probes and " + MenuRoot + "Check Lighting Outside The Hub");
         }
 
         /// <summary>
@@ -1039,6 +1090,76 @@ namespace VRCKatamari.Editor.Hub
                 if (Lightmapping.BakeReflectionProbe(probe, path)) count++;
             }
             return count;
+        }
+
+        /// <summary>
+        /// Brings the hall's reflection probes up to the current rules without assembling again
+        /// (which would drop the applied lightmap): the room model and props get Reflection Probe
+        /// Static, each probe its box over the walls, then the probes are rebaked from the hall as
+        /// it is lit now. Touches neither the lightmap nor the light probes. Lists which probes
+        /// every window's renderer reads, so a window left with the sky shows up here.
+        /// </summary>
+        [MenuItem(MenuRoot + "Rebake Hub Reflection Probes")]
+        public static void RebakeHubReflectionProbes()
+        {
+            var errors = new List<string>();
+            HubRoomLayout layout;
+            if (!HubRoomLayout.TryLoad(out layout, errors))
+            {
+                Fail("reflection probes", string.Join("; ", errors.ToArray()));
+                return;
+            }
+            Scene scene = SceneManager.GetActiveScene();
+            int flagged = 0;
+            foreach (string rootName in new[] { HubAssembler.RoomArtName, HubAssembler.RoomPropsName })
+            {
+                Transform root = HubAssembler.FindRoot(scene, rootName);
+                if (root == null) continue;
+                foreach (MeshRenderer r in root.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    StaticEditorFlags f = GameObjectUtility.GetStaticEditorFlags(r.gameObject);
+                    if ((f & SeenByReflectionProbes) != 0) continue;
+                    GameObjectUtility.SetStaticEditorFlags(r.gameObject, f | SeenByReflectionProbes);
+                    flagged++;
+                }
+            }
+            Transform lights = HubAssembler.FindRoot(scene, HubAssembler.RoomLightsName);
+            var probes = lights != null ? lights.GetComponentsInChildren<ReflectionProbe>(true) : new ReflectionProbe[0];
+            List<float> edges = ZoneEdges(layout);
+            if (probes.Length != edges.Count - 1)
+            {
+                Fail("reflection probes", "the hall has " + probes.Length + " reflection probes, the layout " + (edges.Count - 1)
+                    + " zones: assemble the hub");
+                return;
+            }
+            System.Array.Sort(probes, (a, b) => a.transform.localPosition.x.CompareTo(b.transform.localPosition.x));
+            for (int i = 0; i < probes.Length; i++) PlaceReflectionProbe(probes[i], layout, edges[i], edges[i + 1]);
+            int baked = RebakeReflectionProbes();
+            MarkLightingChanged();
+            EditorSceneManager.MarkSceneDirty(scene);
+
+            var report = new StringBuilder();
+            Transform props = HubAssembler.FindRoot(scene, HubAssembler.RoomPropsName);
+            var blend = new List<ReflectionProbeBlendInfo>();
+            int skyOnly = 0;
+            if (props != null)
+            {
+                foreach (MeshRenderer r in props.GetComponentsInChildren<MeshRenderer>(true))
+                {
+                    if (PathOf(r.transform).IndexOf("window", StringComparison.OrdinalIgnoreCase) < 0) continue;
+                    r.GetClosestReflectionProbes(blend);
+                    if (blend.Count == 0) skyOnly++;
+                    report.Append("  ").Append(PathOf(r.transform)).Append(": ");
+                    if (blend.Count == 0) report.Append("no probe (the sky)");
+                    foreach (ReflectionProbeBlendInfo b in blend)
+                        report.Append(b.probe.name).Append(' ').Append(b.weight.ToString("0.00", CultureInfo.InvariantCulture)).Append("  ");
+                    report.AppendLine();
+                }
+            }
+            string line = "[hub-bake] reflection probes: " + flagged + " renderer(s) newly Reflection Probe Static, " + probes.Length
+                + " probe box(es) over the walls, " + baked + " rebaked; windows reading no probe: " + skyOnly + "; save the scene\n" + report;
+            if (skyOnly > 0 || baked != probes.Length) Debug.LogWarning(line);
+            else Debug.Log(line);
         }
 
         [MenuItem(MenuRoot + "Check Lighting Outside The Hub")]

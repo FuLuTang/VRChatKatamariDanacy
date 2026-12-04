@@ -141,15 +141,6 @@
    "smoothness": 0.15
   },
   {
-   "name": "Hub_Brick",
-   "rgb": [
-    0.7059,
-    0.3804,
-    0.2902
-   ],
-   "smoothness": 0.15
-  },
-  {
    "name": "Hub_Sage",
    "rgb": [
     0.5333,
@@ -800,36 +791,40 @@
   ]
  },
  "versus": {
-  "notes": "Versus round skeleton (VERSUS_MODE B2), hub-local Unity metres like the rest. Outside hall on purpose: the baked lighting's input hash covers hall, hub_props.json and HubRoomArt.fbx only, and nothing here lights or shapes the room. Editor/Hub/VersusAssembler.cs builds the join zone's trigger, the arbiter and the temporary status text from this block. The zone's footprint is hall.joinZone (centre, size: the floor inlay drawn by build_hub_hall.py), so there is one number for it; here: triggerBottomM / triggerHeightM = the trigger box's floor and height above the hub floor (the player's capsule must reach it; 0.1 m below the floor keeps a player standing on the inlay inside); status = the temporary status text board (canvasPx pixels at canvasMetresPerUnit, centre hub-local, turned toward the viewer at run time; the formal panel replaces it); maps = the selectable versus maps in order, each by hub level id with its recommended maximum player count (VERSUS_MODE 2.7; the roster takes at most min(this, 8)); a map without VersusSpawn_* markers on its island is listed but cannot start.",
-  "joinZone": {
-   "triggerBottomM": -0.1,
-   "triggerHeightM": 2.5
+  "notes": "Versus round (VERSUS_MODE B2, owner 2026-12-04: joining is a click, the map is voted), hub-local Unity metres like the rest. Outside hall on purpose: the baked lighting's input hash covers hall, hub_props.json and HubRoomArt.fbx only, and nothing here lights or shapes the room. Editor/Hub/VersusAssembler.cs builds the arbiter and the temporary display from this block: returnPoints = where a player stands when a round ended or was cancelled (owner 2026-12-04: the versus-area floor, two rows of four, facing north to the board there): roster cell c (the order of the roster, 0-7) stands at (xs[c % 4], zs[c / 4]), yM above the hub floor, turned yawDeg about +Y (0 = north); xs x zs must be the 8 cells; board = the wall board whose canvas the display takes (its pose and size come from boards[], so the display sits exactly on the wood board; the formal panel replaces the display, not the board); fontSize = the display's text size in canvas pixels (one pixel = canvasMetresPerUnit metres); maps = the selectable versus maps in order, each by hub level id with the short Latin label the board shows (the panel font has no 票 and few other characters; labels are checked against Tools/hubart/hub_panel_charset.txt by VersusStatusTextTests) and its recommended maximum player count (VERSUS_MODE 2.7; the roster takes at most the largest of the playable maps, and only a map that holds the whole roster can win the vote); a map without VersusSpawn_* markers on its island is listed but cannot be voted for or played.",
+  "board": {
+   "id": "VersusMaps",
+   "fontSize": 120.0
   },
-  "status": {
-   "centre": [
-    -5.6,
-    2.35,
-    -0.6
+  "returnPoints": {
+   "xs": [
+    -6.95,
+    -6.05,
+    -5.15,
+    -4.25
    ],
-   "canvasPx": [
-    1400,
-    900
+   "zs": [
+    -0.6,
+    -1.6
    ],
-   "fontSize": 52.0
+   "yawDeg": 0.0,
+   "yM": 0.1
   },
   "maps": [
    {
     "levelId": "_ref_wlk_vs2",
+    "label": "WLK vs_2",
     "recommendedMax": 8
    },
    {
     "levelId": "_ref_vs00",
+    "label": "KD V_00",
     "recommendedMax": 4
    }
   ]
  },
  "hall": {
-  "notes": "The hall model (build_hub_hall.py), hub-local Unity metres; read by the Blender script only. Layout B v2 (owner 2026-11-23): left x<-3.2 = versus area (join zone for up to 8 players, VersusMaps and VersusStatus boards; no fixed podium or spectator benches: owner 2026-11-30, the podium appears only after a versus round, as a dynamic result display), atrium (three north windows, the chalkboard poster on an A-frame, Help and Settings side by side in one frame on the south wall behind the spawn, owner 2026-11-27), right x>3.2 = solo area (Levels board on the east wall,  felt floor, bookcase, sofa). White plaster ceiling with single timber beams (owner 2026-11-26). zones = floor surface per side. Openings: wall 'north'/'south' (u = x) or 'west'/'east' (u = z); centre u, width, sill (0 = a door), spring = top of the straight sides (the arch adds width/2); a window with 'prop' takes its opening from that prop's bounds (width = prop width x scale). props: placed prop models from Assets/VRC_Katamari/Art/Hub/Props/<slug>/<slug>.fbx (SOURCES.md), pos = bottom centre, yawDeg about +Y, scale = number or [x, y, z]; they keep their own materials and are not part of HubRoomArt.fbx.",
+  "notes": "The hall model (build_hub_hall.py), hub-local Unity metres; read by the Blender script only. Layout B v2 (owner 2026-11-23): left x<-3.2 = versus area (terrazzo floor with no join marking: players join at the west-wall board, owner 2026-12-04; VersusMaps and VersusStatus boards; no fixed podium or spectator benches: owner 2026-11-30, the podium appears only after a versus round, as a dynamic result display), atrium (three north windows, the chalkboard poster on an A-frame, Help and Settings side by side in one frame on the south wall behind the spawn, owner 2026-11-27), right x>3.2 = solo area (Levels board on the east wall,  felt floor, bookcase, sofa). White plaster ceiling with single timber beams (owner 2026-11-26). zones = floor surface per side. Openings: wall 'north'/'south' (u = x) or 'west'/'east' (u = z); centre u, width, sill (0 = a door), spring = top of the straight sides (the arch adds width/2); a window with 'prop' takes its opening from that prop's bounds (width = prop width x scale). props: placed prop models from Assets/VRC_Katamari/Art/Hub/Props/<slug>/<slug>.fbx (SOURCES.md), pos = bottom centre, yawDeg about +Y, scale = number or [x, y, z]; they keep their own materials and are not part of HubRoomArt.fbx.",
   "wallHeightM": 4.2,
   "wallThicknessM": 0.3,
   "innerHalf": [
@@ -945,18 +940,6 @@
     -0.6
    ]
   ],
-  "joinZone": {
-   "notes": "versus join zone (owner 2026-11-26): a square floor area; standing in it joins the round, detected by VRChat's player trigger (OnPlayerTriggerEnter/Exit), not our own maths. 3.2 m square holds 8 players at ~1 m spacing (3 x 3 grid of 1.07 m cells). Drawn as an oat inlay with a brick border.",
-   "centre": [
-    -5.6,
-    -0.6
-   ],
-   "size": [
-    3.2,
-    3.2
-   ],
-   "borderM": 0.1
-  },
   "props": [
    {
     "slug": "round-jute-rug",

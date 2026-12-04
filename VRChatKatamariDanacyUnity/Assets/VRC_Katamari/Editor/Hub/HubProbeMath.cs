@@ -152,15 +152,21 @@ namespace VRCKatamari.Editor.Hub
 
         /// <summary>
         /// Why the scene's baked light probes must not be written now, or null. Written only from
-        /// a quiet editor (no bake, compile, asset import or play-mode change running) and only when
+        /// a quiet editor (no bake, compile, asset import or play-mode change running), only into a
+        /// scene loaded after its lighting data last changed in this editor session, and only when
         /// the probe object is whole (as many positions and coefficient sets as probes) and the
-        /// array to write has exactly that length: owner/Lead 2026-12-03, writing bakedProbes right
-        /// after re-importing the lightmap in the same call crashed the Editor (SIGSEGV in
-        /// LightProbes::SetBakedCoefficientsSubset).
+        /// array to write has exactly that length. Writing bakedProbes crashed the Editor (SIGSEGV
+        /// in LightProbes::SetBakedCoefficientsSubset) twice: right after re-importing the lightmap
+        /// in the same call (2026-12-03), and in a later call after Apply Blender Lightmap and a
+        /// save but no reload (2026-12-04). The one write that worked ran after the scene was closed
+        /// and opened again; an Editor started fresh has loaded the scene from disk too.
         /// </summary>
         public static string WriteRefusal(bool baking, bool compiling, bool updatingAssets, bool changingPlayMode,
-            int count, int positions, int baked, int toWrite)
+            bool lightingChangedSinceLoad, int count, int positions, int baked, int toWrite)
         {
+            if (lightingChangedSinceLoad)
+                return "the scene's lighting data changed since the scene was opened (a lightmap applied, reflection probes or "
+                    + "light probes written, or lighting generated): save it, open it again (File > Open Scene) and retry";
             if (baking) return "a lighting bake is running";
             if (compiling) return "scripts are compiling";
             if (updatingAssets) return "assets are being imported";

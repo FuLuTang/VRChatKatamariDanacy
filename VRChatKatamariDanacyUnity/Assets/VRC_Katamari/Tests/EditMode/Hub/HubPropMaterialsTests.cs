@@ -205,6 +205,20 @@ namespace VRCKatamari.Tests
             Assert.IsTrue((bool)Field(glass, "BakeSeeThrough"));
             Assert.Greater((int)Field(glass, "RenderQueue"), BackdropMaxRenderQueue(), "glass draws over the backdrop seen through it");
             Assert.Less((int)Field(glass, "RenderQueue"), 3000);
+
+            // Seen at a glance, clear head-on (owner 2026-12-04): the share of the reflection probe
+            // the pane adds, strength x (floor + (1 - floor) x (1 - cos)^power) as HubWindowGlass
+            // draws it, is 25-35 % at 45 degrees and at most 5 % looking straight through; the
+            // highlight streaks are on, faint, and leave most of the pane clear.
+            var p = (Dictionary<string, float[]>)Field(glass, "ShaderParams");
+            float strength = p["_ReflectionStrength"][0], floor = p["_ReflectionFloor"][0], power = p["_FresnelPower"][0];
+            Func<float, float> share = deg =>
+                strength * (floor + (1f - floor) * Mathf.Pow(1f - Mathf.Cos(deg * Mathf.Deg2Rad), power));
+            Assert.That(share(45f), Is.InRange(0.25f, 0.35f), "reflection at 45 degrees");
+            Assert.LessOrEqual(share(0f), 0.05f, "reflection looking straight through");
+            Assert.That(p["_StreakStrength"][0], Is.InRange(0.1f, 0.35f), "streaks on and faint");
+            Assert.LessOrEqual(1.85f * p["_StreakWidthM"][0], 0.3f * p["_StreakSpacingM"][0], "streaks cover at most 30 % of the pane");
+            Assert.LessOrEqual(p["_CenterAlpha"][0], 0.05f, "the view head-on stays clear");
         }
 
         private static int BackdropMaxRenderQueue()

@@ -334,16 +334,6 @@ def build_hall(layout, M):
     star = drop_faces(R.star_mesh("Spawn_Star", 0.5, 0.22, M["Hub_Gold"]), ("-y",))  # it stands on the inlay
     star.location = R.u2b([sp[0], 0.04, sp[2]])
 
-    # ---- versus join zone: a square floor inlay (owner 2026-11-26) ----
-    jz = h["joinZone"]
-    (cx, cz), (sx_, sz_), bw_ = jz["centre"], jz["size"], jz["borderM"]
-    R.box("JoinZone_Floor", [sx_, 0.01, sz_], [cx, 0.035, cz], M["Hub_Oat"])
-    for k, (size, c) in enumerate((([sx_ + 2 * bw_, 0.012, bw_], [cx, 0.036, cz + sz_ / 2 + bw_ / 2]),
-                                   ([sx_ + 2 * bw_, 0.012, bw_], [cx, 0.036, cz - sz_ / 2 - bw_ / 2]),
-                                   ([bw_, 0.012, sz_], [cx + sx_ / 2 + bw_ / 2, 0.036, cz]),
-                                   ([bw_, 0.012, sz_], [cx - sx_ / 2 - bw_ / 2, 0.036, cz]))):
-        R.box("JoinZone_Border%d" % k, size, c, M["Hub_Brick"])
-
     # ---- props (own models with their own materials, kept outside HubRoomArt.fbx) ----
     for k, e in enumerate(h.get("props", [])):
         place_prop(e["slug"], e["pos"], e.get("yawDeg", 0.0), e.get("scale", 1.0), "Prop%02d_%s" % (k, e["slug"]))
@@ -568,7 +558,7 @@ def build_boards(layout, M):
 
 
 ZONE_CLAY = {"Hub_RugFelt": (0.62, 0.70, 0.58), "Hub_FloorWood": (0.78, 0.68, 0.55), "Hub_Terrazzo": (0.80, 0.80, 0.78),
-             "Hub_Brick": (0.75, 0.35, 0.28), "Hub_Gold": (0.85, 0.72, 0.30), "Hub_Slate": (0.25, 0.26, 0.24),
+             "Hub_Gold": (0.85, 0.72, 0.30), "Hub_Slate": (0.25, 0.26, 0.24),
              "Hub_Walnut": (0.52, 0.44, 0.38), "Hub_FrameWood": (0.62, 0.55, 0.47),
              "Hub_Sage": (0.50, 0.62, 0.46), "Hub_Oat": (0.80, 0.76, 0.66), "Hub_Paper": (0.90, 0.87, 0.80)}
 
@@ -632,6 +622,33 @@ def hide_for_cutaway(names):
 
 def stage(name):
     print("[hubhall] stage " + name, flush=True)
+
+
+def preview_reflection_probes(layout):
+    """Previews only: one EEVEE reflection cubemap per zone where Unity has its baked reflection
+    probe (HubLightmapBakeMenu.CreateReflectionProbes: the zone's middle at 1.6 m, a box the size of
+    the zone), baked into the light cache, so the window glass reflects the room as in Unity
+    (owner 2026-12-04: judge the glass aslant). Without it EEVEE reflects only the world colour."""
+    h = layout["hall"]
+    hx, hz = h["innerHalf"]
+    height = h["wallHeightM"]
+    edges = sorted([-hx, hx] + list(h["partitions"]["x"]))
+    scene = bpy.context.scene
+    for i in range(len(edges) - 1):
+        x0, x1 = edges[i], edges[i + 1]
+        bpy.ops.object.lightprobe_add(type="CUBEMAP", location=R.u2b([(x0 + x1) / 2, 1.6, 0.0]))
+        probe = bpy.context.active_object
+        probe.name = "PreviewReflection%d" % i
+        probe.data.influence_type = "BOX"
+        probe.data.influence_distance = 1.0
+        # a box probe's influence is influence_distance x its object scale (half extents), Blender axes
+        probe.scale = ((x1 - x0) / 2, hz, height / 2)
+        probe.location = R.u2b([(x0 + x1) / 2, height / 2, 0.0])
+        probe.data.falloff = 0.05
+        probe.data.use_custom_parallax = False
+    scene.eevee.gi_cubemap_resolution = "128"
+    bpy.ops.scene.light_cache_bake()
+    print("[hubhall] preview reflection cubemaps: %d baked" % (len(edges) - 1), flush=True)
 
 
 def main():
@@ -730,6 +747,7 @@ def main():
             R.render(os.path.join(d, "hall_%s_%s.png" % (tag, view)), cam, look, lens, 0, res=(1200, 900))
         for ob in backdrop.objects:
             ob.hide_render = False
+        preview_reflection_probes(layout)
         # The window backdrop at eye height: 1 m and 3 m (0.5 m aside) inside the middle north
         # window, the atrium's middle, the solo area's south window from 1 m and from the far
         # corner of the solo area, and the versus area's high windows looking up.

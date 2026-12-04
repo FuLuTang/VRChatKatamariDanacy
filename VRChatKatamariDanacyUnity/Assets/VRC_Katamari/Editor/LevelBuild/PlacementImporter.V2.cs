@@ -179,6 +179,7 @@ namespace VRCKatamari.Editor.LevelBuild
             bool wallsOk = ApplyActivityWalls(doc, levelRoot, report);
 
             DeleteEmptyFolders(propsRoot, report);
+            if (propsOk) ApplyPropScreenCull(propsRoot, report);
             MarkSceneDirty();
 
             if (propsOk)

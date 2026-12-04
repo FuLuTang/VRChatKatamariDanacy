@@ -175,6 +175,13 @@ namespace VRCKatamari.Editor.LevelBuild
                 else result.Problem(HierarchyPath(prop), "no usable skeletal source " + type);
             }
             RemoveMisplacedStructureSkins(content.transform, typeOfDef, sources, result);
+            // The static model is now switched off and the Skin is what is drawn: the prop's
+            // LODGroup has to hold the Skin's renderers, or the skin would never be culled.
+            foreach (Transform props in ManagedRoots(content.transform, PlacementImporter.PropsFolderName))
+            {
+                PropScreenCull.Result lod = PropScreenCull.Apply(props);
+                if (lod.Writes > 0) result.Lines.Add(lod.Summary());
+            }
             foreach (TypeSource source in sources.Values)
             {
                 if (source.RebuildBlocked) ForgetStamp(source, result);

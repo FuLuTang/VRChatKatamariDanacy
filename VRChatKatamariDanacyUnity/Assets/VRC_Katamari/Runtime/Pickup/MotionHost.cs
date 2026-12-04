@@ -45,11 +45,16 @@ namespace VRCKatamari.Pickup
     /// <c>wakeRadiusM</c> from the ball freezes (clock and state kept, nothing reset) once it is
     /// <c>wakeRadiusM + cullHysteresisM</c> away, and its Animator is disabled; WaitForPlayer's
     /// trigger gate (<c>rowTriggerRadiusM</c>, 2 m) is a different thing and is untouched by it.
+    /// Of the rows that are awake, only the <c>animatorBudget</c> (16, the first game's
+    /// <c>animPlayMap</c>) nearest the ball keep their Animator running; the rest hold their current
+    /// pose, with rank hysteresis so two rows around the cap do not trade places every pass. The
+    /// distance rule and the count cap are one wake rule: <c>MotionHostMath.ReselectAwake</c>
+    /// is the only thing that turns an Animator on.
     /// </para>
     /// <para>
     /// Skeletal animation is an ordinary <c>Animator</c> per instance (owner D-11). The host only
     /// (a) starts each at its phase, (b) sets <c>Moving</c> from a walker's own walk/pause phase
-    /// and <c>Panic</c> from WaitForPlayer's gate, and (c) toggles the component with the cull.
+    /// and <c>Panic</c> from WaitForPlayer's gate, and (c) toggles the component with the wake rule (distance, then the animator budget).
     /// </para>
     /// </remarks>
     [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
@@ -83,6 +88,10 @@ namespace VRCKatamari.Pickup
         [SerializeField] private float driftToleranceM = MotionHostMath.DefaultDriftToleranceM;
         [Tooltip("Each row is re-tested against the ball (cull, near/far, still-parented) once per this many frames: 1/stride of the rows every frame.")]
         [SerializeField] private int classifyStrideFrames = MotionHostMath.DefaultClassifyStrideFrames;
+        [Tooltip("At most this many Animators run at once: the nearest to the ball among the awake rows (the first game's animPlayMap = 16). The others hold their pose. 0 or less = no cap.")]
+        [SerializeField] private int animatorBudget = MotionHostMath.DefaultAnimatorBudget;
+        [Tooltip("A sleeping Animator takes a running one's slot only when it ranks more than this many places nearer.")]
+        [SerializeField] private int animatorRankSlack = MotionHostMath.DefaultAnimatorRankSlack;
 
         [Header("Write decimation (cost of far rows)")]
         [Tooltip("Rows beyond ball radius + nearMarginM write their transform only when their program stepped. Off = every row as before (for A/B in the Profiler).")]
@@ -180,6 +189,18 @@ namespace VRCKatamari.Pickup
         private Vector3[] curPos;
         private Quaternion[] curRot;
 
+        // Animator slots: one per row that has an Animator, so the budget pass scans only those.
+        // distance is refreshed by ClassifyRow; awake is the wish, applied is what the component
+        // was last set to.
+        private int animatorSlotCount;
+        private int[] animatorSlotRow;
+        private int[] rowAnimatorSlot;
+        private float[] animatorSlotDistanceSq;
+        private bool[] animatorSlotEligible;
+        private bool[] animatorSlotAwake;
+        private bool[] animatorSlotApplied;
+        private int animatorReselectCountdown;
+
         // Diagnostics: steps and writes in the current one-second window.
         private float statsWindowStart;
         private int statsSteps;
@@ -232,12 +253,14 @@ namespace VRCKatamari.Pickup
                 ResetRowState(i, now);
                 StartAnimator(i);
             }
+            BuildAnimatorSlots();
 
             statsWindowStart = now;
             lastUpdateTime = now;
             ready = true;
             Debug.Log("[MotionHost] rows=" + rowCount + " paths=" + (pathPointStart == null ? 0 : pathPointStart.Length)
-                + " wakeRadiusM=" + wakeRadiusM + " observer=" + (motor != null));
+                + " wakeRadiusM=" + wakeRadiusM + " observer=" + (motor != null)
+                + " animators=" + animatorSlotCount + " animatorBudget=" + animatorBudget);
         }
 
         public void Update()
@@ -271,6 +294,7 @@ namespace VRCKatamari.Pickup
 
             frameIndex = frameIndex + 1;
             ClassifyBatch(nearRadiusSq);
+            ReselectAnimatorsEveryOtherCycle();
             for (int i = 0; i < rowCount; i++)
             {
                 DriveRow(i);
@@ -281,7 +305,8 @@ namespace VRCKatamari.Pickup
                 Debug.Log("[MotionHost] last second: steps=" + statsSteps + " writes=" + statsWrites
                     + " active=" + CountMode(ModeActive) + " away=" + CountMode(ModeAway)
                     + " yielded=" + CountMode(ModeYielded) + " culled=" + CountCulled()
-                    + " far=" + CountFar());
+                    + " far=" + CountFar() + " animatorsOn=" + GetAnimatorsRunningCount()
+                    + "/" + animatorSlotCount + " budget=" + animatorBudget);
                 statsWindowStart = now;
                 statsSteps = 0;
                 statsWrites = 0;
@@ -310,6 +335,18 @@ namespace VRCKatamari.Pickup
             for (int i = 0; i < rowCount; i++)
             {
                 if (rowTriggered[i]) count = count + 1;
+            }
+            return count;
+        }
+
+        /// <summary>Animators currently running (never above the budget once a pass has run).</summary>
+        public int GetAnimatorsRunningCount()
+        {
+            if (!ready) return 0;
+            int count = 0;
+            for (int k = 0; k < animatorSlotCount; k++)
+            {
+                if (animatorSlotApplied[k]) count = count + 1;
             }
             return count;
         }
@@ -412,14 +449,17 @@ namespace VRCKatamari.Pickup
 
             Vector3 delta = curPos[i] - frameObserver;
             float distanceSquared = delta.sqrMagnitude;
+            int slot = rowAnimatorSlot[i];
+            if (slot >= 0) animatorSlotDistanceSq[slot] = distanceSquared;
             rowFar[i] = MotionHostMath.UpdateFar(rowFar[i], distanceSquared, nearRadiusSq);
             bool wasCulled = rowCulled[i];
             bool culled = MotionHostMath.UpdateCulled(wasCulled, distanceSquared, wakeRadiusM,
                 cullHysteresisM);
             if (culled == wasCulled) return;
             rowCulled[i] = culled;
-            Animator animator = rowAnimators != null && i < rowAnimators.Length ? rowAnimators[i] : null;
-            if (animator != null) animator.enabled = !culled;
+            // Freezing a row stops its Animator at once; waking it only makes it eligible: the
+            // budget pass decides whether it gets to run.
+            if (culled) SetRowAnimator(i, false);
             if (!culled)
             {
                 // Frozen, not reset: resume the schedule from now with the same state.
@@ -483,8 +523,7 @@ namespace VRCKatamari.Pickup
         private void ParkAway(int i)
         {
             rowMode[i] = ModeAway;
-            Animator animator = rowAnimators != null && i < rowAnimators.Length ? rowAnimators[i] : null;
-            if (animator != null && animator.enabled) animator.enabled = false;
+            SetRowAnimator(i, false);
         }
 
         // The prop is parked (away, detached): watch for it coming back.
@@ -903,7 +942,8 @@ namespace VRCKatamari.Pickup
             Animator animator = rowAnimators != null && i < rowAnimators.Length ? rowAnimators[i] : null;
             if (animator != null)
             {
-                animator.enabled = true;
+                // Runs until the next budget pass trims the set back to the cap.
+                SetRowAnimator(i, true);
                 animator.SetBool("Panic", false);
                 animator.SetBool("Moving", false);
                 HoldMovingForPathRow(i);
@@ -916,6 +956,90 @@ namespace VRCKatamari.Pickup
                 rowWrote[i] = true;
                 rowWriteFrame[i] = frameIndex;
             }
+        }
+
+        // One slot per row that has an Animator. They all start enabled (the scene's state), so
+        // applied = awake = true until the first budget pass.
+        private void BuildAnimatorSlots()
+        {
+            rowAnimatorSlot = new int[rowCount];
+            int slots = 0;
+            for (int i = 0; i < rowCount; i++)
+            {
+                rowAnimatorSlot[i] = -1;
+                if (rowAnimators != null && i < rowAnimators.Length && rowAnimators[i] != null) slots = slots + 1;
+            }
+            animatorSlotCount = slots;
+            animatorSlotRow = new int[slots];
+            animatorSlotDistanceSq = new float[slots];
+            animatorSlotEligible = new bool[slots];
+            animatorSlotAwake = new bool[slots];
+            animatorSlotApplied = new bool[slots];
+            int k = 0;
+            for (int i = 0; i < rowCount && k < slots; i++)
+            {
+                if (rowAnimators == null || i >= rowAnimators.Length || rowAnimators[i] == null) continue;
+                rowAnimatorSlot[i] = k;
+                animatorSlotRow[k] = i;
+                // Not measured yet: the budget pass ignores a slot until ClassifyRow has seen it.
+                animatorSlotDistanceSq[k] = float.NaN;
+                animatorSlotAwake[k] = rowAnimators[i].enabled;
+                animatorSlotApplied[k] = animatorSlotAwake[k];
+                k = k + 1;
+            }
+            // The first pass waits two classification cycles, so every row has a distance by then.
+            int stride = classifyStrideFrames < 1 ? 1 : classifyStrideFrames;
+            animatorReselectCountdown = stride * 2;
+        }
+
+        // The budget pass runs every second classification cycle (classifyStrideFrames x 2
+        // frames): by then every row has a fresh distance, and an Animator switch does not need
+        // to be quicker than a tenth of a second.
+        private void ReselectAnimatorsEveryOtherCycle()
+        {
+            if (animatorSlotCount <= 0 || !frameHaveObserver) return;
+            animatorReselectCountdown = animatorReselectCountdown - 1;
+            if (animatorReselectCountdown > 0) return;
+            int stride = classifyStrideFrames < 1 ? 1 : classifyStrideFrames;
+            animatorReselectCountdown = stride * 2;
+            ReselectAnimators();
+        }
+
+        // Eligible = the row may run at all: a prop standing in the world (not absorbed), awake by
+        // the distance rule. The math picks the nearest `animatorBudget` of those.
+        private void ReselectAnimators()
+        {
+            for (int k = 0; k < animatorSlotCount; k++)
+            {
+                int row = animatorSlotRow[k];
+                int mode = rowMode[row];
+                animatorSlotEligible[k] = mode != ModeAway && mode != ModeDead && !rowCulled[row];
+            }
+            int changed = MotionHostMath.ReselectAwake(animatorSlotDistanceSq, animatorSlotEligible,
+                animatorSlotAwake, animatorSlotCount, animatorBudget, animatorRankSlack);
+            if (changed == 0) return;
+            for (int k = 0; k < animatorSlotCount; k++)
+            {
+                if (animatorSlotAwake[k] != animatorSlotApplied[k]) SetRowAnimator(animatorSlotRow[k], animatorSlotAwake[k]);
+            }
+        }
+
+        // The one place an Animator is switched. A switched-on Animator gets its parameters
+        // again (Moving from the row's own state, Panic from the trigger gate), because a
+        // disabled Animator does not keep what was set while it was off.
+        private void SetRowAnimator(int i, bool on)
+        {
+            int k = rowAnimatorSlot != null ? rowAnimatorSlot[i] : -1;
+            if (k < 0) return;
+            animatorSlotAwake[k] = on;
+            if (animatorSlotApplied[k] == on) return;
+            animatorSlotApplied[k] = on;
+            Animator animator = rowAnimators[i];
+            if (animator == null) return;
+            animator.enabled = on;
+            if (!on) return;
+            animator.SetBool("Moving", rowMoving[i]);
+            animator.SetBool("Panic", rowTriggered[i]);
         }
 
         // Each Animator starts at its row's phase, so a field of crabs is not in lockstep (D-12).

@@ -1,5 +1,6 @@
 using UdonSharp;
 using UnityEngine;
+using VRC.SDKBase;
 using VRCKatamari.BallContact;
 using VRCKatamari.BallLayers;
 using VRCKatamari.BallMotor;
@@ -108,11 +109,16 @@ namespace VRCKatamari.Pickup
     [UdonBehaviourSyncMode(BehaviourSyncMode.None)]
     public class PickupFieldHost : UdonSharpBehaviour
     {
-        // Per-prop state. Attached and hidden are both terminal: an absorbed prop is never
-        // offered to the queue again.
+        // Per-prop state. Attached, hidden and erased are all terminal until ResetField: such
+        // a prop is never offered to the queue again. Erased is not an absorb: the ball outgrew
+        // a prop that was off screen (ScaleEraseMath), no volume, no ledger event.
         private const int StateFree = 0;
         private const int StateAttached = 1;
         private const int StateHidden = 2;
+        private const int StateErased = 3;
+
+        // Ceiling on the "erased" console lines, so a big sweep cannot flood.
+        private const int EraseLogLimit = 8;
 
         // Why an absorbed prop was hidden instead of attached. Recorded, not guessed at.
         private const int HiddenReasonNone = 0;
@@ -283,6 +289,12 @@ namespace VRCKatamari.Pickup
         [Header("Radii and cadence")]
         [SerializeField] private float activationRadiusM = DefaultActivationRadiusM;
         [SerializeField] private float scanIntervalSeconds = DefaultScanIntervalSeconds;
+
+        [Header("Scale erase (the ball outgrows small props that are off screen)")]
+        [Tooltip("The first game's per-level erase parameter, in 1/10000 of the ball diameter: a free prop whose pickup size is at most this share of the ball and that is outside the view is erased (no volume, no ledger event; at most 4 per frame; mission-counting and stacked props are exempt). 1000 = 10 %. 0 = off. A reset restores them.")]
+        [SerializeField] private int eraseDiameterPer10000 = ScaleEraseMath.DefaultParam;
+        [Tooltip("Half-angle of the cone counted as 'might be on screen' around the player's head. Wider than any real field of view on purpose.")]
+        [SerializeField] private float eraseViewHalfAngleDeg = ScaleEraseMath.DefaultViewHalfAngleDeg;
 
         [Header("Prop obstacles (absorb-proof props block or support the ball)")]
         // Named as the DISABLED flag on purpose: a field that is absent from an already
@@ -524,6 +536,13 @@ namespace VRCKatamari.Pickup
         private int submittableCount;
         private int attachedCount;
         private int hiddenCount;
+        private int erasedCount;
+        private int eraseCursor;
+        private int eraseLogCount;
+        // Rows that are never erased: they count toward the mission (objectiveKinds) or are part
+        // of a stack (propParentIndex). Fixed once in Start.
+        private bool[] rowEraseExempt;
+        private int eraseExemptCount;
         private int lastHiddenReason;
         private string lastHiddenItemId;
         private int hiddenLogCount;
@@ -557,6 +576,7 @@ namespace VRCKatamari.Pickup
             PreparePropRows();
             ResolveAreaCollisionRows();
             BuildSpatialIndex();
+            PrepareEraseRows();
             ReportPropDataProblems();
             seenEvents = 0;
             nextScanTime = 0f;
@@ -572,7 +592,8 @@ namespace VRCKatamari.Pickup
                 + " propObstacles=" + (blockingDisabled ? "off" : "on")
                 + " ownSize=" + (ownSizeFallbackRows > 0 ? "fallback" : "local")
                 + " activationR=" + activationRadiusM
-                + " scanInterval=" + scanIntervalSeconds);
+                + " scanInterval=" + scanIntervalSeconds
+                + " erase=" + eraseDiameterPer10000 + "/10000 exempt=" + eraseExemptCount);
         }
 
         /// <summary>
@@ -638,6 +659,7 @@ namespace VRCKatamari.Pickup
                 performanceDiagnostics._Sample(BallPerformanceMath.Attached, attachedCount);
             }
             if (!Collecting()) return;
+            EraseOffscreenSmallProps();
             if (attachmentRoot == null)
             {
                 // Submitting without a root would absorb props the host can only hide, so it
@@ -768,6 +790,7 @@ namespace VRCKatamari.Pickup
 
             attachedCount = 0;
             hiddenCount = 0;
+            erasedCount = 0;
             lastHiddenReason = HiddenReasonNone;
             lastHiddenItemId = "";
             // Tallies are counted by walking kindTallyNames up to kindTallyCount, so a
@@ -847,6 +870,15 @@ namespace VRCKatamari.Pickup
         public int GetHiddenCount()
         {
             return hiddenCount;
+        }
+
+        /// <summary>
+        /// Props erased because the ball outgrew them while they were off screen (not absorbed:
+        /// no volume, no ledger event). Back to 0 on a field reset.
+        /// </summary>
+        public int GetErasedCount()
+        {
+            return erasedCount;
         }
 
         /// <summary>Reason code of the last hidden prop; 0 before any hide.</summary>
@@ -2183,6 +2215,108 @@ namespace VRCKatamari.Pickup
             return "unknown";
         }
 
+        // ------------------------------------------------------------------
+        // Scale erase: the first game deletes props the ball has outgrown, but only while
+        // they are not on screen (Game_Mono.sSize on the not-visible branch). The verdicts
+        // are ScaleEraseMath's; this is the state and the one SetActive.
+        // ------------------------------------------------------------------
+
+        // Which rows may never be erased, once: the mission's counted rows and every row with
+        // a stack relation.
+        private void PrepareEraseRows()
+        {
+            rowEraseExempt = new bool[propCount];
+            eraseCursor = 0;
+            erasedCount = 0;
+            eraseLogCount = 0;
+            ScaleEraseMath.MarkRelatedRows(propParentIndex, propCount, rowEraseExempt);
+            eraseExemptCount = 0;
+            for (int i = 0; i < propCount; i++)
+            {
+                if (ScaleEraseMath.IsObjectiveRow(objectiveKinds, i)) rowEraseExempt[i] = true;
+                if (rowEraseExempt[i]) eraseExemptCount = eraseExemptCount + 1;
+            }
+        }
+
+        // A bounded rotating slice of the rows per call; most rows fail the integer size test
+        // first, so a frame costs a few dozen array reads. Skipped silently when there is no
+        // local player (no head to judge "on screen" from).
+        private void EraseOffscreenSmallProps()
+        {
+            if (eraseDiameterPer10000 <= 0 || decorativeOnly || rowEraseExempt == null) return;
+            float ballMm;
+            if (!PickupAbsorbMath.TryFloorMillimetres(motor.GetSemanticDiameterWorldM(), out ballMm)) return;
+            int eraseMm = ScaleEraseMath.EraseDiameterMm((int)ballMm, eraseDiameterPer10000);
+            if (eraseMm <= 0) return;
+
+            VRCPlayerApi player = Networking.LocalPlayer;
+            if (!Utilities.IsValid(player)) return;
+            VRCPlayerApi.TrackingData head = player.GetTrackingData(VRCPlayerApi.TrackingDataType.Head);
+            Vector3 viewPosition = head.position;
+            Vector3 viewForward = head.rotation * Vector3.forward;
+            Vector3 ballCenter = motor.GetCenterWorld();
+            if (!KatamariMath.IsFiniteVector(viewPosition) || !KatamariMath.IsFiniteVector(viewForward)
+                || !KatamariMath.IsFiniteVector(ballCenter)) return;
+            // Props the ball is touching or about to touch are left to the absorb path.
+            float reachM = motor.GetCollisionRadiusWorldM() + activationRadiusM;
+
+            int erasedThisFrame = 0;
+            int rows = ScaleEraseMath.RowsToCheck(propCount);
+            for (int n = 0; n < rows; n++)
+            {
+                int i = eraseCursor;
+                eraseCursor = ScaleEraseMath.NextCursor(i, propCount);
+                if (propStates[i] != StateFree) continue;
+                if (!submittable[i]) continue;
+                if (!ScaleEraseMath.IsErasable(propReqMm[i], eraseMm, rowEraseExempt[i])) continue;
+                Transform prop = propTransforms[i];
+                if (prop == null) continue;
+                if (fallHost != null && fallHost.IsPropFalling(i)) continue;
+                if (IsRowQueued(i)) continue;
+
+                Vector3 position = rowMobile[i] ? prop.position : propWorldPositions[i];
+                float closeM = reachM + propHalfDiagonal[i];
+                if ((position - ballCenter).sqrMagnitude <= closeM * closeM) continue;
+                if (!ScaleEraseMath.IsOutsideView(viewPosition, viewForward, position,
+                    propHalfDiagonal[i], eraseViewHalfAngleDeg)) continue;
+
+                EraseProp(i, eraseMm);
+                erasedThisFrame = erasedThisFrame + 1;
+                if (!ScaleEraseMath.CanEraseMore(erasedThisFrame)) break;
+            }
+        }
+
+        private bool IsRowQueued(int index)
+        {
+            for (int q = 0; q < queuedCount; q++)
+            {
+                if (queuedIndices[q] == index) return true;
+            }
+            return false;
+        }
+
+        // The prop leaves the world exactly like a hidden one (inactive, no collider, no wall or
+        // floor role from the next obstacle refresh) plus its twin static solid; nothing is
+        // attached and nothing reaches the motor's ledger. ResetField puts it back.
+        private void EraseProp(int index, int eraseMm)
+        {
+            propStates[index] = StateErased;
+            erasedCount = erasedCount + 1;
+            nextBlockingScanTime = 0f;
+            if (propColliders != null && index < propColliders.Length && propColliders[index] != null)
+                propColliders[index].enabled = false;
+            if (arenaHost != null) arenaHost.RemoveSolidsOf(itemIds[index]);
+            Transform prop = propTransforms[index];
+            if (prop != null) prop.gameObject.SetActive(false);
+            if (eraseLogCount < EraseLogLimit)
+            {
+                eraseLogCount = eraseLogCount + 1;
+                Debug.Log("[PickupFieldHost] erased id=" + itemIds[index] + " reqMm=" + propReqMm[index]
+                    + " eraseMm=" + eraseMm + " erased=" + erasedCount
+                    + (eraseLogCount == EraseLogLimit ? " (further erases are silent)" : ""));
+            }
+        }
+
         private void CheckAttachmentRootOnce(Vector3 center)
         {
             if (loggedRootMismatch) return;
@@ -2467,6 +2601,7 @@ namespace VRCKatamari.Pickup
                 + " withinLimit=" + lastScanWithinLimit
                 + " selected=" + lastScanSelected
                 + " queued=" + lastScanQueued
+                + " erased=" + erasedCount
                 + " ballMm=" + motor.GetAbsorbGateDiameterMm());
         }
 

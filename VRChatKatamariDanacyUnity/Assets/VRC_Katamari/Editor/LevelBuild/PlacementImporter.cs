@@ -782,6 +782,7 @@ namespace VRCKatamari.Editor.LevelBuild
             }
 
             DeleteEmptyFolders(propsRoot, report);
+            if (propsOk) ApplyPropScreenCull(propsRoot, report);
 
             MarkSceneDirty();
 

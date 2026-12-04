@@ -418,6 +418,151 @@ namespace VRCKatamari.Pickup
             return wasCulled;
         }
 
+        // --- Animator budget (the one wake rule's second half) ------------------
+
+        /// <summary>
+        /// How many Animators run at once: the first game's <c>animPlayMap</c> (16, We Love
+        /// Katamari REROLL+ MissionSetting). A row beyond the cap keeps its current pose.
+        /// </summary>
+        public const int DefaultAnimatorBudget = 16;
+
+        /// <summary>
+        /// A sleeping row takes an awake row's slot only when it is more than this many ranks
+        /// nearer to the ball, so two rows around the cap do not trade places every pass.
+        /// </summary>
+        public const int DefaultAnimatorRankSlack = 4;
+
+        /// <summary>
+        /// Chooses which Animators run: at most <paramref name="budget"/> of the eligible rows,
+        /// the ones nearest the ball, with rank hysteresis. Eligible means the row is awake by
+        /// <see cref="UpdateCulled"/> (inside the wake radius, not absorbed): the cull rule decides
+        /// whether a row may run at all, this decides which of the allowed ones do, so there is
+        /// ONE wake rule with a distance half and a count half. Rows are compact slots; the
+        /// caller applies the difference between <paramref name="awake"/> and what it applied
+        /// last time.
+        /// </summary>
+        /// <remarks>
+        /// Order of work: an awake row that is no longer eligible, or has no finite distance,
+        /// sleeps; an awake set over the budget loses its farthest rows; free slots go to the
+        /// nearest sleeping eligible rows; then the farthest awake row and the nearest sleeping
+        /// one swap while the sleeper is nearer AND ranks more than <paramref name="slackRanks"/>
+        /// places better (rank = how many eligible rows are nearer). A budget of 0 or less is
+        /// "no cap": every eligible row is awake. Returns the number of slots whose flag changed.
+        /// </remarks>
+        public static int ReselectAwake(float[] distanceSquared, bool[] eligible, bool[] awake,
+            int slotCount, int budget, int slackRanks)
+        {
+            if (distanceSquared == null || eligible == null || awake == null) return 0;
+            int n = slotCount;
+            if (n > distanceSquared.Length) n = distanceSquared.Length;
+            if (n > eligible.Length) n = eligible.Length;
+            if (n > awake.Length) n = awake.Length;
+            if (n <= 0) return 0;
+            int slack = slackRanks < 0 ? 0 : slackRanks;
+
+            int changed = 0;
+            int awakeCount = 0;
+            for (int i = 0; i < n; i++)
+            {
+                bool usable = eligible[i] && IsUsableDistance(distanceSquared[i]);
+                if (awake[i] && !usable)
+                {
+                    awake[i] = false;
+                    changed = changed + 1;
+                }
+                else if (awake[i])
+                {
+                    awakeCount = awakeCount + 1;
+                }
+            }
+
+            if (budget <= 0)
+            {
+                for (int i = 0; i < n; i++)
+                {
+                    if (awake[i] || !eligible[i] || !IsUsableDistance(distanceSquared[i])) continue;
+                    awake[i] = true;
+                    changed = changed + 1;
+                }
+                return changed;
+            }
+
+            while (awakeCount > budget)
+            {
+                int farthest = FarthestAwake(distanceSquared, awake, n);
+                if (farthest < 0) break;
+                awake[farthest] = false;
+                awakeCount = awakeCount - 1;
+                changed = changed + 1;
+            }
+            while (awakeCount < budget)
+            {
+                int nearest = NearestSleeping(distanceSquared, eligible, awake, n);
+                if (nearest < 0) break;
+                awake[nearest] = true;
+                awakeCount = awakeCount + 1;
+                changed = changed + 1;
+            }
+
+            for (int guard = 0; guard < budget; guard++)
+            {
+                int far = FarthestAwake(distanceSquared, awake, n);
+                int near = NearestSleeping(distanceSquared, eligible, awake, n);
+                if (far < 0 || near < 0) break;
+                if (!(distanceSquared[near] < distanceSquared[far])) break;
+                int rankFar = EligibleRank(distanceSquared, eligible, n, distanceSquared[far]);
+                int rankNear = EligibleRank(distanceSquared, eligible, n, distanceSquared[near]);
+                if (rankFar - rankNear <= slack) break;
+                awake[far] = false;
+                awake[near] = true;
+                changed = changed + 2;
+            }
+            return changed;
+        }
+
+        private static bool IsUsableDistance(float distanceSquared)
+        {
+            return KatamariMath.IsFiniteFloat(distanceSquared) && distanceSquared >= 0f;
+        }
+
+        private static int FarthestAwake(float[] distanceSquared, bool[] awake, int n)
+        {
+            int best = -1;
+            float bestDistance = -1f;
+            for (int i = 0; i < n; i++)
+            {
+                if (!awake[i] || !(distanceSquared[i] > bestDistance)) continue;
+                best = i;
+                bestDistance = distanceSquared[i];
+            }
+            return best;
+        }
+
+        private static int NearestSleeping(float[] distanceSquared, bool[] eligible, bool[] awake, int n)
+        {
+            int best = -1;
+            float bestDistance = float.MaxValue;
+            for (int i = 0; i < n; i++)
+            {
+                if (awake[i] || !eligible[i] || !IsUsableDistance(distanceSquared[i])) continue;
+                if (best >= 0 && !(distanceSquared[i] < bestDistance)) continue;
+                best = i;
+                bestDistance = distanceSquared[i];
+            }
+            return best;
+        }
+
+        private static int EligibleRank(float[] distanceSquared, bool[] eligible, int n, float distance)
+        {
+            int rank = 0;
+            for (int i = 0; i < n; i++)
+            {
+                if (eligible[i] && IsUsableDistance(distanceSquared[i]) && distanceSquared[i] < distance)
+                    rank = rank + 1;
+            }
+            return rank;
+        }
+
         /// <summary>
         /// The radius inside which a mover writes its pose every frame: the ball's collision
         /// radius plus the margin. A non-finite or negative margin falls back to the default; a

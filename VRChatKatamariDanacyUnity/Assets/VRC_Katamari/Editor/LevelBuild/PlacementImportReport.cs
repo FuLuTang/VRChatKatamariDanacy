@@ -40,6 +40,8 @@ namespace VRCKatamari.Editor.LevelBuild
         public int PropsDeleted;
         public int PropsSkipped;
         public int PropErrors;
+        /// <summary>LODGroups the screen-size culling pass wrote or removed (0 on a second import).</summary>
+        public int PropLodWrites;
         internal int PropFoldersCreated;
         internal string PropFolderSummary;
 
@@ -167,7 +169,7 @@ namespace VRCKatamari.Editor.LevelBuild
             return "[level]" + arena + " +" + PropsCreated + " ~" + PropsUpdated + " -" + PropsDeleted +
                    " props=" + (PropsCreated + PropsUpdated + PropsSkipped) +
                    " other=" + (StructuresCreated + StructuresUpdated + StructuresDeleted +
-                                      V2SceneWiringWrites + V2MotionHostWrites) +
+                                      V2SceneWiringWrites + V2MotionHostWrites + PropLodWrites) +
                    " errors=" + PropErrors + v2;
         }
 

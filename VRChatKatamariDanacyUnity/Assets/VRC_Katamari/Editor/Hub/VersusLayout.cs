@@ -7,48 +7,44 @@ using VRCKatamari.Editor.LevelBuild;
 namespace VRCKatamari.Editor.Hub
 {
     /// <summary>
-    /// The versus part of <c>Tools/hubart/hub_layout.json</c>: the block <c>versus</c> (trigger
-    /// height, status text board, selectable maps) read together with <c>hall.joinZone</c> (the
-    /// zone's footprint, drawn into the room model by <c>build_hub_hall.py</c>). The footprint
-    /// is read from the hall, not copied, so the floor inlay and the trigger cannot disagree.
+    /// The versus part of <c>Tools/hubart/hub_layout.json</c>: the block <c>versus</c> (the board
+    /// the display sits on, its text size, the selectable maps with their labels and recommended
+    /// maximums) read together with <c>boards[]</c> (the board's pose and size). The board's pose
+    /// is read from the board list, not copied, so the display and the wood board of the room
+    /// model cannot disagree. The hall block is not read or touched here.
     /// </summary>
     /// <remarks>
-    /// Hub-local Unity metres, origin <c>HubCenter</c>, like <see cref="HubRoomLayout"/>. This
-    /// class does not touch the hall block, whose contents hash into the baked lighting.
+    /// Hub-local Unity metres, origin <c>HubCenter</c>, like <see cref="HubRoomLayout"/>.
     /// </remarks>
     internal sealed class VersusLayout
     {
         public sealed class MapSpec
         {
             public string LevelId;
+            public string Label;
             public int RecommendedMax;
         }
 
-        /// <summary>Footprint centre (x, z) and size (x, z) of the zone, hub-local.</summary>
-        public Vector2 JoinCentre;
-        public Vector2 JoinSize;
-        /// <summary>The trigger box's bottom and height above the hub floor.</summary>
-        public float TriggerBottomM;
-        public float TriggerHeightM;
+        public string BoardId;
+        public HubRoomLayout Room;
+        public HubRoomLayout.Board Board;
 
-        public Vector3 StatusCentre;
+        /// <summary>Hub-local centre of the board's canvas plane (in front of the board).</summary>
+        public Vector3 CanvasCentre { get { return Room.CanvasCenter(Board); } }
+
+        /// <summary>The board's facing (the canvas reads from its local -Z side).</summary>
+        public Quaternion BoardRotation { get { return Board.Rotation; } }
+
+        /// <summary>The canvas size in canvas pixels (the board's face).</summary>
         public Vector2 CanvasPx;
-        public float FontSize;
         public float CanvasMetresPerUnit = 0.001f;
+        public float FontSize;
 
         public readonly List<MapSpec> Maps = new List<MapSpec>();
 
-        /// <summary>Half extents of the trigger box (world metres: the zone object is unrotated, unscaled).</summary>
-        public Vector3 TriggerHalfExtents
-        {
-            get { return new Vector3(JoinSize.x * 0.5f, TriggerHeightM * 0.5f, JoinSize.y * 0.5f); }
-        }
-
-        /// <summary>Hub-local centre of the trigger box.</summary>
-        public Vector3 TriggerCentre
-        {
-            get { return new Vector3(JoinCentre.x, TriggerBottomM + TriggerHeightM * 0.5f, JoinCentre.y); }
-        }
+        /// <summary>Hub-local standing point per roster cell (index = cell), and their facing.</summary>
+        public readonly List<Vector3> ReturnPoints = new List<Vector3>();
+        public float ReturnYawDeg;
 
         public static bool TryLoad(out VersusLayout layout, List<string> errors)
         {
@@ -72,41 +68,14 @@ namespace VRCKatamari.Editor.Hub
         public static bool TryParse(string text, out VersusLayout layout, List<string> errors)
         {
             layout = null;
-            LevelJsonNode root;
-            try
-            {
-                root = LevelJsonParser.ParseText(text);
-            }
-            catch (FormatException exception)
-            {
-                errors.Add("the hub layout is not valid JSON: " + exception.Message);
-                return false;
-            }
-            if (root == null || !root.IsObject || root.GetString("schema") != HubRoomLayout.Schema)
-            {
-                errors.Add("the hub layout's schema is not '" + HubRoomLayout.Schema + "'");
-                return false;
-            }
+            // The whole layout must be sound: the board comes from its board list.
+            HubRoomLayout room;
+            if (!HubRoomLayout.TryParse(text, out room, errors)) return false;
 
+            LevelJsonNode root = LevelJsonParser.ParseText(text);
             int before = errors.Count;
             var l = new VersusLayout();
-            l.CanvasMetresPerUnit = root.GetFloat("canvasMetresPerUnit", 0.001f);
-
-            // The zone footprint: hall.joinZone.
-            LevelJsonNode hall = root.Get("hall");
-            LevelJsonNode zone = hall == null ? null : hall.Get("joinZone");
-            float[] centre;
-            float[] size;
-            if (zone == null || !LevelJsonValues.TryNumbers(zone.Get("centre"), 2, out centre)
-                || !LevelJsonValues.TryNumbers(zone.Get("size"), 2, out size))
-            {
-                errors.Add("hub layout hall.joinZone needs centre[2] and size[2] (the versus zone's footprint)");
-                return false;
-            }
-            l.JoinCentre = new Vector2(centre[0], centre[1]);
-            l.JoinSize = new Vector2(size[0], size[1]);
-            if (!(l.JoinSize.x > 0.5f && l.JoinSize.y > 0.5f))
-                errors.Add("hub layout hall.joinZone size " + l.JoinSize + " is too small for a zone");
+            l.CanvasMetresPerUnit = room.CanvasMetresPerUnit;
 
             LevelJsonNode versus = root.Get("versus");
             if (versus == null || !versus.IsObject)
@@ -115,40 +84,45 @@ namespace VRCKatamari.Editor.Hub
                 return false;
             }
 
-            LevelJsonNode trigger = versus.Get("joinZone");
-            l.TriggerBottomM = trigger == null ? float.NaN : trigger.GetFloat("triggerBottomM", float.NaN);
-            l.TriggerHeightM = trigger == null ? float.NaN : trigger.GetFloat("triggerHeightM", float.NaN);
-            if (float.IsNaN(l.TriggerBottomM) || float.IsNaN(l.TriggerHeightM))
-                errors.Add("hub layout versus.joinZone needs triggerBottomM and triggerHeightM");
+            LevelJsonNode board = versus.Get("board");
+            l.BoardId = board == null ? "" : board.GetString("id", "");
+            l.FontSize = board == null ? 0f : board.GetFloat("fontSize", 0f);
+            HubRoomLayout.Board wall;
+            if (string.IsNullOrEmpty(l.BoardId) || !room.Boards.TryGetValue(l.BoardId, out wall))
+            {
+                errors.Add("hub layout versus.board.id '" + l.BoardId + "' is not one of the boards");
+            }
             else
             {
-                // A player standing on the floor must be inside: the box has to start at or below
-                // the floor and reach a standing player's head.
-                if (l.TriggerBottomM > 0.05f)
-                    errors.Add("versus.joinZone.triggerBottomM " + l.TriggerBottomM
-                        + " is above the floor: a player standing in the zone would not touch the trigger");
-                if (l.TriggerBottomM + l.TriggerHeightM < 1.9f)
-                    errors.Add("versus.joinZone trigger top " + (l.TriggerBottomM + l.TriggerHeightM)
-                        + " m is lower than a standing player (1.9 m)");
+                l.Room = room;
+                l.Board = wall;
+                l.CanvasPx = new Vector2(wall.Size.x / l.CanvasMetresPerUnit, wall.Size.y / l.CanvasMetresPerUnit);
+                if (!(l.CanvasPx.x >= 1000f && l.CanvasPx.y >= 600f))
+                    errors.Add("versus board '" + l.BoardId + "' is too small for the display: " + l.CanvasPx + " px");
             }
+            if (!(l.FontSize >= 20f && l.FontSize <= 400f))
+                errors.Add("hub layout versus.board.fontSize " + l.FontSize + " is not in 20-400");
 
-            LevelJsonNode status = versus.Get("status");
-            float[] statusCentre;
-            float[] canvas;
-            if (status == null || !LevelJsonValues.TryNumbers(status.Get("centre"), 3, out statusCentre)
-                || !LevelJsonValues.TryNumbers(status.Get("canvasPx"), 2, out canvas))
+            LevelJsonNode back = versus.Get("returnPoints");
+            float[] xs;
+            float[] zs;
+            if (back == null || !LevelJsonValues.TryNumbersFlat(back.Get("xs"), out xs)
+                || !LevelJsonValues.TryNumbersFlat(back.Get("zs"), out zs) || xs.Length == 0 || zs.Length == 0)
             {
-                errors.Add("hub layout versus.status needs centre[3] and canvasPx[2]");
+                errors.Add("hub layout versus.returnPoints needs non-empty xs[] and zs[]");
+            }
+            else if (xs.Length * zs.Length != VRCKatamari.Versus.VersusSpawnMath.SlotCount)
+            {
+                errors.Add("hub layout versus.returnPoints has " + xs.Length + " x " + zs.Length
+                    + " points; a roster has " + VRCKatamari.Versus.VersusSpawnMath.SlotCount + " cells");
             }
             else
             {
-                l.StatusCentre = new Vector3(statusCentre[0], statusCentre[1], statusCentre[2]);
-                l.CanvasPx = new Vector2(canvas[0], canvas[1]);
-                l.FontSize = status.GetFloat("fontSize", 0f);
-                if (!(l.CanvasPx.x >= 100f && l.CanvasPx.y >= 100f))
-                    errors.Add("versus.status.canvasPx " + l.CanvasPx + " is too small");
-                if (!(l.FontSize >= 8f))
-                    errors.Add("versus.status.fontSize " + l.FontSize + " is not usable");
+                float y = back.GetFloat("yM", 0.1f);
+                l.ReturnYawDeg = back.GetFloat("yawDeg", 0f);
+                if (!(y >= 0f && y <= 1f)) errors.Add("hub layout versus.returnPoints.yM " + y + " is not in 0-1");
+                for (int slot = 0; slot < xs.Length * zs.Length; slot++)
+                    l.ReturnPoints.Add(new Vector3(xs[slot % xs.Length], y, zs[slot / xs.Length]));
             }
 
             LevelJsonNode maps = versus.Get("maps");
@@ -159,17 +133,21 @@ namespace VRCKatamari.Editor.Hub
                 var spec = new MapSpec
                 {
                     LevelId = m.GetString("levelId", ""),
+                    Label = m.GetString("label", ""),
                     RecommendedMax = m.GetInt("recommendedMax", 0),
                 };
                 string where = "hub layout versus.maps[" + i + "] ('" + spec.LevelId + "')";
                 if (string.IsNullOrEmpty(spec.LevelId)) errors.Add(where + " has no levelId");
                 else if (!seen.Add(spec.LevelId)) errors.Add(where + " repeats a levelId");
+                if (string.IsNullOrEmpty(spec.Label)) errors.Add(where + " has no label");
                 if (spec.RecommendedMax < 1 || spec.RecommendedMax > VRCKatamari.Versus.VersusMatchMath.MaxPlayers)
                     errors.Add(where + " recommendedMax " + spec.RecommendedMax + " is not in 1-"
                         + VRCKatamari.Versus.VersusMatchMath.MaxPlayers);
                 l.Maps.Add(spec);
             }
             if (l.Maps.Count == 0) errors.Add("hub layout versus.maps lists no map");
+            if (l.Maps.Count > 6)
+                errors.Add("hub layout versus.maps lists " + l.Maps.Count + " maps; the display has room for 6");
 
             layout = l;
             return errors.Count == before;

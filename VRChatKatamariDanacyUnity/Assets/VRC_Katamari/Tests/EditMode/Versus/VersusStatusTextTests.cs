@@ -13,7 +13,9 @@ namespace VRCKatamari.Tests.EditMode.Versus
         {
             var all = new System.Collections.Generic.List<string>();
             all.Add(VersusStatusText.Title);
-            all.Add(VersusStatusText.ZoneFull);
+            all.Add(VersusStatusText.JoinLabel);
+            all.Add(VersusStatusText.LeaveLabel);
+            all.Add(VersusStatusText.StartLabel);
             int[] phases =
             {
                 VersusMatchMath.PhaseLobby, VersusMatchMath.PhaseReady, VersusMatchMath.PhasePreparing,
@@ -22,15 +24,26 @@ namespace VRCKatamari.Tests.EditMode.Versus
             foreach (int phase in phases)
             {
                 all.Add(VersusStatusText.Headline(phase));
-                foreach (bool playable in new[] { true, false })
+                all.Add(VersusStatusText.DecidedMap(phase, "WLK vs_2"));
+                foreach (bool canStart in new[] { true, false })
                 {
                     foreach (int count in new[] { 0, 1, 2, 8 })
                     {
-                        all.Add(VersusStatusText.Detail(phase, count, 8, 4.2f, 7.9f, 123.4f, playable));
+                        all.Add(VersusStatusText.Detail(phase, count, 8, 4.2f, 7.9f, 123.4f, canStart));
                     }
                 }
             }
             all.Add(VersusStatusText.Count(3, 4));
+            all.Add(VersusStatusText.Membership(true));
+            all.Add(VersusStatusText.Membership(false));
+            foreach (bool mine in new[] { true, false })
+            {
+                foreach (bool playable in new[] { true, false })
+                {
+                    foreach (bool eligible in new[] { true, false })
+                        all.Add(VersusStatusText.MapLine("WLK vs_2", 3, mine, playable, eligible));
+                }
+            }
             return all.ToArray();
         }
 
@@ -58,13 +71,30 @@ namespace VRCKatamari.Tests.EditMode.Versus
         {
             Assert.That(VersusStatusText.Detail(VersusMatchMath.PhaseLobby, 0, 8, 0f, 0f, 0f, true), Is.EqualTo("再来2人开局"));
             Assert.That(VersusStatusText.Detail(VersusMatchMath.PhaseLobby, 1, 8, 0f, 0f, 0f, true), Is.EqualTo("再来1人开局"));
-            Assert.That(VersusStatusText.Detail(VersusMatchMath.PhaseLobby, 5, 8, 0f, 0f, 0f, true), Is.EqualTo("人数 5/8"));
+            Assert.That(VersusStatusText.Detail(VersusMatchMath.PhaseLobby, 2, 8, 0f, 0f, 0f, true), Is.EqualTo("点开始"));
+            Assert.That(VersusStatusText.Detail(VersusMatchMath.PhaseLobby, 5, 8, 0f, 0f, 0f, true), Is.EqualTo("点开始"));
         }
 
         [Test]
-        public void AnUnplayableMapIsSaidSoInTheLobby()
+        public void NoPlayableMapIsSaidSoInTheLobby()
         {
             Assert.That(VersusStatusText.Detail(VersusMatchMath.PhaseLobby, 4, 4, 0f, 0f, 0f, false), Is.EqualTo("地图未准备好"));
+        }
+
+        [Test]
+        public void AMapLineShowsTheVoteCountTheOwnVoteAndWhyAMapCannotBePicked()
+        {
+            Assert.That(VersusStatusText.MapLine("WLK vs_2", 3, false, true, true), Is.EqualTo("WLK vs_2 ×3"));
+            Assert.That(VersusStatusText.MapLine("WLK vs_2", 3, true, true, true), Is.EqualTo("▶ WLK vs_2 ×3"));
+            Assert.That(VersusStatusText.MapLine("KD V_00", 0, false, false, true), Is.EqualTo("KD V_00 未开放"));
+            Assert.That(VersusStatusText.MapLine("KD V_00", 2, false, true, false), Is.EqualTo("KD V_00 不可选"));
+        }
+
+        [Test]
+        public void TheDecidedMapLineSaysWhetherItIsThisRoundOrTheLastOne()
+        {
+            Assert.That(VersusStatusText.DecidedMap(VersusMatchMath.PhaseLobby, "WLK vs_2"), Is.EqualTo("上局 WLK vs_2"));
+            Assert.That(VersusStatusText.DecidedMap(VersusMatchMath.PhasePlaying, "WLK vs_2"), Is.EqualTo("本局 WLK vs_2"));
         }
 
         [Test]

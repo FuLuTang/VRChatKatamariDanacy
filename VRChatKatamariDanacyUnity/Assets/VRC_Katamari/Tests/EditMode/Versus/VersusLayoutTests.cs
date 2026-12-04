@@ -10,7 +10,7 @@ namespace VRCKatamari.Tests.EditMode.Versus
 {
     /// <summary>
     /// The versus block of <c>Tools/hubart/hub_layout.json</c> as <c>VersusLayout</c> reads it
-    /// (the join zone's trigger, the status board, the selectable maps). Reflection, like the
+    /// (the board the display sits on, its text size, the selectable maps with labels and recommended maximums). Reflection, like the
     /// other editor-code tests: the Editor assembly is not referenced from here.
     /// </summary>
     public class VersusLayoutTests
@@ -32,19 +32,17 @@ namespace VRCKatamari.Tests.EditMode.Versus
         }
 
         [Test]
-        public void TheCommittedLayoutGivesTheZoneAndTheMaps()
+        public void TheCommittedLayoutGivesTheBoardAndTheMaps()
         {
             object layout = ParseOk(text);
-            // The footprint is the hall's floor inlay (one number for both).
-            Assert.AreEqual(3.2f, FieldFloat(layout, "JoinSize", "x"), 1e-4f);
-            Assert.AreEqual(3.2f, FieldFloat(layout, "JoinSize", "y"), 1e-4f);
-            Assert.AreEqual(-5.6f, FieldFloat(layout, "JoinCentre", "x"), 1e-4f);
-            Assert.AreEqual(-0.6f, FieldFloat(layout, "JoinCentre", "y"), 1e-4f);
-            // A player standing on the floor is inside the trigger.
-            float bottom = (float)layoutType.GetField("TriggerBottomM").GetValue(layout);
-            float height = (float)layoutType.GetField("TriggerHeightM").GetValue(layout);
-            Assert.LessOrEqual(bottom, 0.05f);
-            Assert.GreaterOrEqual(bottom + height, 1.9f);
+            Assert.AreEqual("VersusMaps", layoutType.GetField("BoardId").GetValue(layout));
+            // The canvas is the board's face: 4.4 x 2.5 m at one pixel per millimetre.
+            Assert.AreEqual(4400f, FieldFloat(layout, "CanvasPx", "x"), 1e-2f);
+            Assert.AreEqual(2500f, FieldFloat(layout, "CanvasPx", "y"), 1e-2f);
+            // The board is on the west wall (x < 0), where the join area is.
+            object board = layoutType.GetField("Board").GetValue(layout);
+            object boardCentre = board.GetType().GetField("Center").GetValue(board);
+            Assert.AreEqual(-7.8f, (float)boardCentre.GetType().GetField("x").GetValue(boardCentre), 1e-3f);
 
             var maps = (IList)layoutType.GetField("Maps").GetValue(layout);
             Assert.GreaterOrEqual(maps.Count, 1);
@@ -55,10 +53,61 @@ namespace VRCKatamari.Tests.EditMode.Versus
         }
 
         [Test]
-        public void ATriggerAboveTheFloorIsRefused()
+        public void TheEightReturnPointsAreTwoRowsOfFourFacingNorthOnTheVersusFloor()
         {
-            List<string> errors = ParseFail(text.Replace("\"triggerBottomM\": -0.1", "\"triggerBottomM\": 0.5"));
-            Assert.That(string.Join(" | ", errors.ToArray()), Does.Contain("triggerBottomM"));
+            object layout = ParseOk(text);
+            var points = (IList)layoutType.GetField("ReturnPoints").GetValue(layout);
+            Assert.AreEqual(VersusSpawnMath.SlotCount, points.Count);
+            var seen = new HashSet<string>();
+            foreach (object p in points)
+            {
+                float x = (float)p.GetType().GetField("x").GetValue(p);
+                float y = (float)p.GetType().GetField("y").GetValue(p);
+                float z = (float)p.GetType().GetField("z").GetValue(p);
+                Assert.That(x, Is.InRange(-7.5f, -3.4f), "west of the partition, inside the versus area");
+                Assert.That(z, Is.InRange(-2.5f, 2.5f));
+                Assert.That(y, Is.InRange(0f, 0.5f));
+                Assert.IsTrue(seen.Add(x + "," + z), "no two slots share a point");
+            }
+            Assert.AreEqual(0f, (float)layoutType.GetField("ReturnYawDeg").GetValue(layout), 1e-4f, "north");
+            // Cell 0 is the front-left point, cell 4 the first of the second row.
+            object p0 = points[0];
+            object p4 = points[4];
+            Assert.AreEqual(-6.95f, (float)p0.GetType().GetField("x").GetValue(p0), 1e-4f);
+            Assert.AreEqual(-0.6f, (float)p0.GetType().GetField("z").GetValue(p0), 1e-4f);
+            Assert.AreEqual(-6.95f, (float)p4.GetType().GetField("x").GetValue(p4), 1e-4f);
+            Assert.AreEqual(-1.6f, (float)p4.GetType().GetField("z").GetValue(p4), 1e-4f);
+        }
+
+        [Test]
+        public void ReturnPointsThatAreNotEightSlotsAreRefused()
+        {
+            List<string> errors = ParseFail(text.Replace("-4.25\n   ],", "-4.25,\n    -3.35\n   ],"));
+            Assert.That(string.Join(" | ", errors.ToArray()), Does.Contain("returnPoints"));
+        }
+
+        [Test]
+        public void EveryMapLabelIsInThePanelFont()
+        {
+            string charsetPath = FindRepoFile("Tools/hubart/hub_panel_charset.txt");
+            if (charsetPath == null) Assert.Ignore("the panel charset is not reachable from here");
+            string charset = File.ReadAllText(charsetPath).TrimEnd('\n', '\r');
+            object layout = ParseOk(text);
+            string missing = "";
+            foreach (object map in (IList)layoutType.GetField("Maps").GetValue(layout))
+            {
+                string label = (string)map.GetType().GetField("Label").GetValue(map);
+                foreach (char ch in label)
+                    if (charset.IndexOf(ch) < 0 && missing.IndexOf(ch) < 0) missing += ch;
+            }
+            Assert.AreEqual("", missing, "map labels use characters the panel font does not have");
+        }
+
+        [Test]
+        public void ABoardThatIsNotInTheBoardListIsRefused()
+        {
+            List<string> errors = ParseFail(text.Replace("\"id\": \"VersusMaps\",\n   \"fontSize\"", "\"id\": \"NoSuchBoard\",\n   \"fontSize\""));
+            Assert.That(string.Join(" | ", errors.ToArray()), Does.Contain("NoSuchBoard"));
         }
 
         [Test]
@@ -66,6 +115,13 @@ namespace VRCKatamari.Tests.EditMode.Versus
         {
             List<string> errors = ParseFail(text.Replace("\"recommendedMax\": 8", "\"recommendedMax\": 9"));
             Assert.That(string.Join(" | ", errors.ToArray()), Does.Contain("recommendedMax"));
+        }
+
+        [Test]
+        public void AMapWithoutALabelIsRefused()
+        {
+            List<string> errors = ParseFail(text.Replace("\"label\": \"WLK vs_2\"", "\"label\": \"\""));
+            Assert.That(string.Join(" | ", errors.ToArray()), Does.Contain("label"));
         }
 
         [Test]

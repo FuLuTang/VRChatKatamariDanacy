@@ -246,6 +246,13 @@ namespace VRCKatamari.Hub
         private bool returnTeleportIssued;
         private int returnFramesSinceTeleport;
         private Vector3 returnArrival;
+        private Quaternion returnRotation = Quaternion.identity;
+
+        // One-shot destination for the next return instead of the room point (the versus flow sends its
+        // players to their standing points); see SetReturnOverride.
+        private bool returnOverridden;
+        private Vector3 returnOverridePosition;
+        private Quaternion returnOverrideRotation = Quaternion.identity;
 
         // Which level the running round belongs to: the level area for the hold check
         // and the label on the room panel. -1 until a start has succeeded.
@@ -961,12 +968,24 @@ namespace VRCKatamari.Hub
         /// </remarks>
         private void BeginReturn(string cause)
         {
+            // An override belongs to this one return call, taken whether or not the call goes ahead.
+            bool useOverride = returnOverridden;
+            Vector3 destination = returnOverridePosition;
+            Quaternion destinationRotation = returnOverrideRotation;
+            returnOverridden = false;
+
             if (returnPending) return;
             // A seat whose answer is still in flight is irrelevant once the room flow
             // starts taking the player out; do not log a stale "seated=false" after it.
             seatCheckPending = false;
 
-            if (roomSpawn == null)
+            if (!useOverride && roomSpawn != null)
+            {
+                destination = roomSpawn.position;
+                destinationRotation = roomSpawn.rotation;
+            }
+
+            if (!useOverride && roomSpawn == null)
             {
                 if (!warnedMissingRoomPoint)
                 {
@@ -980,7 +999,7 @@ namespace VRCKatamari.Hub
             }
 
             Vector3 arrival;
-            if (!HubLoopMath.TryLiftedPoint(roomSpawn.position, arrivalLiftMeters, out arrival))
+            if (!HubLoopMath.TryLiftedPoint(destination, arrivalLiftMeters, out arrival))
             {
                 Debug.LogWarning("[hub] return skipped cause=" + cause
                     + " reason=" + HubLoopMath.ReasonPositionNotFinite
@@ -997,6 +1016,7 @@ namespace VRCKatamari.Hub
             returnRecovering = false;
             returnFramesSinceTeleport = 0;
             returnArrival = arrival;
+            returnRotation = destinationRotation;
             lastTransferSeconds = Time.time;
 
             bool seatKnown = rideSeat != null;
@@ -1122,7 +1142,7 @@ namespace VRCKatamari.Hub
                     return;
                 }
 
-                TeleportPlayer(returnArrival, roomSpawn.rotation, "return-to-room");
+                TeleportPlayer(returnArrival, returnRotation, "return-to-room");
                 returnTeleportIssued = true;
                 returnFramesSinceTeleport = 0;
                 return;
@@ -1186,6 +1206,25 @@ namespace VRCKatamari.Hub
             // Arrival is the end of the transfer, not a new input cooldown. The panel
             // must accept the very first deliberate press after arrival.
             lastTransferSeconds = -1f;
+        }
+
+        /// <summary>
+        /// Makes the next return (<see cref="TryReturnToRoom"/>) land at this point and facing instead of at
+        /// the room point; used once, taken by <c>BeginReturn</c>. The versus flow sends each player to their
+        /// standing point this way, so there is no stop at the hub spawn on the way. The same lift and the
+        /// same arrival check as the room point apply.
+        /// </summary>
+        public void SetReturnOverride(Vector3 position, Quaternion rotation)
+        {
+            returnOverridden = true;
+            returnOverridePosition = position;
+            returnOverrideRotation = rotation;
+        }
+
+        /// <summary>Drops a pending return override (the caller's return was refused before it was used).</summary>
+        public void ClearReturnOverride()
+        {
+            returnOverridden = false;
         }
 
         public bool IsStartPending() { return startPending; }

@@ -1,77 +1,96 @@
 using UdonSharp;
 using UnityEngine;
+using VRC.SDK3.UdonNetworkCalling;
 using VRC.SDKBase;
-using VRC.Udon;
+using VRC.Udon.Common.Interfaces;
 
 namespace VRCKatamari.Versus
 {
     /// <summary>
-    /// The versus arbiter: the one synced object of a round (VERSUS_MODE section 2.0). It
-    /// holds the phase, the roster (up to 8 player ids), the chosen map, the start time of the
-    /// countdown (server time) and the spawn assignment, and it lives on the join zone's
-    /// trigger so it also keeps the list of who stands in the zone.
+    /// The versus arbiter: the one synced object of a round (VERSUS_MODE section 2.0). It holds
+    /// the phase, the roster (up to 8 player ids), one vote per roster member, the chosen map,
+    /// the start time of the countdown (server time) and the spawn assignment.
     /// </summary>
     /// <remarks>
     /// <para>
+    /// Joining is a click (owner 2026-12-04). The board on the west wall calls
+    /// <see cref="RequestJoin"/>, <see cref="RequestLeave"/>, <see cref="RequestVote"/> and
+    /// <see cref="RequestStart"/> (a roster member starts the countdown; the clock never does); the
+    /// local player's request reaches the owner as one network event (<see cref="OwnerRequest"/>:
+    /// player id, kind, argument) and is applied there by <see cref="VersusMatchMath.ApplyRequest"/>.
+    /// The three kinds share one event name on purpose: events of one name arrive in order, events
+    /// of different names do not, and "join" followed by "leave" must not swap. Every request
+    /// only sets a state (on the roster / off it / this vote), so a repeated one changes nothing.
+    /// Over the network the owner takes the player from <c>NetworkCalling.CallingPlayer</c>, not
+    /// from the argument, so nobody can join or vote for somebody else; the argument is the id of
+    /// the request that does not come over the network (the owner's own click, and the ClientSim
+    /// stand-ins of the acceptance list).
+    /// </para>
+    /// <para>
+    /// The roster stays from one round into the next; it loses a player only when that player
+    /// gives up (<see cref="RequestLeave"/>) or leaves the instance, which the owner finds by
+    /// scanning the instance every 0.5 s (and at once on <see cref="OnPlayerLeft"/>). After the
+    /// lock a give-up is a forfeit: the cell stays, flagged, and the round ends when fewer than two
+    /// players remain. Joining is also open while the results run, for the next round.
+    /// </para>
+    /// <para>
     /// Ownership. Only the owner writes. Nobody calls <c>SetOwner</c> on this object: VRChat
     /// hands it to another player when the owner leaves, and that is the only transfer
-    /// (<see cref="OnOwnershipRequest"/> refuses every request). Players ask the owner by
-    /// network event (map cycling) and read the synced state; they never write it.
+    /// (<see cref="OnOwnershipRequest"/> refuses every request). Everything the owner does next is
+    /// derived from the synced phase, start time, roster and votes plus the server clock
+    /// (<see cref="VersusMatchMath.NextPhase"/>), so the new owner needs nothing from the old
+    /// one. It writes only after <see cref="OnOwnershipTransferred"/> told it that it is the
+    /// owner (section 3.4, rule 2), bumps <c>epoch</c> once, and takes no decision before its
+    /// first instance scan has run (<c>presenceReady</c>): an empty present list would otherwise
+    /// empty the roster.
     /// </para>
     /// <para>
-    /// Owner leaves. Everything the owner does next is derived from the synced phase, start
-    /// time and roster plus the server clock (<see cref="VersusMatchMath.NextPhase"/>), so the
-    /// new owner needs nothing from the old one. The one owner-local thing, the list of who is
-    /// in the zone, is rebuilt from player positions; the new owner takes no decision before
-    /// that first scan has run (<c>zoneReady</c>), otherwise an empty zone list would empty
-    /// the roster. It writes only after <see cref="OnOwnershipTransferred"/> told it that it
-    /// is the owner (section 3.4, rule 2), and bumps <c>epoch</c> once.
-    /// </para>
-    /// <para>
-    /// The zone is the Player Join Zones way (an <c>OnPlayerTrigger*</c> trigger, owner adds on
-    /// enter/stay, removes on exit) plus the owner's 0.5 s check of every player's position
-    /// against the same box, because a fast mover or a teleport can skip the trigger events.
-    /// The check is the truth: it overwrites the event-fed list.
-    /// </para>
-    /// <para>
-    /// The shown text and the local entry/return are other behaviours that only read the
-    /// getters below.
+    /// The display and the local entry/return are other behaviours that only read the getters
+    /// below; the formal west-wall panel replaces the display without touching this class.
     /// </para>
     /// </remarks>
     [UdonBehaviourSyncMode(BehaviourSyncMode.Manual)]
     public class VersusMatch : UdonSharpBehaviour
     {
-        [Header("Zone (box centred on this transform, world half extents)")]
-        [SerializeField] private Vector3 zoneHalfExtents = new Vector3(1.6f, 1.2f, 1.6f);
-
         // One row per selectable map. spawnMarkers is flat: row * 8 + original slot; null = no point.
         [Header("Maps (written by the assembler)")]
         [SerializeField] private string[] mapLevelIds;
+        [SerializeField] private string[] mapLabels;
         [SerializeField] private int[] mapHubIndices;
         [SerializeField] private int[] mapRecommended;
         [SerializeField] private bool[] mapPlayable;
         [SerializeField] private Transform[] spawnMarkers;
 
+        // Where a player stands when the round is over (and when it was cancelled), by roster cell.
+        [SerializeField] private Transform[] returnPoints;
+
         // ---- Synced (owner writes) ----
         [UdonSynced] private int phase;
         [UdonSynced] private int epoch;
+        // The map of the last locked round; after the next lock, the map that won the vote.
         [UdonSynced] private int mapIndex;
         [UdonSynced] private int firstGroup;
         // Server time the countdown began; also the round's identity (a new round has a new one).
         [UdonSynced] private double startTime;
-        // Server time the round ended (Results only).
+        // Server time the round ended (Results only). It is also the start of the result show
+        // (GetShowStart): the show and its local tail are played from it, never synced.
         [UdonSynced] private double resultStamp;
+        // Who pressed start (a player id; 0 = nobody). Set when the countdown begins, cleared in the lobby.
+        [UdonSynced] private int starterId;
+        // How the map came about / how the countdown ended (VersusMatchMath.LockNote*).
+        [UdonSynced] private byte lockNote;
         // 8 cells (VersusMatchMath.MaxPlayers); initialised here so the behaviour syncs.
         [UdonSynced] private int[] rosterIds = new int[8];
+        // One cell per roster cell: 0 = no vote, n = the map with index n - 1.
+        [UdonSynced] private byte[] votes = new byte[8];
         [UdonSynced] private int[] spawnSlots = new int[8];
 
         // ---- Owner-local ----
-        private int[] zoneIds = new int[32];
         private int[] presentIds = new int[96];
         private VRCPlayerApi[] playerBuffer = new VRCPlayerApi[96];
-        private bool zoneReady;
+        private bool presenceReady;
         private bool adoptPending;
-        private float nextZoneCheck;
+        private float nextPresenceCheck;
         private float nextTick;
         private int lastLoggedPhase = -1;
 
@@ -88,10 +107,10 @@ namespace VRCKatamari.Versus
         {
             if (!Networking.IsOwner(gameObject)) return;
             float now = Time.time;
-            if (now >= nextZoneCheck)
+            if (now >= nextPresenceCheck)
             {
-                nextZoneCheck = now + VersusMatchMath.ZoneRecheckSeconds;
-                ScanZone();
+                nextPresenceCheck = now + VersusMatchMath.PresenceCheckSeconds;
+                ScanPresence();
             }
             if (now >= nextTick)
             {
@@ -100,43 +119,29 @@ namespace VRCKatamari.Versus
             }
         }
 
-        // Rebuilds the zone list and the present list from where every player stands.
-        private void ScanZone()
+        // Rebuilds the list of the player ids that are in the instance.
+        private void ScanPresence()
         {
             int count = VRCPlayerApi.GetPlayerCount();
             if (count > playerBuffer.Length) count = playerBuffer.Length;
             VRCPlayerApi.GetPlayers(playerBuffer);
-            VersusMatchMath.Clear(presentIds);
-            Vector3 center = transform.position;
+            for (int i = 0; i < presentIds.Length; i++) presentIds[i] = 0;
             int present = 0;
             for (int i = 0; i < count; i++)
             {
                 VRCPlayerApi player = playerBuffer[i];
                 if (!Utilities.IsValid(player)) continue;
-                int id = player.playerId;
-                presentIds[present] = id;
+                presentIds[present] = player.playerId;
                 present = present + 1;
-                Vector3 position = player.GetPosition();
-                bool inside = VersusMatchMath.IsInsideBox(position.x, position.y, position.z,
-                    center.x, center.y, center.z, zoneHalfExtents.x, zoneHalfExtents.y,
-                    zoneHalfExtents.z);
-                if (inside) VersusMatchMath.TryAdd(zoneIds, id, VersusMatchMath.ZoneCapacity);
-                else VersusMatchMath.RemoveCompact(zoneIds, id);
             }
-            // Someone who left the instance is no longer in any list.
-            for (int i = zoneIds.Length - 1; i >= 0; i--)
-            {
-                int id = zoneIds[i];
-                if (id > 0 && !VersusMatchMath.Contains(presentIds, id)) VersusMatchMath.RemoveCompact(zoneIds, id);
-            }
-            zoneReady = true;
+            presenceReady = true;
         }
 
         private void Tick()
         {
             // No decision before the first scan: an owner that has not looked yet would see an
-            // empty zone and an empty present list and wipe the roster.
-            if (!zoneReady) return;
+            // empty present list and wipe the roster.
+            if (!presenceReady) return;
             bool changed = false;
             double now = Networking.GetServerTimeInSeconds();
 
@@ -149,19 +154,14 @@ namespace VRCKatamari.Versus
             }
 
             bool locked = VersusMatchMath.IsLockedPhase(phase);
-            if (VersusMatchMath.PruneAbsent(rosterIds, presentIds, locked)) changed = true;
+            if (VersusMatchMath.PruneAbsent(rosterIds, votes, presentIds, locked)) changed = true;
 
-            if (phase == VersusMatchMath.PhaseLobby || phase == VersusMatchMath.PhaseReady)
-            {
-                if (VersusMatchMath.ReconcileRoster(rosterIds, zoneIds, GetCap())) changed = true;
-            }
-
-            // The clock can owe several steps to an owner that just took over.
+            // The clock can owe several steps to an owner that just took over (Results -> Lobby, a
+            // cancelled countdown -> Lobby). The lobby waits there for somebody to start.
             for (int step = 0; step < 4; step++)
             {
                 int next = VersusMatchMath.NextPhase(phase, now, startTime, resultStamp,
-                    VersusMatchMath.IdCount(rosterIds), VersusMatchMath.ActiveCount(rosterIds),
-                    IsMapPlayable());
+                    VersusMatchMath.IdCount(rosterIds), VersusMatchMath.ActiveCount(rosterIds), HasPlayableMap());
                 if (next == phase) break;
                 EnterPhase(next, now);
                 changed = true;
@@ -178,11 +178,19 @@ namespace VRCKatamari.Versus
             {
                 startTime = now;
                 resultStamp = 0.0;
+                lockNote = (byte)VersusMatchMath.LockNoteVote;
             }
             else if (next == VersusMatchMath.PhasePreparing)
             {
-                // The lock: the roster stays as it is, and the spawn group is drawn once.
-                firstGroup = VersusMatchMath.DrawFirstGroup(Networking.GetServerTimeInMilliseconds());
+                // The lock: the roster stays as it is, the map is decided by the votes, and the
+                // spawn group is drawn once. The seed is the server clock in milliseconds.
+                int seed = Networking.GetServerTimeInMilliseconds();
+                int note = VersusMatchMath.LockNoteVote;
+                int winner = VersusMatchMath.ChooseMapWithNote(rosterIds, votes, mapRecommended, mapPlayable,
+                    mapIndex, seed / 4, out note);
+                if (winner >= 0) mapIndex = winner;
+                lockNote = (byte)note;
+                firstGroup = VersusMatchMath.DrawFirstGroup(seed);
                 VersusMatchMath.AssignSlots(spawnSlots, VersusMatchMath.IdCount(rosterIds), firstGroup);
             }
             else if (next == VersusMatchMath.PhaseResults)
@@ -191,7 +199,12 @@ namespace VRCKatamari.Versus
             }
             else if (next == VersusMatchMath.PhaseLobby)
             {
-                if (VersusMatchMath.IsLockedPhase(previous)) VersusMatchMath.Clear(rosterIds);
+                // A countdown that fell below two players is a cancelled round (the board says so).
+                if (previous == VersusMatchMath.PhaseReady || previous == VersusMatchMath.PhasePreparing)
+                    lockNote = (byte)VersusMatchMath.LockNoteCancelled;
+                starterId = 0;
+                // The roster stays; whoever left during the round closes up, and the votes start over.
+                if (VersusMatchMath.IsLockedPhase(previous)) VersusMatchMath.ResetForNextRound(rosterIds, votes);
                 VersusMatchMath.AssignSlots(spawnSlots, 0, 0);
                 firstGroup = 0;
             }
@@ -202,42 +215,20 @@ namespace VRCKatamari.Versus
 
         // ------------------------------------------------------------------ events
 
-        public override void OnPlayerTriggerEnter(VRCPlayerApi player)
-        {
-            AddToZone(player);
-        }
-
-        public override void OnPlayerTriggerStay(VRCPlayerApi player)
-        {
-            AddToZone(player);
-        }
-
-        public override void OnPlayerTriggerExit(VRCPlayerApi player)
-        {
-            if (!Networking.IsOwner(gameObject) || !Utilities.IsValid(player)) return;
-            VersusMatchMath.RemoveCompact(zoneIds, player.playerId);
-        }
-
-        private void AddToZone(VRCPlayerApi player)
-        {
-            if (!Networking.IsOwner(gameObject) || !Utilities.IsValid(player)) return;
-            VersusMatchMath.TryAdd(zoneIds, player.playerId, VersusMatchMath.ZoneCapacity);
-        }
-
         public override void OnPlayerLeft(VRCPlayerApi player)
         {
             // The next scan (not later than the next 0.1 s tick after it) drops the leaver from
-            // every list; ask for it now instead of waiting up to 0.5 s.
-            nextZoneCheck = 0f;
+            // the roster; ask for it now instead of waiting up to 0.5 s.
+            nextPresenceCheck = 0f;
         }
 
         public override void OnOwnershipTransferred(VRCPlayerApi player)
         {
             if (!Utilities.IsValid(player) || !player.isLocal) return;
             // Not the first owner of the instance: nothing local is trusted until a scan ran.
-            zoneReady = false;
+            presenceReady = false;
             adoptPending = true;
-            nextZoneCheck = 0f;
+            nextPresenceCheck = 0f;
         }
 
         public override bool OnOwnershipRequest(VRCPlayerApi requester, VRCPlayerApi newOwner)
@@ -257,34 +248,119 @@ namespace VRCKatamari.Versus
 
         // ------------------------------------------------------------------ requests
 
-        /// <summary>Anyone: ask the owner for the next map. Only honoured in the lobby.</summary>
-        public void RequestCycleMap()
+        /// <summary>The board's join button: the local player asks to be on the roster.</summary>
+        public void RequestJoin()
         {
-            if (Networking.IsOwner(gameObject)) OwnerCycleMap();
-            else SendCustomNetworkEvent(VRC.Udon.Common.Interfaces.NetworkEventTarget.Owner, nameof(OwnerCycleMap));
+            SendRequest(VersusMatchMath.RequestJoin, 0);
         }
 
-        /// <summary>Owner side of <see cref="RequestCycleMap"/>; public only so the network event can reach it.</summary>
-        public void OwnerCycleMap()
+        /// <summary>The board's give-up button: the local player asks to be off the roster.</summary>
+        public void RequestLeave()
+        {
+            SendRequest(VersusMatchMath.RequestLeave, 0);
+        }
+
+        /// <summary>A map button of the board: the local player votes for the map (a roster member, before the lock).</summary>
+        public void RequestVote(int map)
+        {
+            SendRequest(VersusMatchMath.RequestVote, map);
+        }
+
+        /// <summary>The board's start button: a roster member asks to begin the countdown (the lobby, two or more players).</summary>
+        public void RequestStart()
+        {
+            SendRequest(VersusMatchMath.RequestStart, 0);
+        }
+
+        private void SendRequest(int kind, int arg)
+        {
+            VRCPlayerApi me = Networking.LocalPlayer;
+            if (!Utilities.IsValid(me)) return;
+            if (Networking.IsOwner(gameObject))
+            {
+                ApplyRequest(me.playerId, kind, arg);
+                return;
+            }
+            SendCustomNetworkEvent(NetworkEventTarget.Owner, nameof(OwnerRequest), me.playerId, kind, arg);
+        }
+
+        /// <summary>
+        /// Owner side of every request; public only so the network event can reach it. The
+        /// parameter names are the Udon variable names a stand-in sets (see the acceptance list).
+        /// </summary>
+        [NetworkCallable]
+        public void OwnerRequest(int requestPlayerId, int requestKind, int requestArg)
         {
             if (!Networking.IsOwner(gameObject)) return;
-            int maps = MapCount();
-            if (maps < 2 || phase != VersusMatchMath.PhaseLobby) return;
-            mapIndex = (mapIndex + 1) % maps;
-            // A smaller map can cut the roster down; the next tick reconciles it.
-            RequestSerialization();
-            Debug.Log("[versus] map -> " + mapIndex + " cap=" + GetCap());
+            int sender = requestPlayerId;
+            if (NetworkCalling.InNetworkCall)
+            {
+                VRCPlayerApi caller = NetworkCalling.CallingPlayer;
+                if (Utilities.IsValid(caller)) sender = caller.playerId;
+            }
+            ApplyRequest(sender, requestKind, requestArg);
+        }
+
+        private void ApplyRequest(int playerId, int kind, int arg)
+        {
+            VRCPlayerApi player = VRCPlayerApi.GetPlayerById(playerId);
+            bool present = Utilities.IsValid(player);
+            if (kind == VersusMatchMath.RequestStart)
+            {
+                if (present && VersusMatchMath.CanStartRound(phase, rosterIds, playerId, HasPlayableMap()))
+                {
+                    starterId = playerId;
+                    EnterPhase(VersusMatchMath.PhaseReady, Networking.GetServerTimeInSeconds());
+                    RequestSerialization();
+                }
+                return;
+            }
+            if (VersusMatchMath.ApplyRequest(phase, rosterIds, votes, playerId, kind, arg, GetJoinCap(),
+                mapRecommended, mapPlayable, present))
+            {
+                Debug.Log("[versus] request kind=" + kind + " arg=" + arg + " player=" + playerId
+                    + " roster=" + VersusMatchMath.IdCount(rosterIds));
+                RequestSerialization();
+            }
         }
 
         // ------------------------------------------------------------------ read-only state
 
         public int GetPhase() { return phase; }
         public int GetEpoch() { return epoch; }
-        public int GetMapIndex() { return mapIndex; }
         public double GetStartTime() { return startTime; }
         public double GetResultStamp() { return resultStamp; }
+
+        /// <summary>
+        /// Server time the result show began (Results only; 0 before the first one). The show runs 18 s in
+        /// the Results phase and each client plays its 10 s hold and 1 s sink locally from this time,
+        /// in the lobby, without any synced state.
+        /// </summary>
+        public double GetShowStart() { return resultStamp; }
+
+        /// <summary>Who pressed start for the running countdown / round (player id), or 0.</summary>
+        public int GetStarterId() { return starterId; }
+
+        /// <summary>How the map came about or how the countdown ended (<c>VersusMatchMath.LockNote*</c>); 4 = cancelled.</summary>
+        public int GetLockNote() { return lockNote; }
+
+        /// <summary>True in the lobby after a countdown was cancelled (the board says "cancelled, roster kept").</summary>
+        public bool WasCancelled()
+        {
+            return lockNote == VersusMatchMath.LockNoteCancelled;
+        }
+
+        /// <summary>True in the results of a round that ended before its clock did (fewer than two players were left).</summary>
+        public bool EndedEarly()
+        {
+            return phase == VersusMatchMath.PhaseResults && resultStamp < VersusMatchMath.PlayEnd(startTime) - 0.5;
+        }
         public int GetFirstGroup() { return firstGroup; }
+
+        /// <summary>The cells in use, including players who left a locked roster.</summary>
         public int GetRosterCount() { return VersusMatchMath.IdCount(rosterIds); }
+
+        /// <summary>The players still here.</summary>
         public int GetActiveCount() { return VersusMatchMath.ActiveCount(rosterIds); }
 
         /// <summary>Cell <paramref name="index"/> of the roster: a player id, negative when that player left, 0 when empty.</summary>
@@ -300,6 +376,11 @@ namespace VRCKatamari.Versus
             return VersusMatchMath.IndexOf(rosterIds, playerId);
         }
 
+        public bool IsInRoster(int playerId)
+        {
+            return VersusMatchMath.Contains(rosterIds, playerId);
+        }
+
         /// <summary>The original spawn slot (0..7) of a roster cell, or -1 before the lock.</summary>
         public int GetSpawnSlot(int rosterIndex)
         {
@@ -308,44 +389,147 @@ namespace VRCKatamari.Versus
             return spawnSlots[rosterIndex];
         }
 
+        // ---- maps and votes ----
+
         public int MapCount()
         {
             return mapHubIndices == null ? 0 : mapHubIndices.Length;
         }
 
-        /// <summary>The hub level index of the chosen map, or -1.</summary>
+        /// <summary>The map of the last locked round (before the next lock), or of this round (from the lock on).</summary>
+        public int GetMapIndex() { return mapIndex; }
+
+        /// <summary>The hub level index of the decided map, or -1.</summary>
         public int GetHubLevelIndex()
         {
             if (mapHubIndices == null || mapIndex < 0 || mapIndex >= mapHubIndices.Length) return -1;
             return mapHubIndices[mapIndex];
         }
 
-        public string GetMapLevelId()
+        public string GetMapLevelId(int map)
         {
-            if (mapLevelIds == null || mapIndex < 0 || mapIndex >= mapLevelIds.Length) return "";
-            return mapLevelIds[mapIndex];
+            if (mapLevelIds == null || map < 0 || map >= mapLevelIds.Length) return "";
+            return mapLevelIds[map];
         }
 
-        /// <summary>The chosen map's recommended maximum (0 when the table has none).</summary>
-        public int GetRecommended()
+        /// <summary>The short name the board shows for a map.</summary>
+        public string GetMapLabel(int map)
         {
-            if (mapRecommended == null || mapIndex < 0 || mapIndex >= mapRecommended.Length) return 0;
-            return mapRecommended[mapIndex];
+            if (mapLabels == null || map < 0 || map >= mapLabels.Length) return "";
+            return mapLabels[map];
         }
 
-        /// <summary>The most players the roster takes: the map's recommended maximum, at most 8.</summary>
-        public int GetCap()
+        /// <summary>A map's recommended maximum (0 when the table has none).</summary>
+        public int GetMapRecommended(int map)
         {
-            return VersusMatchMath.CapFor(GetRecommended());
+            if (mapRecommended == null || map < 0 || map >= mapRecommended.Length) return 0;
+            return mapRecommended[map];
         }
 
-        public bool IsMapPlayable()
+        public bool IsMapPlayable(int map)
         {
-            if (mapPlayable == null || mapIndex < 0 || mapIndex >= mapPlayable.Length) return false;
-            return mapPlayable[mapIndex];
+            if (mapPlayable == null || map < 0 || map >= mapPlayable.Length) return false;
+            return mapPlayable[map];
         }
 
-        /// <summary>The spawn marker of a player's slot on the chosen map, or null.</summary>
+        /// <summary>The map can be played and takes the whole roster, so it can win the vote.</summary>
+        public bool IsMapEligible(int map)
+        {
+            return VersusMatchMath.IsEligible(map, VersusMatchMath.ActiveCount(rosterIds),
+                mapRecommended, mapPlayable);
+        }
+
+        /// <summary>Votes for a map from the players on the roster.</summary>
+        public int GetVoteCount(int map)
+        {
+            return VersusMatchMath.VotesFor(rosterIds, votes, map);
+        }
+
+        /// <summary>The map a player voted for, or -1.</summary>
+        public int GetVoteOf(int playerId)
+        {
+            return VersusMatchMath.VoteOf(rosterIds, votes, playerId);
+        }
+
+        /// <summary>The most players the roster takes: the largest recommended maximum among the playable maps.</summary>
+        public int GetJoinCap()
+        {
+            return VersusMatchMath.JoinCap(mapRecommended, mapPlayable);
+        }
+
+        /// <summary>False when no map can be played: no countdown can start.</summary>
+        public bool HasPlayableMap()
+        {
+            return GetJoinCap() > 0;
+        }
+
+        // ---- what the local player may press now (for enabling the buttons) ----
+
+        /// <summary>Join is open before the lock and during the results (for the next round), while there is room.</summary>
+        public bool CanJoin(int playerId)
+        {
+            return VersusMatchMath.CanJoinNow(phase, rosterIds, playerId, GetJoinCap());
+        }
+
+        /// <summary>
+        /// Leaving is always possible for a roster member; after the lock it is a forfeit (the round
+        /// ends when fewer than two remain).
+        /// </summary>
+        public bool CanLeave(int playerId)
+        {
+            return IsInRoster(playerId);
+        }
+
+        /// <summary>
+        /// A roster member can vote before the lock for a map that can be played and holds the whole
+        /// roster; a vote for a map the roster outgrew is void (the owner clears it when someone joins).
+        /// </summary>
+        public bool CanVote(int playerId, int map)
+        {
+            return VersusMatchMath.IsOpenPhase(phase) && IsInRoster(playerId) && IsMapPlayable(map)
+                && IsMapEligible(map);
+        }
+
+        /// <summary>
+        /// The start button: the lobby, the player on the roster, two or more players here, a playable
+        /// map. Pressing it again once the countdown runs does nothing.
+        /// </summary>
+        public bool CanStart(int playerId)
+        {
+            return VersusMatchMath.CanStartRound(phase, rosterIds, playerId, HasPlayableMap());
+        }
+
+        // ---- the clock, in the server's seconds ----
+
+        /// <summary>Seconds until the roster locks (Ready); 0 outside it.</summary>
+        public float GetSecondsToLock()
+        {
+            if (phase != VersusMatchMath.PhaseReady) return 0f;
+            return VersusMatchMath.Remaining(Networking.GetServerTimeInSeconds(), VersusMatchMath.LockAt(startTime));
+        }
+
+        /// <summary>Seconds until the teleport (Ready, Preparing); 0 outside them.</summary>
+        public float GetSecondsToGo()
+        {
+            if (phase != VersusMatchMath.PhaseReady && phase != VersusMatchMath.PhasePreparing) return 0f;
+            return VersusMatchMath.Remaining(Networking.GetServerTimeInSeconds(), VersusMatchMath.GoAt(startTime));
+        }
+
+        /// <summary>Seconds left of the round (Preparing, Playing); 0 outside them.</summary>
+        public float GetSecondsLeft()
+        {
+            if (phase != VersusMatchMath.PhasePreparing && phase != VersusMatchMath.PhasePlaying) return 0f;
+            return VersusMatchMath.Remaining(Networking.GetServerTimeInSeconds(), VersusMatchMath.PlayEnd(startTime));
+        }
+
+        /// <summary>Where a player stands when the round is over or cancelled: the point of a roster cell, or null.</summary>
+        public Transform GetReturnTransform(int cell)
+        {
+            if (returnPoints == null || cell < 0 || cell >= returnPoints.Length) return null;
+            return returnPoints[cell];
+        }
+
+        /// <summary>The spawn marker of a player's slot on the decided map, or null.</summary>
         public Transform GetSpawnTransformForPlayer(int playerId)
         {
             int cell = RosterIndexOf(playerId);
@@ -354,14 +538,6 @@ namespace VRCKatamari.Versus
             int at = mapIndex * VersusSpawnMath.SlotCount + slot;
             if (at < 0 || at >= spawnMarkers.Length) return null;
             return spawnMarkers[at];
-        }
-
-        /// <summary>Whether a world point is inside the zone box (the same box the owner checks).</summary>
-        public bool IsInsideZone(Vector3 position)
-        {
-            Vector3 center = transform.position;
-            return VersusMatchMath.IsInsideBox(position.x, position.y, position.z,
-                center.x, center.y, center.z, zoneHalfExtents.x, zoneHalfExtents.y, zoneHalfExtents.z);
         }
     }
 }
